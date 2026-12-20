@@ -11,8 +11,13 @@ const globalForDb = globalThis as unknown as { __fwSql?: Sql };
  */
 export function db(): Sql {
   if (!globalForDb.__fwSql) {
-    const url = process.env.DATABASE_URL;
-    if (!url) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
+    const raw = process.env.DATABASE_URL;
+    if (!raw) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
+    // Quitamos parámetros como ?sslmode=require: postgres.js los reenvía al servidor
+    // y el pooler de Supabase se queda esperando. El SSL se configura abajo.
+    const parsed = new URL(raw);
+    parsed.search = '';
+    const url = parsed.toString();
     globalForDb.__fwSql = postgres(url, {
       prepare: false,
       // Supabase exige SSL; en Postgres local (Docker) no hay.
