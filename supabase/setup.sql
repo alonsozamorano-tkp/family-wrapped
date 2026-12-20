@@ -141,7 +141,7 @@ alter table app_state enable row level security;
 alter table game_rounds enable row level security;
 alter table game_answers enable row level security;
 
-insert into _migrations (name) values ('001_init.sql');
+insert into _migrations (name) values ('001_init.sql'), ('002_nombres_reales.sql');
 
 -- Integrantes
 insert into members (name, emoji, color, sort_order) values

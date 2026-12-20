@@ -4,6 +4,13 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeDb, db } from '../src/client';
 
+// En Vercel solo migramos en producción: los previews comparten la misma base
+// y no deben cambiarla desde una rama de prueba.
+if (process.env.VERCEL && process.env.VERCEL_ENV !== 'production') {
+  console.log(`• Migraciones omitidas (VERCEL_ENV=${process.env.VERCEL_ENV})`);
+  process.exit(0);
+}
+
 const dir = resolve(dirname(fileURLToPath(import.meta.url)), '../migrations');
 const sql = db();
 
@@ -26,7 +33,7 @@ for (const file of files) {
     await tx.unsafe(text);
     await tx.unsafe('insert into _migrations (name) values ($1)', [file]);
   });
-  console.log(`✔ ${file}`);
+  console.log(`✔ Migración aplicada: ${file}`);
   applied++;
 }
 

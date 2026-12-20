@@ -84,6 +84,11 @@ pnpm dev            # http://localhost:3000
    - **Environment Variables**: `DATABASE_URL`, `SESSION_SECRET` (uno nuevo, distinto al de dev), `ADMIN_PASSWORD`
 5. Deploy. Cada `git push` a `main` vuelve a desplegar.
 
+**Migraciones automáticas:** en cada despliegue de producción, Vercel corre `pnpm --filter @fw/db migrate`
+antes del build. Para cambiar la base basta con agregar un archivo nuevo en `packages/db/migrations/`
+(ej. `003_algo.sql`) y hacer push. Cada migración se aplica una sola vez (quedan en la tabla `_migrations`);
+si una falla, el despliegue no se publica. Los previews no migran, porque comparten la base de producción.
+
 `apps/web/vercel.json` agenda una llamada diaria a `/api/health` para que Supabase no pause la base por inactividad.
 
 ## Cómo funciona

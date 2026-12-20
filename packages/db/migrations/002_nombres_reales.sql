@@ -1,5 +1,5 @@
--- Renombra los integrantes de ejemplo con los nombres reales.
-begin;
+-- Renombra los integrantes de ejemplo con los nombres reales de la familia (16).
+-- Si la base se creó ya con los nombres reales, estos update no hacen nada.
 update members set name = 'Alonso Zamorano' where name = 'Integrante 1';
 update members set name = 'Martín Zamorano' where name = 'Integrante 2';
 update members set name = 'Daniela Lara' where name = 'Integrante 3';
@@ -17,5 +17,3 @@ update members set name = 'Raquel Moreno' where name = 'Integrante 14';
 update members set name = 'Alejandro Lara' where name = 'Integrante 15';
 update members set name = 'José Zamorano' where name = 'Integrante 16';
 delete from members where name = 'Integrante 17';
-commit;
-select id, name, emoji from members order by sort_order;
