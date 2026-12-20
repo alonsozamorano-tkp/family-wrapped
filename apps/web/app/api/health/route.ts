@@ -1,3 +1,5 @@
+import { lookup } from 'node:dns/promises';
+import { connect } from 'node:net';
 import { stats } from '@fw/db';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +19,7 @@ export async function GET() {
       : 'FALTA',
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ? 'ok' : 'FALTA',
   };
+  const network = await probeNetwork(process.env.DATABASE_URL);
   const started = Date.now();
   try {
     await Promise.race([
@@ -29,11 +32,11 @@ export async function GET() {
     } catch (e) {
       tables = `faltan tablas: corre supabase/setup.sql (${(e as Error).message})`;
     }
-    return Response.json({ ok: tables === 'ok', db: 'conectada', tables, ms: Date.now() - started, env });
+    return Response.json({ ok: tables === 'ok', db: 'conectada', tables, ms: Date.now() - started, network, env });
   } catch (e) {
     const err = e as Error & { code?: string };
     return Response.json(
-      { ok: false, db: 'ERROR', error: err.message, code: err.code ?? null, ms: Date.now() - started, env },
+      { ok: false, db: 'ERROR', error: err.message, code: err.code ?? null, ms: Date.now() - started, network, env },
       { status: 500, headers: { 'cache-control': 'no-store' } },
     );
   }
@@ -61,4 +64,39 @@ function describeUrl(raw: string | undefined) {
   } catch {
     return 'ERROR: no es una URL válida (¿la contraseña tiene símbolos como @ # / ?)';
   }
+}
+
+/** Prueba por etapas: ¿se encuentra el servidor? ¿se abre la conexión TCP? */
+async function probeNetwork(raw: string | undefined) {
+  if (!raw) return null;
+  let host: string;
+  let port: number;
+  try {
+    const u = new URL(raw);
+    host = u.hostname;
+    port = Number(u.port || 5432);
+  } catch {
+    return null;
+  }
+  const out: Record<string, unknown> = { region: process.env.VERCEL_REGION ?? 'local' };
+  let t = Date.now();
+  try {
+    const addrs = await lookup(host, { all: true });
+    out.dns = { ok: true, ms: Date.now() - t, addresses: addrs.map((a) => a.address) };
+  } catch (e) {
+    out.dns = { ok: false, error: (e as Error).message };
+    return out;
+  }
+  t = Date.now();
+  out.tcp = await new Promise((resolve) => {
+    const socket = connect({ host, port });
+    const done = (r: unknown) => {
+      socket.destroy();
+      resolve(r);
+    };
+    socket.setTimeout(5000, () => done({ ok: false, error: 'sin respuesta en 5 s' }));
+    socket.once('connect', () => done({ ok: true, ms: Date.now() - t }));
+    socket.once('error', (e) => done({ ok: false, error: e.message }));
+  });
+  return out;
 }

@@ -15,6 +15,8 @@ export function db(): Sql {
     if (!url) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
     globalForDb.__fwSql = postgres(url, {
       prepare: false,
+      // Supabase exige SSL; en Postgres local (Docker) no hay.
+      ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
       max: Number(process.env.DATABASE_POOL_MAX ?? 5),
       idle_timeout: 20,
       connect_timeout: 8,
