@@ -1,0 +1,27 @@
+{
+  "name": "familia-wrapped",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fw/web dev",
+    "dev:lan": "pnpm --filter @fw/web dev:lan",
+    "build": "pnpm --filter @fw/web build",
+    "start": "pnpm --filter @fw/web start",
+    "db:up": "docker compose up -d",
+    "db:migrate": "pnpm --filter @fw/db migrate",
+    "db:seed": "pnpm --filter @fw/db seed",
+    "db:reset": "pnpm --filter @fw/db reset",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "@tailwindcss/oxide",
+      "unrs-resolver"
+    ]
+  }
+}

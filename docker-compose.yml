@@ -1,0 +1,17 @@
+# Postgres local para desarrollo (opcional).
+# Si no tienes Docker, usa un proyecto de Supabase como base de desarrollo.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: familia
+    ports:
+      - "5432:5432"
+    volumes:
+      - familia-db:/var/lib/postgresql/data
+
+volumes:
+  familia-db:

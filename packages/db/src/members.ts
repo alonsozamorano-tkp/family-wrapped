@@ -1,0 +1,93 @@
+import type { Member, MemberAdmin, MemberPublic } from '@fw/shared';
+import { db } from './client';
+
+export interface MemberAuth extends Member {
+  pinHash: string | null;
+  failedAttempts: number;
+  lockedUntil: Date | null;
+  sessionVersion: number;
+}
+
+export async function listPublic(): Promise<MemberPublic[]> {
+  return db()<MemberPublic[]>`
+    select id, name, emoji, color, pin_hash is not null as has_pin
+    from members order by sort_order, name`;
+}
+
+export async function listAdmin(): Promise<MemberAdmin[]> {
+  return db()<MemberAdmin[]>`
+    select id, name, emoji, color, sort_order, pin_hash is not null as has_pin
+    from members order by sort_order, name`;
+}
+
+export async function count(): Promise<number> {
+  const [row] = await db()<{ n: number }[]>`select count(*)::int as n from members`;
+  return row?.n ?? 0;
+}
+
+export async function get(id: number): Promise<Member | null> {
+  const [m] = await db()<Member[]>`select id, name, emoji, color from members where id = ${id}`;
+  return m ?? null;
+}
+
+export async function getAuth(id: number): Promise<MemberAuth | null> {
+  const [m] = await db()<MemberAuth[]>`
+    select id, name, emoji, color, pin_hash, failed_attempts, locked_until, session_version
+    from members where id = ${id}`;
+  return m ?? null;
+}
+
+/** Define el PIN solo si todavía no tenía uno. Devuelve false si alguien se adelantó. */
+export async function setInitialPin(id: number, pinHash: string): Promise<boolean> {
+  const rows = await db()`
+    update members set pin_hash = ${pinHash}, failed_attempts = 0, locked_until = null
+    where id = ${id} and pin_hash is null returning id`;
+  return rows.length > 0;
+}
+
+/** Suma un intento fallido; al 5° bloquea 5 minutos. */
+export async function registerFailure(id: number) {
+  await db()`
+    update members set
+      failed_attempts = failed_attempts + 1,
+      locked_until = case when failed_attempts + 1 >= 5 then now() + interval '5 minutes' else locked_until end
+    where id = ${id}`;
+}
+
+export async function resetFailures(id: number) {
+  await db()`update members set failed_attempts = 0, locked_until = null where id = ${id}`;
+}
+
+/** Borra el PIN (la persona define uno nuevo al entrar) y cierra sus sesiones abiertas. */
+export async function resetPin(id: number) {
+  await db()`
+    update members set pin_hash = null, failed_attempts = 0, locked_until = null,
+      session_version = session_version + 1
+    where id = ${id}`;
+}
+
+export async function create(input: { name: string; emoji: string; color: string; sortOrder: number }) {
+  const [m] = await db()<MemberAdmin[]>`
+    insert into members (name, emoji, color, sort_order)
+    values (${input.name}, ${input.emoji}, ${input.color}, ${input.sortOrder})
+    returning id, name, emoji, color, sort_order, false as has_pin`;
+  return m;
+}
+
+export async function update(
+  id: number,
+  patch: Partial<{ name: string; emoji: string; color: string; sortOrder: number }>,
+) {
+  const [current] = await db()<MemberAdmin[]>`select id, name, emoji, color, sort_order from members where id = ${id}`;
+  if (!current) return null;
+  const next = { ...current, ...patch };
+  const [m] = await db()<MemberAdmin[]>`
+    update members set name = ${next.name}, emoji = ${next.emoji}, color = ${next.color}, sort_order = ${next.sortOrder}
+    where id = ${id}
+    returning id, name, emoji, color, sort_order, pin_hash is not null as has_pin`;
+  return m ?? null;
+}
+
+export async function remove(id: number) {
+  await db()`delete from members where id = ${id}`;
+}

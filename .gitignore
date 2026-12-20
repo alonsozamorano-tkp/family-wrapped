@@ -1,0 +1,18 @@
+node_modules
+.next
+out
+dist
+.vercel
+.turbo
+*.tsbuildinfo
+next-env.d.ts
+
+# secretos
+.env
+.env.local
+.env.*.local
+apps/web/.env.local
+
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*

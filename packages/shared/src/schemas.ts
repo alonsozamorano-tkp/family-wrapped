@@ -1,0 +1,122 @@
+import { z } from 'zod';
+import { CATEGORY_MODES, CATEGORY_PHASES, OPTION_KINDS, ROUND_STATUSES } from './types';
+
+// Nota: evitamos `.default()` a propósito. En los PATCH un default rellenaría
+// campos que el admin no quiso tocar. Los valores por omisión se ponen en el servidor.
+
+const text = (max: number) => z.string().trim().max(max);
+const id = z.number().int().positive();
+
+const imageUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === '' || /^https?:\/\//i.test(v), 'La imagen debe ser un link que empiece con http');
+
+export const loginSchema = z.object({
+  memberId: id,
+  pin: z.string().regex(/^\d{4,6}$/, 'El PIN debe tener entre 4 y 6 números'),
+});
+
+export const adminLoginSchema = z.object({
+  password: z.string().min(1, 'Escribe la clave'),
+});
+
+export const nominateSchema = z
+  .object({
+    targetMemberId: id.optional(),
+    label: text(80).optional(),
+    description: text(300).optional(),
+    imageUrl: imageUrl.optional(),
+    reason: text(280).optional(),
+  })
+  .refine((v) => v.targetMemberId || (v.label && v.label.length > 0), 'Elige a alguien o escribe una opción');
+
+export const removeNominationSchema = z.object({ optionId: id });
+
+export const voteListSchema = z.object({
+  optionIds: z.array(id).max(200),
+});
+
+export const voteSingleSchema = z.object({
+  optionId: id,
+  value: z.number().int().min(0).max(5),
+});
+
+export const commentSchema = z.object({
+  body: z.string().trim().min(1, 'Escribe algo').max(500, 'Máximo 500 caracteres'),
+  optionId: id.nullable().optional(),
+});
+
+export const musicSchema = z.object({
+  minutes: z.number().int().min(0).max(600000).nullable(),
+  topArtists: z.array(text(80)).max(5),
+  topSongs: z.array(text(120)).max(5),
+  topGenre: text(60),
+  note: text(280),
+});
+
+export const memberInputSchema = z.object({
+  name: z.string().trim().min(1, 'Falta el nombre').max(40),
+  emoji: z.string().trim().min(1).max(16),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido'),
+  sortOrder: z.number().int(),
+});
+export const memberPatchSchema = memberInputSchema.partial();
+
+export const categoryInputSchema = z.object({
+  title: z.string().trim().min(1, 'Falta el título').max(80),
+  description: text(400),
+  emoji: z.string().trim().min(1).max(16),
+  mode: z.enum(CATEGORY_MODES),
+  phase: z.enum(CATEGORY_PHASES),
+  optionKind: z.enum(OPTION_KINDS),
+  membersCanNominate: z.boolean(),
+  maxNominations: z.number().int().min(1).max(20),
+  maxVotes: z.number().int().min(1).max(20),
+  allowSelfVote: z.boolean(),
+  allowComments: z.boolean(),
+  sortOrder: z.number().int(),
+});
+export const categoryPatchSchema = categoryInputSchema.partial();
+
+export const optionInputSchema = z.union([
+  z.object({ allMembers: z.literal(true) }),
+  z.object({ memberId: id }),
+  z.object({
+    label: z.string().trim().min(1, 'Falta el texto').max(80),
+    description: text(300).optional(),
+    imageUrl: imageUrl.optional(),
+  }),
+]);
+
+export const statePatchSchema = z.object({
+  partyUnlocked: z.boolean().optional(),
+  partyAt: z.string().nullable().optional(),
+  closeVoting: z.boolean().optional(),
+});
+
+export const screenSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('welcome') }),
+  z.object({ type: z.literal('category'), categoryId: id, step: z.enum(['intro', 'nominees', 'results']) }),
+  z.object({ type: z.literal('round'), roundId: id }),
+  z.object({ type: z.literal('music'), memberId: id }),
+  z.object({ type: z.literal('family') }),
+  z.object({ type: z.literal('leaderboard') }),
+]);
+
+export const roundCreateSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('music'), memberId: id.optional(), show: z.boolean().optional() }),
+  z.object({ kind: z.literal('predict'), categoryId: id, show: z.boolean().optional() }),
+  z.object({
+    kind: z.literal('custom'),
+    prompt: z.string().trim().min(1, 'Escribe la pregunta').max(200),
+    correctMemberId: id.nullable().optional(),
+    points: z.number().int().min(0).max(10).optional(),
+    show: z.boolean().optional(),
+  }),
+]);
+
+export const roundPatchSchema = z.object({ status: z.enum(ROUND_STATUSES) });
+
+export const answerSchema = z.object({ roundId: id, choice: z.number().int() });

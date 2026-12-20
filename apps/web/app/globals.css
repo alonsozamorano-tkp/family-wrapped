@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  background: #0b0b0b;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ───── Animaciones para la pantalla de la fiesta ───── */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 30px rgba(29, 185, 84, 0.25); }
+  50% { box-shadow: 0 0 60px rgba(29, 185, 84, 0.6); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+@keyframes gradient-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.anim-rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-pop { animation: pop 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.anim-glow { animation: glow 2.5s ease-in-out infinite; }
+.anim-float { animation: float 3s ease-in-out infinite; }
+.bg-party {
+  background: linear-gradient(120deg, #1db954, #8d67ab, #e8115b, #f59b23, #1db954);
+  background-size: 400% 400%;
+  animation: gradient-shift 12s ease infinite;
+}

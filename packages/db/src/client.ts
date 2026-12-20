@@ -1,0 +1,42 @@
+import postgres from 'postgres';
+
+export type Sql = postgres.Sql<{}>;
+
+const globalForDb = globalThis as unknown as { __fwSql?: Sql };
+
+/**
+ * Cliente de Postgres (perezoso y reutilizado entre recargas en desarrollo).
+ * - prepare:false es obligatorio con el "Transaction pooler" de Supabase (puerto 6543).
+ * - transform camel: las columnas snake_case llegan como camelCase a TypeScript.
+ */
+export function db(): Sql {
+  if (!globalForDb.__fwSql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
+    globalForDb.__fwSql = postgres(url, {
+      prepare: false,
+      max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+      idle_timeout: 20,
+      connect_timeout: 15,
+      onnotice: () => {},
+      transform: { ...postgres.camel, undefined: null },
+    }) as Sql;
+  }
+  return globalForDb.__fwSql;
+}
+
+/** Ejecuta una función dentro de una transacción. */
+export async function transaction<T>(fn: (t: Sql) => Promise<T>): Promise<T> {
+  const result = await db().begin((tx) => fn(tx as unknown as Sql));
+  return result as T;
+}
+
+export async function closeDb() {
+  if (globalForDb.__fwSql) {
+    await globalForDb.__fwSql.end({ timeout: 5 });
+    globalForDb.__fwSql = undefined;
+  }
+}
+
+/** Serializa a JSON para usar con `${toJson(x)}::jsonb`. */
+export const toJson = (value: unknown) => JSON.stringify(value ?? null);
