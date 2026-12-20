@@ -1,7 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { connect } from 'node:net';
-import postgres from 'postgres';
-import { stats } from '@fw/db';
+import { createProbeClient, stats } from '@fw/db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -139,14 +138,7 @@ async function deepProbe(raw: string | undefined) {
   for (const v of variants) {
     const u = new URL(base.toString());
     u.port = v.port;
-    const sql = postgres(u.toString(), {
-      ssl: v.ssl as 'require',
-      prepare: false,
-      max: 1,
-      connect_timeout: 6,
-      idle_timeout: 1,
-      onnotice: () => {},
-    });
+    const sql = createProbeClient(u.toString(), v.ssl);
     const t = Date.now();
     try {
       const rows = await withTimeout(sql`select current_user as u, version() as v`, 8000, 'consulta');

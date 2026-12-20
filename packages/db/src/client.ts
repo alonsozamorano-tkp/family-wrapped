@@ -42,3 +42,15 @@ export async function closeDb() {
 
 /** Serializa a JSON para usar con `${toJson(x)}::jsonb`. */
 export const toJson = (value: unknown) => JSON.stringify(value ?? null);
+
+/** Cliente aparte, de una sola conexión, para pruebas de diagnóstico (/api/health?deep). */
+export function createProbeClient(url: string, ssl: unknown) {
+  return postgres(url, {
+    ssl: ssl as 'require',
+    prepare: false,
+    max: 1,
+    connect_timeout: 6,
+    idle_timeout: 1,
+    onnotice: () => {},
+  });
+}
