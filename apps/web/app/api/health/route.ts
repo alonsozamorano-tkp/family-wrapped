@@ -1,15 +1,18 @@
 import { lookup } from 'node:dns/promises';
 import { connect } from 'node:net';
+import postgres from 'postgres';
 import { stats } from '@fw/db';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /**
  * Diagnóstico de la conexión. También lo llama el cron de Vercel una vez al día
  * para que Supabase no pause la base por inactividad.
  * Abre /api/health en el navegador para ver si la base responde.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  if (new URL(req.url).searchParams.has('deep')) return Response.json(await deepProbe(process.env.DATABASE_URL), { headers: { 'cache-control': 'no-store' } });
   const env = {
     DATABASE_URL: describeUrl(process.env.DATABASE_URL),
     SESSION_SECRET: process.env.SESSION_SECRET
@@ -99,4 +102,61 @@ async function probeNetwork(raw: string | undefined) {
     socket.once('error', (e) => done({ ok: false, error: e.message }));
   });
   return out;
+}
+
+const withTimeout = <T,>(p: Promise<T>, ms: number, label: string) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label}: sin respuesta en ${ms / 1000} s`)), ms))]);
+
+/** ¿El servidor acepta SSL? Envía el SSLRequest del protocolo de Postgres y lee 1 byte ('S' = sí). */
+function sslRequest(host: string, port: number) {
+  return new Promise<string>((resolve) => {
+    const socket = connect({ host, port });
+    const done = (r: string) => {
+      socket.destroy();
+      resolve(r);
+    };
+    socket.setTimeout(5000, () => done('sin respuesta en 5 s'));
+    socket.once('connect', () => socket.write(Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f])));
+    socket.once('data', (d) => done(d[0] === 0x53 ? "acepta SSL ('S')" : d[0] === 0x4e ? "no acepta SSL ('N')" : `respuesta rara: ${d[0]}`));
+    socket.once('error', (e) => done(`error: ${e.message}`));
+  });
+}
+
+/** /api/health?deep — prueba varias formas de conectarse y reporta cuál funciona. */
+async function deepProbe(raw: string | undefined) {
+  if (!raw) return { error: 'Falta DATABASE_URL' };
+  const base = new URL(raw);
+  base.search = '';
+  const host = base.hostname;
+  const result: Record<string, unknown> = { sslRequest6543: await sslRequest(host, 6543) };
+
+  const variants: { name: string; port: string; ssl: unknown }[] = [
+    { name: '6543 ssl=require', port: '6543', ssl: 'require' },
+    { name: '6543 ssl sin verificar', port: '6543', ssl: { rejectUnauthorized: false } },
+    { name: '6543 sin ssl', port: '6543', ssl: false },
+    { name: '5432 (session pooler) ssl=require', port: '5432', ssl: 'require' },
+  ];
+  for (const v of variants) {
+    const u = new URL(base.toString());
+    u.port = v.port;
+    const sql = postgres(u.toString(), {
+      ssl: v.ssl as 'require',
+      prepare: false,
+      max: 1,
+      connect_timeout: 6,
+      idle_timeout: 1,
+      onnotice: () => {},
+    });
+    const t = Date.now();
+    try {
+      const rows = await withTimeout(sql`select current_user as u, version() as v`, 8000, 'consulta');
+      result[v.name] = { ok: true, ms: Date.now() - t, user: rows[0]?.u, version: String(rows[0]?.v).slice(0, 40) };
+    } catch (e) {
+      const err = e as Error & { code?: string };
+      result[v.name] = { ok: false, ms: Date.now() - t, error: err.message, code: err.code ?? null };
+    } finally {
+      sql.end({ timeout: 0 }).catch(() => {});
+    }
+  }
+  return result;
 }
