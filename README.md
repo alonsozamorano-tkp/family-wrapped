@@ -41,7 +41,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 # 2. Base de datos
 pnpm db:up          # solo si usas Docker
 pnpm db:migrate     # crea las tablas
-#    Edita los nombres en packages/db/scripts/seed-data.ts (los 17 integrantes)
+#    Edita los nombres en packages/db/scripts/seed-data.ts (los 16 integrantes)
 pnpm db:seed        # carga integrantes, categorías de ejemplo (en borrador) y la fecha de la fiesta
 
 # 3. Levantar la app

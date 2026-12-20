@@ -1,5 +1,5 @@
 -- Pega todo este archivo en Supabase → SQL Editor → Run. Solo una vez.
--- Crea las tablas, los 17 integrantes (renómbralos después en /admin/integrantes),
+-- Crea las tablas, los 16 integrantes (renómbralos después en /admin/integrantes),
 -- las categorías de ejemplo (en borrador) y la fecha de la fiesta.
 
 begin;
@@ -145,23 +145,22 @@ insert into _migrations (name) values ('001_init.sql');
 
 -- Integrantes
 insert into members (name, emoji, color, sort_order) values
-  ('Integrante 1', '🦊', '#e8115b', 1),
-  ('Integrante 2', '🐼', '#1db954', 2),
-  ('Integrante 3', '🦁', '#f59b23', 3),
-  ('Integrante 4', '🐸', '#509bf5', 4),
-  ('Integrante 5', '🐙', '#af2896', 5),
-  ('Integrante 6', '🦄', '#ff6437', 6),
-  ('Integrante 7', '🐧', '#148a08', 7),
-  ('Integrante 8', '🐯', '#8d67ab', 8),
-  ('Integrante 9', '🐨', '#e91429', 9),
-  ('Integrante 10', '🦉', '#2d46b9', 10),
-  ('Integrante 11', '🐬', '#0d73ec', 11),
-  ('Integrante 12', '🦖', '#477d95', 12),
-  ('Integrante 13', '🐝', '#d84000', 13),
-  ('Integrante 14', '🦩', '#dc148c', 14),
-  ('Integrante 15', '🐻', '#7d4b32', 15),
-  ('Integrante 16', '🐳', '#1e3264', 16),
-  ('Integrante 17', '🦜', '#27856a', 17)
+  ('Alonso Zamorano', '🦊', '#e8115b', 1),
+  ('Martín Zamorano', '🐼', '#1db954', 2),
+  ('Daniela Lara', '🦁', '#f59b23', 3),
+  ('Rodrigo Zamorano', '🐸', '#509bf5', 4),
+  ('Andres Lopez', '🐙', '#af2896', 5),
+  ('Antonia Lopez', '🦄', '#ff6437', 6),
+  ('Ignacio Lopez', '🐧', '#148a08', 7),
+  ('Carolina Lara', '🐯', '#8d67ab', 8),
+  ('Leandro Lopez', '🐨', '#e91429', 9),
+  ('Bastian Saez', '🦉', '#2d46b9', 10),
+  ('Bruno Saez', '🐬', '#0d73ec', 11),
+  ('Paola Zamorano', '🦖', '#477d95', 12),
+  ('Mauricio Saez', '🐝', '#d84000', 13),
+  ('Raquel Moreno', '🦩', '#dc148c', 14),
+  ('Alejandro Lara', '🐻', '#7d4b32', 15),
+  ('José Zamorano', '🐳', '#1e3264', 16)
 on conflict (name) do nothing;
 
 -- Categorías de ejemplo
