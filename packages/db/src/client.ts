@@ -17,7 +17,7 @@ export function db(): Sql {
       prepare: false,
       max: Number(process.env.DATABASE_POOL_MAX ?? 5),
       idle_timeout: 20,
-      connect_timeout: 15,
+      connect_timeout: 8,
       onnotice: () => {},
       transform: { ...postgres.camel, undefined: null },
     }) as Sql;

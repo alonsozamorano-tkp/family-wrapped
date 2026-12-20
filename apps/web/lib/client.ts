@@ -4,12 +4,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** fetch a nuestra API: lanza Error con el mensaje del servidor si falla. */
 export async function api<T = unknown>(url: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(url, {
-    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
-    headers: opts.body !== undefined ? { 'content-type': 'application/json' } : undefined,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    cache: 'no-store',
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+      headers: opts.body !== undefined ? { 'content-type': 'application/json' } : undefined,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) {
+    const name = (e as Error).name;
+    throw new Error(
+      name === 'TimeoutError' || name === 'AbortError'
+        ? 'El servidor no respondió. Revisa tu conexión o abre /api/health para ver el diagnóstico.'
+        : 'No se pudo conectar con el servidor.',
+    );
+  }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) {
     const err = new Error(data.error ?? `Error ${res.status}`) as Error & { status?: number };
