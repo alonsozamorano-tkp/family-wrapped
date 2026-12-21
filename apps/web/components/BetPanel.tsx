@@ -12,6 +12,8 @@ export interface BetCandidate {
   emoji?: string | null;
   color?: string | null;
   imageUrl?: string | null;
+  /** foto de perfil, si el candidato es un integrante */
+  photo?: string | null;
 }
 
 /**
@@ -121,7 +123,7 @@ export function BetPanel({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.imageUrl} alt="" className="h-9 w-9 rounded-lg object-cover" />
                 ) : (
-                  <Avatar emoji={c.emoji} color={c.color} name={c.label} size={36} />
+                  <Avatar emoji={c.emoji} color={c.color} photo={c.photo} name={c.label} size={36} />
                 )}
                 <span className="line-clamp-2 leading-tight">{c.label}</span>
               </button>

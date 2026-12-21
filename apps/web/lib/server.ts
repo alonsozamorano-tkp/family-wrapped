@@ -35,7 +35,7 @@ function parse<S extends z.ZodType>(schema: S, raw: unknown): z.infer<S> {
   return r.data as z.infer<S>;
 }
 
-const toMember = (m: MemberPublic | Member): Member => ({ id: m.id, name: m.name, emoji: m.emoji, color: m.color });
+const toMember = (m: MemberPublic | Member): Member => ({ id: m.id, name: m.name, emoji: m.emoji, color: m.color, photoUrl: m.photoUrl });
 
 // ───────────── Categorías ─────────────
 
@@ -142,7 +142,7 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
   const rows: ScoreRow[] = people
     .map((p) => {
       const s = score.get(p.id)!;
-      return { id: p.id, name: p.name, emoji: p.emoji, color: p.color, ...s, total: s.bets + s.wins + s.games };
+      return { id: p.id, name: p.name, emoji: p.emoji, color: p.color, photoUrl: p.photoUrl, ...s, total: s.bets + s.wins + s.games };
     })
     .sort((a, b) => b.total - a.total || b.bets - a.bets || a.name.localeCompare(b.name));
 
@@ -215,7 +215,7 @@ export type RoundRequest =
 
 export async function createRound(input: RoundRequest): Promise<GameRound> {
   const all = await members.listPublic();
-  const memberChoices = all.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color }));
+  const memberChoices = all.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color, imageUrl: m.photoUrl }));
 
   if (input.kind === 'music') {
     const entries = (await music.listAll()).filter(
@@ -257,7 +257,7 @@ export async function createRound(input: RoundRequest): Promise<GameRound> {
       kind: 'predict',
       prompt: `¿${category.optionKind === 'member' ? 'Quién' : 'Qué'} gana "${category.title}"?`,
       detail: { categoryId: category.id },
-      choices: opts.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, imageUrl: o.imageUrl })),
+      choices: opts.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, imageUrl: o.imageUrl ?? o.memberPhoto })),
       correctChoice: results[0].option.id,
       excludedMemberId: null,
       points: 1,
@@ -290,7 +290,7 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
   if (include !== 'categories') {
     for (const q of await profile.listQuestions()) {
       if (q.phase === 'revealed') continue;
-      items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : '📋' });
+      items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋' });
     }
   }
   return items;

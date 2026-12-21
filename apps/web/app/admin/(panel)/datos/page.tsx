@@ -37,9 +37,14 @@ function Answers({ id }: { id: number }) {
         const m = byId.get(a.memberId);
         return (
           <div key={a.memberId} className="flex items-center gap-2 text-sm">
-            <Avatar emoji={m?.emoji} color={m?.color} size={24} />
+            <Avatar emoji={m?.emoji} color={m?.color} photo={m?.photoUrl} size={24} />
             <span className="w-40 truncate font-semibold">{m?.name}</span>
-            <span className="text-white/70">{a.valueNum ?? a.valueText}</span>
+            {data.question.kind === 'photo' ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={a.valueText} alt="" className="h-16 w-16 rounded-lg object-cover" />
+            ) : (
+              <span className="text-white/70">{a.valueNum ?? a.valueText}</span>
+            )}
           </div>
         );
       })}

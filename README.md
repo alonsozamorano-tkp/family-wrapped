@@ -81,7 +81,8 @@ pnpm dev            # http://localhost:3000
 4. **Vercel** → *Add New Project* → importa el repo:
    - **Root Directory**: `apps/web`
    - Framework: Next.js (lo detecta solo)
-   - **Environment Variables**: `DATABASE_URL`, `SESSION_SECRET` (uno nuevo, distinto al de dev), `ADMIN_PASSWORD`
+   - **Environment Variables**: `DATABASE_URL`, `SESSION_SECRET` (uno nuevo, distinto al de dev), `ADMIN_PASSWORD`,
+     `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (para las fotos)
 5. Deploy. Cada `git push` a `main` vuelve a desplegar.
 
 **Migraciones automáticas:** en cada despliegue de producción, Vercel corre `pnpm --filter @fw/db migrate`
@@ -122,6 +123,10 @@ cargar tú las opciones (incluye "Agregar a toda la familia").
 **Apuestas:** en cada categoría y en cada pregunta numérica hay un botón 🎰 para apostar quién gana.
 Se pueden cambiar hasta que liberas la fiesta. En la fiesta, acertar suma **1 punto** y ganar una categoría suma **1 punto**
 (se ajusta en `packages/shared/src/scoring.ts`, constante `POINTS`).
+
+**Fotos (Supabase Storage):** fotos de perfil (`/perfil`), nominar con foto y preguntas tipo foto en "Mi año en datos".
+Se comprimen en el celular (máx. 1024 px) antes de subirse al bucket público `images`, que la app crea sola.
+Requiere en Vercel `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (Supabase → Settings → API Keys → Secret keys).
 
 **Música:** Spotify solo permite 5 usuarios en apps en modo desarrollo, así que cada persona copia a mano su Wrapped
 en *Mi música* (minutos, top 5 artistas y canciones, género, dato curioso).

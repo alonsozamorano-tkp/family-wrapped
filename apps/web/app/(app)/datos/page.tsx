@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ProfileData, ProfileItem } from '@fw/shared';
 import { BetPanel } from '@/components/BetPanel';
+import { ImageUpload } from '@/components/ImageUpload';
 import { BackLink, Badge, Button, cn, ErrorBox, Input, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
@@ -64,7 +65,7 @@ export default function MyDataPage() {
     }
   }
 
-  const candidates = data.members.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color }));
+  const candidates = data.members.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color, photo: m.photoUrl }));
 
   return (
     <main className="space-y-5 pb-20">
@@ -114,6 +115,9 @@ export default function MyDataPage() {
             )}
             {q.kind === 'text' && (
               <Input disabled={!open} value={d.text} maxLength={200} onChange={(e) => set(q.id, { text: e.target.value })} placeholder="Tu respuesta" />
+            )}
+            {q.kind === 'photo' && (
+              <ImageUpload value={d.text || null} disabled={!open} size={120} onChange={(url) => set(q.id, { text: url ?? '' })} />
             )}
             {q.kind === 'choice' && (
               <div className="flex flex-wrap gap-2">

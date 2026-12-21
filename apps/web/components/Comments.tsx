@@ -63,7 +63,7 @@ export function Comments({ categoryId, meId, options }: { categoryId: number; me
       <ul className="mt-4 space-y-3">
         {(data ?? []).map((c) => (
           <li key={c.id} className="flex gap-3">
-            <Avatar emoji={c.memberEmoji} color={c.memberColor} name={c.memberName} size={34} />
+            <Avatar emoji={c.memberEmoji} color={c.memberColor} photo={c.memberPhoto} name={c.memberName} size={34} />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-white/50">
                 <span className="font-bold text-white/80">{c.memberName}</span> · {timeAgo(c.createdAt)}

@@ -73,7 +73,7 @@ export async function getSessionMember(): Promise<Member | null> {
   }
   const m = await members.getAuth(id);
   if (!m || m.sessionVersion !== version) return null;
-  return { id: m.id, name: m.name, emoji: m.emoji, color: m.color };
+  return { id: m.id, name: m.name, emoji: m.emoji, color: m.color, photoUrl: m.photoUrl };
 }
 
 export async function requireMember(): Promise<Member> {

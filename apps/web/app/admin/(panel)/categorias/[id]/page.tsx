@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { AdminCategoryDetail, CategoryInput, MemberPublic } from '@fw/shared';
 import { CategoryForm } from '@/components/admin/CategoryForm';
 import { OptionVisual } from '@/components/Avatar';
+import { ImageUpload } from '@/components/ImageUpload';
 import { ResultsList } from '@/components/ResultsList';
 import { BackLink, Button, Card, ErrorBox, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
@@ -108,15 +109,13 @@ export default function AdminCategoryPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+          <div className="grid gap-3 md:grid-cols-[auto_1fr_1fr_auto] md:items-end">
+            <ImageUpload value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} size={64} label="Foto" />
             <Field label="Opción">
               <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
             </Field>
             <Field label="Detalle">
               <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
-            </Field>
-            <Field label="Link imagen">
-              <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
             </Field>
             <Button variant="secondary" disabled={!label.trim()} onClick={() => addOption({ label, description, imageUrl })}>
               Agregar

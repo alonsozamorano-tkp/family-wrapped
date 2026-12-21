@@ -94,6 +94,9 @@ export default function AdminHome() {
           {data.noPin.length > 0 && (
             <p className="mt-1 text-xs text-amber-300">Sin entrar aún: {data.noPin.join(', ')}</p>
           )}
+          <p className="mt-1 text-xs text-white/40">
+            📸 {data.images.count} imágenes · {data.images.megabytes} MB (gratis hasta 1 GB)
+          </p>
         </Card>
         <Card>
           <p className="text-sm text-white/50">Música cargada</p>

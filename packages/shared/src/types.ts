@@ -14,7 +14,7 @@ export const SECTION_INFO: Record<CategorySection, { label: string; emoji: strin
   family: { label: '¿Quién es más probable que…?', emoji: '🤔', help: 'Toda la familia es candidata: cada uno elige a una persona.' },
 };
 
-export const QUESTION_KINDS = ['number', 'text', 'choice'] as const;
+export const QUESTION_KINDS = ['number', 'text', 'choice', 'photo'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export const QUESTION_PHASES = ['draft', 'open', 'closed', 'revealed'] as const;
 export type QuestionPhase = (typeof QUESTION_PHASES)[number];
@@ -23,6 +23,7 @@ export const QUESTION_KIND_INFO: Record<QuestionKind, { label: string; help: str
   number: { label: 'Número', help: 'Ej: ¿cuántas fiestas? Permite apostar quién tiene el número más alto.' },
   text: { label: 'Texto', help: 'Respuesta libre. En la fiesta: "¿de quién es esta respuesta?"' },
   choice: { label: 'Opciones', help: 'Elegir entre opciones que defines tú.' },
+  photo: { label: 'Foto', help: 'Cada uno sube una foto. En la fiesta: muro de fotos y "¿de quién es?"' },
 };
 
 export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
@@ -65,6 +66,8 @@ export interface Member {
   name: string;
   emoji: string;
   color: string;
+  /** Foto de perfil (/api/images/…). Si no hay, se muestra el emoji. */
+  photoUrl: string | null;
 }
 
 export interface MemberPublic extends Member {
@@ -112,6 +115,7 @@ export interface OptionItem {
   memberId: number | null;
   memberEmoji: string | null;
   memberColor: string | null;
+  memberPhoto: string | null;
   createdBy: number | null;
   nominationCount: number;
   reasons: string[];
@@ -139,6 +143,7 @@ export interface CommentItem {
   memberName: string;
   memberEmoji: string;
   memberColor: string;
+  memberPhoto: string | null;
   body: string;
   createdAt: string;
 }
@@ -157,6 +162,7 @@ export interface MusicEntryWithMember extends MusicEntry {
   name: string;
   emoji: string;
   color: string;
+  photoUrl: string | null;
 }
 
 // ───────────────────────── Fiesta y juegos ─────────────────────────
@@ -221,15 +227,16 @@ export interface LeaderboardRow {
   name: string;
   emoji: string;
   color: string;
+  photoUrl: string | null;
   points: number;
   correct: number;
 }
 
 export interface FamilyStats {
   totals: { votes: number; nominations: number; comments: number; minutes: number; musicCount: number };
-  topListeners: { id: number; name: string; emoji: string; color: string; minutes: number }[];
-  topCommenters: { id: number; name: string; emoji: string; color: string; n: number }[];
-  topVoters: { id: number; name: string; emoji: string; color: string; n: number }[];
+  topListeners: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; minutes: number }[];
+  topCommenters: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; n: number }[];
+  topVoters: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; n: number }[];
   topArtists: { label: string; n: number }[];
   topGenres: { label: string; n: number }[];
 }
@@ -329,6 +336,7 @@ export interface ScoreRow {
   name: string;
   emoji: string;
   color: string;
+  photoUrl: string | null;
   total: number;
   bets: number;
   wins: number;
@@ -414,6 +422,7 @@ export interface AdminOverview {
   categories: AdminCategorySummary[];
   music: { done: number; missing: string[] };
   noPin: string[];
+  images: { count: number; megabytes: number };
 }
 
 export interface AdminCategoryDetail {
@@ -430,3 +439,7 @@ export interface AdminCategoryDetail {
 export function canVoteFor(category: Pick<Category, 'allowSelfVote'>, option: Pick<OptionItem, 'memberId'>, meId: number) {
   return category.allowSelfVote || option.memberId !== meId;
 }
+
+/** URL pública de una imagen subida por la app a Supabase Storage (bucket "images"). */
+export const isOwnImageUrl = (url: string | null | undefined) =>
+  !!url && /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/images\/[A-Za-z0-9_\/-]+\.(webp|jpg|png)$/.test(url);

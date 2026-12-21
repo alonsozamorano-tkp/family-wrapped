@@ -1,5 +1,5 @@
 import { bets, members, music, profile, state } from '@fw/db';
-import { profileAnswersSchema, type ProfileData } from '@fw/shared';
+import { isOwnImageUrl, profileAnswersSchema, type ProfileData } from '@fw/shared';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
 
@@ -38,6 +38,9 @@ export const PUT = handler(async (req) => {
     if (q.phase !== 'open') throw new ApiError(400, `"${q.prompt}" ya está cerrada`);
     if (q.kind === 'choice' && a.valueText && !q.choices.includes(a.valueText)) {
       throw new ApiError(400, `Opción inválida en "${q.prompt}"`);
+    }
+    if (q.kind === 'photo' && a.valueText && !isOwnImageUrl(a.valueText)) {
+      throw new ApiError(400, `Foto inválida en "${q.prompt}"`);
     }
     await profile.saveAnswer(me.id, {
       questionId: q.id,

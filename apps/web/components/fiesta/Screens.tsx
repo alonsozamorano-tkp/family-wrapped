@@ -82,7 +82,7 @@ function Welcome({ members }: { members: MemberPublic[] }) {
       <div className="flex max-w-6xl flex-wrap justify-center gap-5">
         {members.map((m, i) => (
           <div key={m.id} className="anim-rise flex flex-col items-center gap-2" style={delay(0.4 + i * 0.08)}>
-            <Avatar emoji={m.emoji} color={m.color} size={84} className="anim-float" />
+            <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={84} className="anim-float" />
             <span className="text-lg font-bold">{m.name}</span>
           </div>
         ))}
@@ -108,7 +108,7 @@ function Lobby({ members, joined }: { members: MemberPublic[]; joined: number[] 
           const inside = set.has(m.id);
           return (
             <div key={`${m.id}-${inside}`} className={cn('flex flex-col items-center gap-2 transition', inside ? 'anim-pop' : 'opacity-25 grayscale')}>
-              <Avatar emoji={m.emoji} color={m.color} size={96} className={inside ? 'anim-float' : ''} />
+              <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={96} className={inside ? 'anim-float' : ''} />
               <span className="text-xl font-bold">{m.name}</span>
             </div>
           );
@@ -470,7 +470,7 @@ function RevealPanel({ reveal }: { reveal: RevealInfo }) {
   const people = (list: Member[], points: number, at: number) =>
     list.map((m, i) => (
       <div key={`${m.id}-${i}`} className="anim-pop relative flex flex-col items-center gap-1" style={delay(at + i * 0.15)}>
-        <Avatar emoji={m.emoji} color={m.color} size={64} />
+        <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={64} />
         <span className="text-base font-bold">{m.name}</span>
         {points > 0 && (
           <span className="anim-points absolute -right-3 -top-4 rounded-full bg-[#1db954] px-2 py-0.5 text-lg font-black text-black" style={delay(at + 0.4 + i * 0.15)}>
@@ -510,12 +510,12 @@ function QuestionIntro({ view }: { view: QuestionView }) {
   const q = view.question;
   return (
     <Stage className="bg-gradient-to-b from-sky-500/20 to-transparent">
-      <span className="anim-pop text-[10rem] leading-none">{q.kind === 'number' ? '📈' : '📋'}</span>
+      <span className="anim-pop text-[10rem] leading-none">{q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋'}</span>
       <h1 className="anim-rise mt-8 max-w-6xl text-6xl font-black leading-tight" style={delay(0.4)}>
         {q.prompt}
       </h1>
       <p className="anim-rise mt-8 text-3xl text-white/60" style={delay(1)}>
-        {view.rows.length} respondieron{q.kind === 'number' ? ' · ¿Quién tendrá el número más alto? 🎰' : ''}
+        {view.rows.length} {q.kind === 'photo' ? 'fotos' : 'respondieron'}{q.kind === 'number' ? ' · ¿Quién tendrá el número más alto? 🎰' : ''}
       </p>
     </Stage>
   );
@@ -533,6 +533,26 @@ function QuestionResults({ view }: { view: QuestionView }) {
     );
   }
 
+  if (q.kind === 'photo') {
+    const rows = view.rows.slice(0, 12);
+    return (
+      <Stage className="justify-start gap-6 pt-8">
+        <h1 className="text-4xl font-black text-white/80">📸 {q.prompt}</h1>
+        <div className={cn('grid w-full max-w-7xl gap-4', rows.length > 6 ? 'grid-cols-4' : 'grid-cols-3')}>
+          {rows.map((r, i) => (
+            <div key={r.member.id} className="anim-flip overflow-hidden rounded-2xl bg-white/[0.07]" style={delay(0.3 + i * 0.4)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.valueText} alt="" className="aspect-[4/3] w-full object-cover" />
+              <p className="anim-rise flex items-center gap-2 p-3 text-xl font-bold" style={delay(1.5 + rows.length * 0.4 + i * 0.5)}>
+                <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={32} /> {r.member.name}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Stage>
+    );
+  }
+
   if (q.kind === 'text') {
     return (
       <Stage className="justify-start gap-8 pt-10">
@@ -542,7 +562,7 @@ function QuestionResults({ view }: { view: QuestionView }) {
             <div key={r.member.id} className="anim-flip rounded-2xl bg-white/[0.07] p-5 text-left" style={delay(0.3 + i * 0.5)}>
               <p className="text-2xl font-bold leading-snug">“{r.valueText}”</p>
               <p className="anim-rise mt-3 flex items-center gap-2 text-lg text-white/60" style={delay(2 + i * 0.5)}>
-                <Avatar emoji={r.member.emoji} color={r.member.color} size={28} /> {r.member.name}
+                <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={28} /> {r.member.name}
               </p>
             </div>
           ))}
@@ -565,7 +585,7 @@ function QuestionResults({ view }: { view: QuestionView }) {
             visual: (
               <span className="flex -space-x-2">
                 {x.people.slice(0, 3).map((p) => (
-                  <Avatar key={p.member.id} emoji={p.member.emoji} color={p.member.color} size={36} />
+                  <Avatar key={p.member.id} emoji={p.member.emoji} color={p.member.color} photo={p.member.photoUrl} size={36} />
                 ))}
               </span>
             ),
@@ -589,7 +609,7 @@ function QuestionResults({ view }: { view: QuestionView }) {
           tie={view.rows.filter((r) => r.rank === 1).length > 1}
           rows={view.rows.slice(0, 10).map((r) => ({
             key: r.member.id,
-            visual: <Avatar emoji={r.member.emoji} color={r.member.color} size={52} />,
+            visual: <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={52} />,
             label: r.member.name,
             value: r.valueNum ?? 0,
             display: `${formatNumber(r.valueNum ?? 0)}${unit}`,
@@ -682,7 +702,7 @@ function Round({ view, members }: { view: RoundView; members: MemberPublic[] }) 
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             {answered.map((m) => (
-              <Avatar key={m.id} emoji={m.emoji} color={m.color} name={m.name} size={44} className="anim-pop" />
+              <Avatar key={m.id} emoji={m.emoji} color={m.color} photo={m.photoUrl} name={m.name} size={44} className="anim-pop" />
             ))}
           </div>
         </div>
@@ -742,7 +762,7 @@ function MusicCard({ view }: { view: Extract<ScreenView, { type: 'music' }> }) {
   return (
     <Stage className="gap-8">
       <div className="anim-pop flex items-center gap-6">
-        <Avatar emoji={e.emoji} color={e.color} size={140} />
+        <Avatar emoji={e.emoji} color={e.color} photo={e.photoUrl} size={140} />
         <div className="text-left">
           <p className="text-2xl uppercase tracking-widest text-white/50">El 2026 de</p>
           <p className="text-7xl font-black">{e.name}</p>
@@ -800,7 +820,7 @@ function StatCard({ label, value, at }: { label: string; value: ReactNode; at: n
   );
 }
 
-function PersonList({ title, rows, at }: { title: string; rows: { id: number; name: string; emoji: string; color: string; v: string }[]; at: number }) {
+function PersonList({ title, rows, at }: { title: string; rows: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; v: string }[]; at: number }) {
   if (!rows.length) return null;
   return (
     <div className="anim-rise rounded-3xl bg-white/[0.05] p-6 text-left" style={delay(at)}>
@@ -808,7 +828,7 @@ function PersonList({ title, rows, at }: { title: string; rows: { id: number; na
       {rows.map((r, i) => (
         <div key={r.id} className="flex items-center gap-3 py-1 text-2xl">
           <span>{medal(i + 1)}</span>
-          <Avatar emoji={r.emoji} color={r.color} size={40} />
+          <Avatar emoji={r.emoji} color={r.color} photo={r.photoUrl} size={40} />
           <span className="flex-1 font-bold">{r.name}</span>
           <span className="text-white/60">{r.v}</span>
         </div>
@@ -859,7 +879,7 @@ function Scoreboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' 
               style={delay(0.2 + (rows.length - i) * 0.15)}
             >
               <span className="w-12 font-black">{medal(rank)}</span>
-              <Avatar emoji={r.emoji} color={r.color} size={48} />
+              <Avatar emoji={r.emoji} color={r.color} photo={r.photoUrl} size={48} />
               <span className="min-w-0 flex-1 truncate text-left font-bold">{r.name}</span>
               <span className={cn('text-base', rank === 1 ? 'text-black/60' : 'text-white/50')}>
                 🎰{r.bets} 🏆{r.wins} 🎮{r.games}

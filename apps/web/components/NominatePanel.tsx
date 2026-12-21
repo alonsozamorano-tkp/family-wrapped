@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Category, MemberPublic, OptionItem } from '@fw/shared';
 import { api, useApi } from '@/lib/client';
 import { Avatar, OptionVisual } from './Avatar';
+import { ImageUpload } from './ImageUpload';
 import { Badge, Button, cn, Field, Input, Notice, Textarea } from './ui';
 
 export function NominatePanel({
@@ -90,7 +91,7 @@ export function NominatePanel({
                         target === p.id ? 'bg-[#1db954] text-black' : 'bg-white/5',
                       )}
                     >
-                      <Avatar emoji={p.emoji} color={p.color} size={40} />
+                      <Avatar emoji={p.emoji} color={p.color} photo={p.photoUrl} size={40} />
                       <span className="line-clamp-1">{p.name}</span>
                     </button>
                   ))}
@@ -103,9 +104,10 @@ export function NominatePanel({
                   <Field label="Detalle (opcional)">
                     <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
                   </Field>
-                  <Field label="Link de una imagen (opcional)" hint="Pega un link que empiece con https://">
-                    <Input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} inputMode="url" placeholder="https://…" />
-                  </Field>
+                  <div className="space-y-1.5">
+                    <span className="text-sm font-semibold text-white/80">Foto (opcional)</span>
+                    <ImageUpload value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} size={80} />
+                  </div>
                 </>
               )}
               <Field label="¿Por qué? (opcional, se muestra sin tu nombre)">

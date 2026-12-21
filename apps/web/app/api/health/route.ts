@@ -20,6 +20,12 @@ export async function GET(req: Request) {
         : 'muy corta (mínimo 32)'
       : 'FALTA',
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ? 'ok' : 'FALTA',
+    SUPABASE_URL: process.env.SUPABASE_URL
+      ? /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(process.env.SUPABASE_URL.trim())
+        ? 'ok'
+        : 'formato raro (debería ser https://xxxx.supabase.co)'
+      : 'FALTA (fotos desactivadas)',
+    SUPABASE_SECRET_KEY: (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY) ? 'ok' : 'FALTA (fotos desactivadas)',
   };
   const network = await probeNetwork(process.env.DATABASE_URL);
   const started = Date.now();

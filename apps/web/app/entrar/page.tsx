@@ -61,7 +61,7 @@ export default function LoginPage() {
                 }}
                 className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.06] p-3 transition hover:bg-white/10 active:scale-95"
               >
-                <Avatar emoji={p.emoji} color={p.color} size={56} />
+                <Avatar emoji={p.emoji} color={p.color} photo={p.photoUrl} size={56} />
                 <span className="line-clamp-1 text-sm font-bold">{p.name}</span>
               </button>
             ))}
@@ -70,7 +70,7 @@ export default function LoginPage() {
       ) : (
         <form onSubmit={submit} className="mt-8 space-y-5">
           <div className="flex flex-col items-center gap-3">
-            <Avatar emoji={selected.emoji} color={selected.color} size={88} />
+            <Avatar emoji={selected.emoji} color={selected.color} photo={selected.photoUrl} size={88} />
             <p className="text-xl font-extrabold">Hola, {selected.name}</p>
             <p className="text-center text-sm text-white/60">
               {creating

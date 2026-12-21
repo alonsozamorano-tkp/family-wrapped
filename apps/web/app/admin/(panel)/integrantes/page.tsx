@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { MemberAdmin } from '@fw/shared';
-import { Avatar } from '@/components/Avatar';
+import { ImageUpload } from '@/components/ImageUpload';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
@@ -21,6 +21,14 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
       alert((e as Error).message);
     }
   }
+  async function setPhoto(photoUrl: string | null) {
+    try {
+      await api(`/api/admin/members/${m.id}`, { method: 'PATCH', body: { photoUrl } });
+      onChange();
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  }
   async function resetPin() {
     if (!confirm(`¿Resetear el PIN de ${m.name}? Se cerrará su sesión y deberá crear uno nuevo.`)) return;
     await api(`/api/admin/members/${m.id}/reset-pin`, { method: 'POST' });
@@ -34,7 +42,7 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
 
   return (
     <Card className="flex flex-wrap items-center gap-2">
-      <Avatar emoji={emoji} color={color} size={40} />
+      <ImageUpload value={m.photoUrl} onChange={setPhoto} shape="circle" size={44} max={512} label="Foto" className="[&>div]:hidden" />
       <Input value={emoji} onChange={(e) => setEmoji(e.target.value)} className="w-16 px-2 text-center" maxLength={16} />
       <Input value={name} onChange={(e) => setName(e.target.value)} className="min-w-32 flex-1" maxLength={40} />
       <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-11 w-11 rounded-lg bg-transparent" />
@@ -101,7 +109,7 @@ export default function AdminMembers() {
 
       <div className="space-y-2">
         {data.map((m) => (
-          <MemberRow key={`${m.id}-${m.name}-${m.emoji}-${m.color}-${m.sortOrder}-${m.hasPin}`} m={m} onChange={reload} />
+          <MemberRow key={`${m.id}-${m.name}-${m.emoji}-${m.color}-${m.sortOrder}-${m.hasPin}-${m.photoUrl}`} m={m} onChange={reload} />
         ))}
       </div>
     </main>

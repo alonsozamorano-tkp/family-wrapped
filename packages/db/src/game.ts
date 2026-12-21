@@ -73,7 +73,7 @@ export async function usedMusicMembers(): Promise<number[]> {
 /** Puntaje: suma de puntos de las rondas reveladas donde acertaste. */
 export async function leaderboard(): Promise<LeaderboardRow[]> {
   return db()<LeaderboardRow[]>`
-    select m.id, m.name, m.emoji, m.color,
+    select m.id, m.name, m.emoji, m.color, m.photo_url,
       coalesce(sum(r.points) filter (where a.choice = r.correct_choice), 0)::int as points,
       (count(*) filter (where a.choice = r.correct_choice))::int as correct
     from members m

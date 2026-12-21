@@ -19,7 +19,7 @@ export default function AdminMusic() {
         {data.map((e) => (
           <Card key={e.memberId} className="space-y-2">
             <div className="flex items-center gap-3">
-              <Avatar emoji={e.emoji} color={e.color} size={40} />
+              <Avatar emoji={e.emoji} color={e.color} photo={e.photoUrl} size={40} />
               <div className="flex-1">
                 <p className="font-bold">{e.name}</p>
                 <p className="text-xs text-white/50">Actualizado {timeAgo(e.updatedAt)}</p>

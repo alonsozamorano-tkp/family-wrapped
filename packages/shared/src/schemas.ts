@@ -71,7 +71,9 @@ export const memberInputSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido'),
   sortOrder: z.number().int(),
 });
-export const memberPatchSchema = memberInputSchema.partial();
+export const memberPatchSchema = memberInputSchema.partial().extend({ photoUrl: imageUrl.nullable().optional() });
+
+export const myPhotoSchema = z.object({ photoUrl: imageUrl.nullable() });
 
 export const categoryInputSchema = z.object({
   title: z.string().trim().min(1, 'Falta el título').max(80),
@@ -156,7 +158,7 @@ export const profileAnswersSchema = z.object({
       z.object({
         questionId: id,
         valueNum: z.number().min(0).max(100000000).nullable(),
-        valueText: text(200),
+        valueText: text(300),
       }),
     )
     .max(100),

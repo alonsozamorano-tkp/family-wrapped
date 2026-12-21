@@ -5,15 +5,30 @@ export function Avatar({
   emoji,
   color,
   name,
+  photo,
   size = 40,
   className,
 }: {
   emoji?: string | null;
   color?: string | null;
   name?: string;
+  /** Foto de perfil: si existe, reemplaza al emoji. */
+  photo?: string | null;
   size?: number;
   className?: string;
 }) {
+  if (photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo}
+        alt={name ?? ''}
+        title={name}
+        className={cn('shrink-0 rounded-full object-cover', className)}
+        style={{ width: size, height: size, background: color ?? '#2a2a2a' }}
+      />
+    );
+  }
   return (
     <span
       title={name}
@@ -40,7 +55,7 @@ export function OptionVisual({
   size = 56,
   className,
 }: {
-  option: Pick<OptionItem, 'id' | 'label' | 'imageUrl' | 'memberId' | 'memberEmoji' | 'memberColor'>;
+  option: Pick<OptionItem, 'id' | 'label' | 'imageUrl' | 'memberId' | 'memberEmoji' | 'memberColor' | 'memberPhoto'>;
   size?: number;
   className?: string;
 }) {
@@ -56,7 +71,9 @@ export function OptionVisual({
     );
   }
   if (option.memberId) {
-    return <Avatar emoji={option.memberEmoji} color={option.memberColor} name={option.label} size={size} className={className} />;
+    return (
+      <Avatar emoji={option.memberEmoji} color={option.memberColor} photo={option.memberPhoto} name={option.label} size={size} className={className} />
+    );
   }
   return (
     <span

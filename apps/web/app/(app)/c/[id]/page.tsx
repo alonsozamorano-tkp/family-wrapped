@@ -50,7 +50,7 @@ export default function CategoryPage() {
             targetId={category.id}
             myBet={data.myBet}
             locked={data.betsLocked}
-            candidates={options.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, imageUrl: o.imageUrl }))}
+            candidates={options.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, photo: o.memberPhoto, imageUrl: o.imageUrl }))}
           />
         </div>
       )}

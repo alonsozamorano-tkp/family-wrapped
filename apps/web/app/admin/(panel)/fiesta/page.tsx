@@ -145,7 +145,7 @@ export default function PartyControl() {
 
   const qRow = (q: AdminQuestion) => (
     <Card key={q.id} className={cn('flex flex-wrap items-center gap-2 py-3', chosen?.kind === 'question' && chosen.id === q.id && 'ring-2 ring-amber-300')}>
-      <span className="text-2xl">{q.kind === 'number' ? '📈' : '📋'}</span>
+      <span className="text-2xl">{q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋'}</span>
       <span className="min-w-0 flex-1 font-bold">{q.prompt}</span>
       <span className="text-xs text-white/50">{q.answerCount} resp.</span>
       {q.phase === 'revealed' && <Badge tone="green">Revelada</Badge>}
@@ -253,7 +253,7 @@ export default function PartyControl() {
       <div className="grid gap-2 md:grid-cols-2">
         {music.data?.map((e) => (
           <Card key={e.memberId} className="flex items-center gap-2 py-2">
-            <Avatar emoji={e.emoji} color={e.color} size={32} />
+            <Avatar emoji={e.emoji} color={e.color} photo={e.photoUrl} size={32} />
             <span className="flex-1 font-semibold">{e.name}</span>
             <Button size="sm" variant="secondary" onClick={() => createRound({ kind: 'music', memberId: e.memberId })}>
               Ronda

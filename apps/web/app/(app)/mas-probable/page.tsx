@@ -43,7 +43,7 @@ export default function FamilyDeckPage() {
   const memberOf = (optionId: number | null) =>
     optionId === null ? null : Number(Object.entries(item.optionByMember).find(([, o]) => o === optionId)?.[0] ?? 0) || null;
   const candidates = data.members.flatMap((m) =>
-    item.optionByMember[m.id] ? [{ id: item.optionByMember[m.id]!, label: m.name, emoji: m.emoji, color: m.color }] : [],
+    item.optionByMember[m.id] ? [{ id: item.optionByMember[m.id]!, label: m.name, emoji: m.emoji, color: m.color, photo: m.photoUrl }] : [],
   );
 
   async function vote(memberId: number) {
@@ -107,7 +107,7 @@ export default function FamilyDeckPage() {
                   c.phase !== 'voting' && !active && 'opacity-40',
                 )}
               >
-                <Avatar emoji={m.emoji} color={m.color} size={42} />
+                <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={42} />
                 <span className="line-clamp-2 leading-tight">{m.name.split(' ')[0]}</span>
               </button>
             );
