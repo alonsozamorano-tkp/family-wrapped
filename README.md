@@ -140,8 +140,17 @@ en *Mi música* (minutos, top 5 artistas y canciones, género, dato curioso).
    - Por categoría: **Presentar → Nominados → Resultados**. La animación depende de los votos: barras si hubo
      paliza, revelación uno por uno si el top 3 estuvo reñido, empate, o podio. Después aparecen el ganador
      y quienes acertaron la apuesta con su **+1**.
-   - **Emojis en vivo**: los celulares tienen una barra de reacciones que flotan en la tele.
+   - **Siempre conectados**: abrir la app durante la fiesta lleva directo a la sala; si se cae internet, el celular
+     se reconecta solo y la pantalla se mantiene encendida. La sala muestra quién está conectado en vivo (📵 = se desconectó).
    - **🏅 Tabla de puntuaciones**: apuestas + categorías ganadas + juegos.
+   - **🏁 Tabla final** (estilo Mario Party): con el botón *Terminar fiesta*, o sola ~25 s después de revelar la última
+     categoría. Columnas: categorías ganadas, apuestas ganadas/perdidas, nominaciones ganadoras, votos al ganador,
+     juegos y comentarios; luego premios especiales y el campeón.
+
+**Sesiones:** cookies de 400 días que se renuevan solas con el uso: nadie tiene que volver a poner su PIN.
+
+**Exportar datos:** `/api/admin/export` (con sesión de admin) devuelve un JSON con todas las categorías, nominados,
+motivos, resultados, comentarios, respuestas de "Mi año en datos" y música. `?download=1` lo descarga.
    - **¿De quién es este Wrapped?**: muestra el top de alguien y la familia adivina (2 pts).
    - **Pregunta libre**: "¿Quién dijo…?" con respuesta, o encuesta sin respuesta.
    - **Ranking del juego** y **Estadísticas de la familia**.

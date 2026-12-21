@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
 import { MODE_INFO, type CategoryWithStatus, type HomeData } from '@fw/shared';
 import { Countdown } from '@/components/Countdown';
 import { Badge, cn, ErrorBox, Loading, SectionTitle } from '@/components/ui';
@@ -90,7 +91,15 @@ function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const { data, error, reload } = useApi<HomeData>('/api/home', { refresh: 15000 });
+  const unlocked = data?.party.unlocked;
+
+  // Si empezó la fiesta, entramos solos a la sala (salvo que la persona haya salido a mirar el inicio).
+  useEffect(() => {
+    if (unlocked && sessionStorage.getItem('fw_left_party') !== '1') router.replace('/jugar');
+  }, [unlocked, router]);
+
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 

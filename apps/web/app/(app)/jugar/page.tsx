@@ -1,43 +1,110 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
-import { REACTIONS, type PartyPhoneData, type PhoneRound } from '@fw/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { FinalRow, PartyPhoneData, PhoneRound } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
-import { BackLink, cn, ErrorBox, Loading, Notice } from '@/components/ui';
+import { cn, ErrorBox, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 import { formatDate, medal } from '@/lib/format';
 
+/** Mantiene la pantalla del celular encendida mientras está en la fiesta (si el navegador lo permite). */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    const request = async () => {
+      try {
+        lock = await (navigator as unknown as { wakeLock: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock.request('screen');
+      } catch {
+        /* sin permiso o batería baja: no pasa nada */
+      }
+    };
+    void request();
+    const onVisible = () => document.visibilityState === 'visible' && void request();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      void lock?.release().catch(() => {});
+    };
+  }, [active]);
+}
+
 export default function PlayPage() {
   const { data, error, reload, setData } = useApi<PartyPhoneData>('/api/party', { refresh: 2000 });
+  const [offline, setOffline] = useState(false);
+  const seenRound = useRef<number | null>(null);
 
-  if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
+  useWakeLock(!!data?.unlocked);
+
+  // Estado de conexión: si se cae, mostramos "Reconectando…" y seguimos intentando solos.
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
+  // Al volver a la sala, olvidamos que la persona había salido a mirar el inicio.
+  useEffect(() => {
+    sessionStorage.removeItem('fw_left_party');
+  }, []);
+
+  // Vibra cuando aparece una ronda nueva para responder.
+  const round = data?.unlocked ? data.round : null;
+  useEffect(() => {
+    if (!round || round.status !== 'open' || round.excluded) return;
+    if (seenRound.current !== null && seenRound.current !== round.id && round.myChoice === null) navigator.vibrate?.([120, 60, 120]);
+    seenRound.current = round.id;
+  }, [round]);
+
+  if (error && !data) {
+    return (
+      <div className="space-y-4">
+        <Reconnecting />
+        <ErrorBox message={error} onRetry={reload} />
+      </div>
+    );
+  }
   if (!data) return <Loading />;
 
   if (!data.unlocked) {
     return (
       <main className="space-y-6 text-center">
-        <BackLink href="/inicio" />
+        <Link href="/inicio" className="text-sm font-semibold text-white/60">
+          ← Volver
+        </Link>
         <p className="mt-10 text-7xl">🔒</p>
         <h1 className="text-3xl font-black">Todavía no empieza la fiesta</h1>
         <p className="capitalize text-white/60">{formatDate(data.partyAt)}</p>
         <Countdown to={data.partyAt} className="block text-3xl font-black text-[#1ed760]" />
+        <p className="text-sm text-white/40">Deja esta pantalla abierta: entrarás solo cuando empiece.</p>
       </main>
     );
   }
 
   return (
-    <main className="space-y-6 pb-24">
-      <ReactionBar />
+    <main className="space-y-6">
+      {(offline || error) && <Reconnecting />}
+
       <div className="flex items-center justify-between">
-        <BackLink href="/inicio" />
-        <span className="rounded-full bg-[#1db954]/20 px-3 py-1 text-sm font-bold text-[#1ed760]">
+        <Link href="/inicio" onClick={() => sessionStorage.setItem('fw_left_party', '1')} className="text-sm font-semibold text-white/60">
+          ← Inicio
+        </Link>
+        <span className="flex items-center gap-2 rounded-full bg-[#1db954]/20 px-3 py-1 text-sm font-bold text-[#1ed760]">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#1ed760]" />
           {data.me.points} pts · #{data.me.position}
         </span>
       </div>
 
-      {data.round ? (
+      {data.final ? (
+        <FinalCard row={data.final} total={data.me.total} />
+      ) : data.round ? (
         <RoundView
           key={data.round.id}
           round={data.round}
@@ -47,12 +114,12 @@ export default function PlayPage() {
         <div className="py-10 text-center">
           <p className="anim-float text-7xl">📺</p>
           <p className="mt-4 text-2xl font-black">Mira la pantalla</p>
-          <p className="mt-1 text-sm text-white/40">Manda emojis con la barra de abajo 👇</p>
           {data.title && <p className="mt-2 text-white/60">{data.title}</p>}
+          <p className="mt-6 text-xs text-white/30">Deja esta pantalla abierta: las preguntas aparecerán aquí solas.</p>
         </div>
       )}
 
-      {data.topResults && (
+      {data.topResults && !data.final && (
         <div className="space-y-2">
           {data.topResults.map((r) => (
             <div key={r.label} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3">
@@ -70,7 +137,7 @@ export default function PlayPage() {
           <ul className="space-y-2">
             {data.revealed.map((c) => (
               <li key={c.id}>
-                <Link href={`/c/${c.id}`} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
+                <Link href={`/c/${c.id}`} onClick={() => sessionStorage.setItem('fw_left_party', '1')} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
                   <span className="text-xl">{c.emoji}</span>
                   <span className="flex-1 font-semibold">{c.title}</span>
                   <span className="text-white/40">→</span>
@@ -81,6 +148,52 @@ export default function PlayPage() {
         </section>
       )}
     </main>
+  );
+}
+
+function Reconnecting() {
+  return (
+    <div className="sticky top-2 z-20 flex items-center justify-center gap-2 rounded-full bg-amber-400/20 px-4 py-2 text-sm font-bold text-amber-200">
+      <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-200/30 border-t-amber-200" />
+      Reconectando… no cierres la app
+    </div>
+  );
+}
+
+function FinalCard({ row, total }: { row: FinalRow; total: number }) {
+  const stats: [string, string, number][] = [
+    ['🏆', 'Categorías ganadas', row.wins],
+    ['🎯', 'Apuestas ganadas', row.betsWon],
+    ['❌', 'Apuestas perdidas', row.betsLost],
+    ['🦅', 'Nominaciones ganadoras', row.nominationsWon],
+    ['🐑', 'Votos por el ganador', row.votesWithWinner],
+    ['🎮', 'Puntos de juegos', row.games],
+    ['💬', 'Comentarios', row.comments],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className={cn('rounded-3xl p-6 text-center', row.rank === 1 ? 'bg-party text-black' : 'bg-white/[0.07]')}>
+        <p className="text-sm font-bold uppercase tracking-widest opacity-70">🏁 ¡Terminó la fiesta!</p>
+        <div className="mt-3 flex justify-center">
+          <Avatar emoji={row.emoji} color={row.color} photo={row.photoUrl} size={88} />
+        </div>
+        <p className="mt-3 text-5xl font-black">{medal(row.rank)}</p>
+        <p className="mt-1 text-lg font-bold">
+          Lugar {row.rank} de {total} · {row.total} pts
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {stats.map(([e, label, v]) => (
+          <div key={label} className="rounded-2xl bg-white/[0.06] p-3">
+            <p className="text-2xl font-black">
+              {e} {v}
+            </p>
+            <p className="text-xs text-white/60">{label}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-center text-sm text-white/50">Mira la tabla completa en la pantalla 📺</p>
+    </div>
   );
 }
 
@@ -138,7 +251,7 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
             >
               {c.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.imageUrl} alt="" className="h-11 w-11 rounded-lg object-cover" />
+                <img src={c.imageUrl} alt="" className="h-11 w-11 rounded-full object-cover" />
               ) : (
                 <Avatar emoji={c.emoji} color={c.color} name={c.label} size={44} />
               )}
@@ -148,37 +261,6 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
         })}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
-    </div>
-  );
-}
-
-/** Barra fija de emojis: cada toque sale flotando en la pantalla grande. */
-function ReactionBar() {
-  const [last, setLast] = useState<string | null>(null);
-  const lastSent = useRef(0);
-  async function send(emoji: string) {
-    // Máximo ~3 por segundo por celular: suficiente para animar sin saturar el servidor.
-    if (Date.now() - lastSent.current < 330) return;
-    lastSent.current = Date.now();
-    setLast(emoji);
-    if (navigator.vibrate) navigator.vibrate(15);
-    await api('/api/party/react', { body: { emoji } }).catch(() => {});
-    setTimeout(() => setLast((x) => (x === emoji ? null : x)), 300);
-  }
-  return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
-      <div className="mx-auto flex max-w-md justify-between">
-        {REACTIONS.map((e) => (
-          <button
-            key={e}
-            onClick={() => send(e)}
-            className={cn('rounded-full p-2 text-3xl transition active:scale-125', last === e && 'scale-125 bg-white/10')}
-            aria-label={`Enviar ${e}`}
-          >
-            {e}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

@@ -25,3 +25,7 @@ export async function get(id: number): Promise<{ id: number; memberId: number } 
 export async function remove(id: number) {
   await db()`delete from comments where id = ${id}`;
 }
+
+export async function countByMember(): Promise<{ memberId: number; n: number }[]> {
+  return db()<{ memberId: number; n: number }[]>`select member_id, count(*)::int as n from comments group by member_id`;
+}

@@ -74,10 +74,16 @@ export function useApi<T>(url: string | null, opts: { refresh?: number; loginPat
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
+    // Si el celular pierde y recupera internet, recargamos de inmediato.
+    const onOnline = () => void load();
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onVisible);
     return () => {
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onVisible);
     };
   }, [url, opts.refresh, load]);
 

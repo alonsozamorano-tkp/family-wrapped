@@ -2,23 +2,23 @@ import { members, party, state } from '@fw/db';
 import { screenSchema, type ScreenData } from '@fw/shared';
 import { handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
-import { applyScreen, buildScreenView } from '@/lib/server';
+import { applyScreen, buildScreenView, pendingItems } from '@/lib/server';
 
 /** Datos para la pantalla grande (/fiesta). */
 export const GET = handler(async (): Promise<ScreenData> => {
   await requireAdmin();
-  const [s, people, reactions, participants] = await Promise.all([
+  const [s, people, participants, pending] = await Promise.all([
     state.get(),
     members.listPublic(),
-    party.recentReactions(8),
     party.participants(),
+    pendingItems(),
   ]);
   return {
     state: s,
     members: people,
     view: await buildScreenView(s.screen),
-    reactions: s.partyUnlocked ? reactions : [],
-    participants: participants.length,
+    participants: participants.filter((p) => p.online).length,
+    pendingCount: pending.length,
   };
 });
 

@@ -1,21 +1,54 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { ScreenData } from '@fw/shared';
-import { ReactionLayer, ScreenRenderer } from '@/components/fiesta/Screens';
-import { useApi } from '@/lib/client';
+import { ScreenRenderer } from '@/components/fiesta/Screens';
+import { api, useApi } from '@/lib/client';
+
+const AUTO_FINAL_SECONDS = 25;
 
 export default function BigScreen() {
-  const { data, error } = useApi<ScreenData>('/api/admin/screen', { refresh: 1500, loginPath: '/admin/login' });
+  const { data, error, reload } = useApi<ScreenData>('/api/admin/screen', { refresh: 1500, loginPath: '/admin/login' });
+  const screen = data?.state.screen;
+  const screenKey = screen ? JSON.stringify(screen) : '';
+
+  // Si ya se revelaron todas las categorías, tras el último resultado pasamos solos a la tabla final.
+  const isLastResult =
+    !!data && data.pendingCount === 0 && data.state.partyUnlocked && !!screen && (screen.type === 'category' || screen.type === 'question') && screen.step === 'results';
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isLastResult) {
+      setLeft(null);
+      return;
+    }
+    const end = Date.now() + AUTO_FINAL_SECONDS * 1000;
+    setLeft(AUTO_FINAL_SECONDS);
+    const i = setInterval(() => {
+      const s = Math.ceil((end - Date.now()) / 1000);
+      setLeft(s);
+      if (s <= 0) {
+        clearInterval(i);
+        void api('/api/admin/screen', { method: 'PUT', body: { type: 'final' } }).then(reload, () => {});
+      }
+    }, 500);
+    return () => clearInterval(i);
+    // Se reinicia solo si cambia la pantalla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLastResult, screenKey]);
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-[#0b0b0b]">
       {data ? (
         <>
           {/* La key reinicia las animaciones cada vez que cambia lo que hay en pantalla. */}
-          <ScreenRenderer key={JSON.stringify(data.state.screen)} data={data} />
-          <ReactionLayer reactions={data.reactions} members={data.members} />
-          {data.state.partyUnlocked && data.state.screen.type !== 'lobby' && (
+          <ScreenRenderer key={screenKey} data={data} />
+          {data.state.partyUnlocked && screen?.type !== 'lobby' && screen?.type !== 'final' && (
             <span className="fixed left-4 top-4 rounded-full bg-white/5 px-3 py-1 text-sm text-white/40">📱 {data.participants} conectados</span>
+          )}
+          {left !== null && left > 0 && left <= 15 && (
+            <div className="anim-rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit rounded-full bg-party px-8 py-3 text-2xl font-black text-black">
+              🏁 ¡Se acabaron las categorías! Tabla final en {left}…
+            </div>
           )}
         </>
       ) : (

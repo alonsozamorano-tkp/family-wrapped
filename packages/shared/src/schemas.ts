@@ -6,7 +6,6 @@ import {
   OPTION_KINDS,
   QUESTION_KINDS,
   QUESTION_PHASES,
-  REACTIONS,
   ROUND_STATUSES,
 } from './types';
 
@@ -116,6 +115,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('family') }),
   z.object({ type: z.literal('leaderboard') }),
   z.object({ type: z.literal('lobby') }),
+  z.object({ type: z.literal('final') }),
   z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
 ]);
 
@@ -177,8 +177,4 @@ export const questionPatchSchema = questionInputSchema.partial();
 export const pickerSchema = z.object({
   style: z.enum(['wheel', 'slot']),
   include: z.enum(['all', 'categories', 'questions']).optional(),
-});
-
-export const reactionSchema = z.object({
-  emoji: z.enum(REACTIONS),
 });

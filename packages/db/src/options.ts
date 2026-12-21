@@ -27,6 +27,11 @@ export async function listAll(): Promise<OptionItem[]> {
     order by o.created_at, o.id`;
 }
 
+/** Todas las nominaciones (quién nominó qué opción), para la tabla final. */
+export async function nominationsAll(): Promise<{ optionId: number; memberId: number }[]> {
+  return db()<{ optionId: number; memberId: number }[]>`select option_id, member_id from nominations`;
+}
+
 /** Opciones de las categorías "Más probable que": { categoryId, memberId, optionId } */
 export async function familyOptionMap(): Promise<{ categoryId: number; memberId: number; id: number }[]> {
   return db()<{ categoryId: number; memberId: number; id: number }[]>`

@@ -33,8 +33,6 @@ export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
   revealed: { label: 'Revelada' },
 };
 
-export const REACTIONS = ['🎉', '😂', '😱', '🔥', '👏', '❤️', '🥳', '😭'] as const;
-
 export const OPTION_KINDS = ['member', 'text'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 
@@ -178,7 +176,8 @@ export type PartyScreen =
   | { type: 'leaderboard' }
   | { type: 'lobby' }
   | { type: 'question'; questionId: number; step: 'intro' | 'results' }
-  | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string };
+  | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string }
+  | { type: 'final' };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -286,6 +285,7 @@ export type PartyPhoneData =
       topResults: { rank: number; label: string; display: string }[] | null;
       me: { points: number; position: number; total: number };
       revealed: { id: number; title: string; emoji: string }[];
+      final: FinalRow | null;
     };
 
 export type ScreenView =
@@ -301,7 +301,8 @@ export type ScreenView =
       reveal: RevealInfo | null;
     }
   | { type: 'question'; step: 'intro' | 'results'; question: ProfileQuestion; rows: QuestionRow[]; reveal: RevealInfo | null }
-  | { type: 'lobby'; participants: number[] }
+  | { type: 'lobby'; participants: Participant[] }
+  | { type: 'final'; rows: FinalRow[]; awards: FinalAward[] }
   | { type: 'picker'; screen: Extract<PartyScreen, { type: 'picker' }> }
   | { type: 'round'; round: GameRound; answeredMemberIds: number[]; counts: Record<string, number>; eligible: number }
   | { type: 'music'; entry: MusicEntryWithMember | null }
@@ -313,14 +314,46 @@ export interface ScreenData {
   state: AppState;
   members: MemberPublic[];
   view: ScreenView;
-  reactions: ReactionItem[];
+  /** celulares conectados ahora (vistos en los últimos ~75 s) */
   participants: number;
+  /** categorías + preguntas que faltan por revelar (0 = se puede terminar la fiesta) */
+  pendingCount: number;
 }
 
-export interface ReactionItem {
-  id: number;
+export interface Participant {
   memberId: number;
+  online: boolean;
+}
+
+/** Fila de la tabla final (estilo Mario Party). */
+export interface FinalRow {
+  id: number;
+  name: string;
   emoji: string;
+  color: string;
+  photoUrl: string | null;
+  /** categorías que ganó */
+  wins: number;
+  betsWon: number;
+  betsLost: number;
+  /** nominaciones suyas que terminaron ganando */
+  nominationsWon: number;
+  /** veces que votó por el ganador */
+  votesWithWinner: number;
+  /** puntos de rondas de juego */
+  games: number;
+  comments: number;
+  total: number;
+  rank: number;
+}
+
+export interface FinalAward {
+  key: string;
+  emoji: string;
+  title: string;
+  description: string;
+  memberIds: number[];
+  value: number;
 }
 
 /** Ganadores y apostadores que acertaron, para mostrar después de revelar un resultado. */

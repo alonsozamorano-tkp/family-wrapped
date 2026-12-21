@@ -23,6 +23,8 @@ import {
   type ResultRow,
   type RevealInfo,
   type ScoreRow,
+  type FinalAward,
+  type FinalRow,
   type ScreenView,
   type VoteRow,
 } from '@fw/shared';
@@ -99,18 +101,27 @@ function questionReveal(question: ProfileQuestion, rows: QuestionRow[], qBets: {
   };
 }
 
-// ───────────── Tabla de puntuaciones ─────────────
+// ───────────── Tabla de puntuaciones y tabla final ─────────────
 
-let scoreCache: { at: number; rows: ScoreRow[] } | null = null;
+let statsCache: { at: number; rows: FinalRow[] } | null = null;
+
+/** ¿Este voto fue para el ganador? (en ranking cuenta solo su #1; en estrellas, 4 o 5) */
+function votedForWinner(mode: Category['mode'], value: number) {
+  if (mode === 'ranking') return value === 1;
+  if (mode === 'rating') return value >= 4;
+  if (mode === 'swipe') return value > 0;
+  return true;
+}
 
 /**
- * Puntaje de la fiesta = apuestas acertadas + categorías ganadas + rondas de juego.
+ * Estadísticas de cada integrante sobre lo ya revelado: categorías ganadas, apuestas ganadas y perdidas,
+ * nominaciones ganadoras, votos al ganador, juegos y comentarios.
  * Se calcula con pocas consultas y se guarda 2 segundos (los celulares lo piden seguido).
  */
-export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
-  if (!force && scoreCache && Date.now() - scoreCache.at < 2000) return scoreCache.rows;
+export async function computeStats(force = false): Promise<FinalRow[]> {
+  if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds] = await Promise.all([
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, commentCounts] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -119,35 +130,96 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
     profile.listQuestions(),
     profile.allAnswers(),
     game.leaderboard(),
+    options.nominationsAll(),
+    comments.countByMember(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const score = new Map<number, { bets: number; wins: number; games: number }>(people.map((p) => [p.id, { bets: 0, wins: 0, games: 0 }]));
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, comments: 0 });
+  const st = new Map(people.map((p) => [p.id, blank()]));
+  const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
+    const row = st.get(id);
+    if (row) row[key] += n;
+  };
 
   for (const c of cats.filter((x) => x.phase === 'revealed')) {
     const opts = allOptions.filter((o) => o.categoryId === c.id);
-    const vs: VoteRow[] = allVotes.filter((v) => v.categoryId === c.id);
-    const r = revealFor(c, computeResults(c.mode, opts, vs), countVoters(vs), allBets.filter((b) => b.targetKind === 'category' && b.targetId === c.id), byId);
-    for (const w of r.winners) score.get(w.id) && (score.get(w.id)!.wins += POINTS.win);
-    for (const b of r.correctBettors) score.get(b.id) && (score.get(b.id)!.bets += POINTS.bet);
+    const vs: (VoteRow & { categoryId: number })[] = allVotes.filter((v) => v.categoryId === c.id);
+    const catBets = allBets.filter((b) => b.targetKind === 'category' && b.targetId === c.id);
+    const results = computeResults(c.mode, opts, vs);
+    const r = revealFor(c, results, countVoters(vs), catBets, byId);
+    const topIds = new Set(countVoters(vs) > 0 ? results.filter((x) => x.rank === 1).map((x) => x.option.id) : []);
+
+    for (const w of r.winners) add(w.id, 'wins');
+    for (const b of catBets) add(b.memberId, topIds.has(b.choice) ? 'betsWon' : 'betsLost');
+    for (const n of noms) if (topIds.has(n.optionId)) add(n.memberId, 'nominationsWon');
+    for (const v of vs) if (topIds.has(v.optionId) && votedForWinner(c.mode, v.value)) add(v.memberId, 'votesWithWinner');
   }
 
   for (const q of questions.filter((x) => x.phase === 'revealed' && x.kind === 'number')) {
     const rows = questionRowsFrom(q, answers.filter((a) => a.questionId === q.id), byId);
-    const r = questionReveal(q, rows, allBets.filter((b) => b.targetKind === 'question' && b.targetId === q.id), byId);
-    for (const b of r?.correctBettors ?? []) score.get(b.id) && (score.get(b.id)!.bets += POINTS.bet);
+    const winnerIds = new Set(rows.filter((r) => r.rank === 1).map((r) => r.member.id));
+    for (const b of allBets.filter((x) => x.targetKind === 'question' && x.targetId === q.id)) {
+      add(b.memberId, winnerIds.has(b.choice) ? 'betsWon' : 'betsLost');
+    }
   }
 
-  for (const g of rounds) score.get(g.id) && (score.get(g.id)!.games += g.points);
+  for (const g of rounds) add(g.id, 'games', g.points);
+  for (const c of commentCounts) add(c.memberId, 'comments', c.n);
 
-  const rows: ScoreRow[] = people
+  const rows: FinalRow[] = people
     .map((p) => {
-      const s = score.get(p.id)!;
-      return { id: p.id, name: p.name, emoji: p.emoji, color: p.color, photoUrl: p.photoUrl, ...s, total: s.bets + s.wins + s.games };
+      const x = st.get(p.id)!;
+      return {
+        id: p.id,
+        name: p.name,
+        emoji: p.emoji,
+        color: p.color,
+        photoUrl: p.photoUrl,
+        ...x,
+        total: x.betsWon * POINTS.bet + x.wins * POINTS.win + x.games,
+        rank: 0,
+      };
     })
-    .sort((a, b) => b.total - a.total || b.bets - a.bets || a.name.localeCompare(b.name));
+    .sort((a, b) => b.total - a.total || b.betsWon - a.betsWon || b.wins - a.wins || a.name.localeCompare(b.name));
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    r.rank = prev && prev.total === r.total ? prev.rank : i + 1;
+  });
 
-  scoreCache = { at: Date.now(), rows };
+  statsCache = { at: Date.now(), rows };
   return rows;
+}
+
+/** Tabla de puntuaciones durante la fiesta. */
+export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
+  return (await computeStats(force)).map((r) => ({
+    id: r.id,
+    name: r.name,
+    emoji: r.emoji,
+    color: r.color,
+    photoUrl: r.photoUrl,
+    bets: r.betsWon * POINTS.bet,
+    wins: r.wins * POINTS.win,
+    games: r.games,
+    total: r.total,
+  }));
+}
+
+/** Premios bonus de la tabla final (como las estrellas extra de Mario Party). */
+export function finalAwards(rows: FinalRow[]): FinalAward[] {
+  const defs: { key: keyof FinalRow; emoji: string; title: string; description: string }[] = [
+    { key: 'betsWon', emoji: '🎯', title: 'Rey de las apuestas', description: 'Más apuestas acertadas' },
+    { key: 'wins', emoji: '🏆', title: 'El más premiado', description: 'Más categorías ganadas' },
+    { key: 'nominationsWon', emoji: '🦅', title: 'Ojo de águila', description: 'Más nominaciones que terminaron ganando' },
+    { key: 'votesWithWinner', emoji: '🐑', title: 'Sigue a la manada', description: 'Más votos por el ganador' },
+    { key: 'comments', emoji: '💬', title: 'El más conversador', description: 'Más comentarios' },
+    { key: 'betsLost', emoji: '😅', title: 'Mala suerte', description: 'Más apuestas perdidas' },
+  ];
+  return defs.flatMap((d) => {
+    const max = Math.max(0, ...rows.map((r) => Number(r[d.key])));
+    if (max <= 0) return [];
+    return [{ key: String(d.key), emoji: d.emoji, title: d.title, description: d.description, memberIds: rows.filter((r) => Number(r[d.key]) === max).map((r) => r.id), value: max }];
+  });
 }
 
 // ───────────── Votos ─────────────
@@ -338,7 +410,7 @@ export async function applyScreen(screen: PartyScreen) {
   }
   if (screen.type === 'round' && !(await game.get(screen.roundId))) throw new ApiError(404, 'Ronda no encontrada');
   await state.setScreen(screen);
-  scoreCache = null;
+  statsCache = null;
 }
 
 export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> {
@@ -389,6 +461,10 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       return { type: 'family', stats: await stats.family() };
     case 'leaderboard':
       return { type: 'leaderboard', rows: await computeScoreboard(true) };
+    case 'final': {
+      const rows = await computeStats(true);
+      return { type: 'final', rows, awards: finalAwards(rows) };
+    }
   }
 }
 
@@ -399,7 +475,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   if (!s.partyUnlocked) return { unlocked: false, partyAt: s.partyAt };
 
   // En paralelo: entrar a la sala, tabla de puntajes y categorías reveladas.
-  const extras = Promise.all([party.join(me.id), computeScoreboard(), categories.listAll()]);
+  const extras = Promise.all([party.join(me.id), computeStats(), categories.listAll()]);
   const screen = s.screen;
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
@@ -434,12 +510,15 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     if (q) title = `📋 ${q.prompt}`;
   } else if (screen.type === 'picker') {
     title = screen.style === 'wheel' ? '🎡 Girando la ruleta…' : '🎰 Eligiendo la siguiente categoría…';
+  } else if (screen.type === 'final') {
+    title = '🏁 ¡Terminó la fiesta!';
   } else if (screen.type === 'lobby') {
     title = '¡Estás en la sala! Espera a que empiece 🎉';
   }
 
   const [, board, allCats] = await extras;
-  const myPoints = board.find((r) => r.id === me.id)?.total ?? 0;
+  const mine = board.find((r) => r.id === me.id) ?? null;
+  const myPoints = mine?.total ?? 0;
   const position = 1 + board.filter((r) => r.total > myPoints).length;
   const revealed = allCats
     .filter((c) => c.phase === 'revealed')
@@ -454,6 +533,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     topResults,
     me: { points: myPoints, position, total: board.length },
     revealed,
+    final: screen.type === 'final' ? mine : null,
   };
 }
 

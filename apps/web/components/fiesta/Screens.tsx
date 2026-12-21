@@ -6,7 +6,9 @@ import {
   type Member,
   type MemberPublic,
   type PickItem,
-  type ReactionItem,
+  type FinalAward,
+  type FinalRow,
+  type Participant,
   type ResultRow,
   type RevealInfo,
   type ScreenData,
@@ -40,7 +42,9 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
     case 'welcome':
       return <Welcome members={members} />;
     case 'lobby':
-      return <Lobby members={members} joined={view.participants} />;
+      return <Lobby members={members} participants={view.participants} />;
+    case 'final':
+      return <FinalTable view={view} members={members} />;
     case 'picker':
       return <Picker screen={view.screen} />;
     case 'category':
@@ -94,9 +98,10 @@ function Welcome({ members }: { members: MemberPublic[] }) {
   );
 }
 
-function Lobby({ members, joined }: { members: MemberPublic[]; joined: number[] }) {
+function Lobby({ members, participants }: { members: MemberPublic[]; participants: Participant[] }) {
   const host = useHost();
-  const set = new Set(joined);
+  const online = new Set(participants.filter((p) => p.online).map((p) => p.memberId));
+  const joinedOnce = new Set(participants.map((p) => p.memberId));
   return (
     <Stage className="gap-10">
       <h1 className="anim-pop text-7xl font-black">🎉 Sala de espera</h1>
@@ -105,17 +110,22 @@ function Lobby({ members, joined }: { members: MemberPublic[]; joined: number[] 
       </p>
       <div className="flex max-w-6xl flex-wrap justify-center gap-6">
         {members.map((m) => {
-          const inside = set.has(m.id);
+          const inside = online.has(m.id);
+          const lost = !inside && joinedOnce.has(m.id);
           return (
-            <div key={`${m.id}-${inside}`} className={cn('flex flex-col items-center gap-2 transition', inside ? 'anim-pop' : 'opacity-25 grayscale')}>
+            <div
+              key={`${m.id}-${inside}`}
+              className={cn('relative flex flex-col items-center gap-2 transition', inside ? 'anim-pop' : lost ? 'opacity-50' : 'opacity-25 grayscale')}
+            >
               <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={96} className={inside ? 'anim-float' : ''} />
+              {lost && <span className="absolute -right-1 top-0 text-2xl">📵</span>}
               <span className="text-xl font-bold">{m.name}</span>
             </div>
           );
         })}
       </div>
       <p className="text-4xl font-black">
-        {joined.length} <span className="text-white/50">/ {members.length} conectados</span>
+        {online.size} <span className="text-white/50">/ {members.length} conectados</span>
       </p>
     </Stage>
   );
@@ -893,51 +903,137 @@ function Scoreboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' 
   );
 }
 
-// ───────────── Reacciones flotantes ─────────────
+// ───────────── Tabla final (estilo Mario Party) ─────────────
 
-interface Floater {
-  key: number;
-  emoji: string;
-  left: number;
-  member: MemberPublic | undefined;
-}
+const FINAL_COLUMNS: { key: keyof FinalRow; emoji: string; label: string }[] = [
+  { key: 'wins', emoji: '🏆', label: 'Categorías ganadas' },
+  { key: 'betsWon', emoji: '🎯', label: 'Apuestas ganadas' },
+  { key: 'betsLost', emoji: '❌', label: 'Apuestas perdidas' },
+  { key: 'nominationsWon', emoji: '🦅', label: 'Nominaciones ganadoras' },
+  { key: 'votesWithWinner', emoji: '🐑', label: 'Votos al ganador' },
+  { key: 'games', emoji: '🎮', label: 'Juegos' },
+  { key: 'comments', emoji: '💬', label: 'Comentarios' },
+];
 
-/** Emojis que mandan los celulares, flotando sobre cualquier pantalla. */
-export function ReactionLayer({ reactions, members }: { reactions: ReactionItem[]; members: MemberPublic[] }) {
-  const seen = useRef<Set<number> | null>(null);
-  const [floaters, setFloaters] = useState<Floater[]>([]);
+function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'final' }>; members: MemberPublic[] }) {
+  const t = useElapsed();
+  const step = 1.6; // segundos entre columna y columna
+  const colAt = (i: number) => 2 + i * step;
+  const totalAt = colAt(FINAL_COLUMNS.length) + 0.6;
+  const ranksAt = totalAt + 2;
+  const awardsAt = ranksAt + 3;
+  const showAwards = t > awardsAt;
+  const rows = view.rows;
+  const compact = rows.length > 12;
+  const byId = new Map(members.map((m) => [m.id, m]));
+  const winners = rows.filter((r) => r.rank === 1);
 
-  useEffect(() => {
-    // La primera vez solo marcamos como vistas las que ya estaban (para no lanzar una avalancha).
-    if (!seen.current) {
-      seen.current = new Set(reactions.map((r) => r.id));
-      return;
-    }
-    const fresh = reactions.filter((r) => !seen.current!.has(r.id));
-    if (!fresh.length) return;
-    fresh.forEach((r) => seen.current!.add(r.id));
-    const byId = new Map(members.map((m) => [m.id, m]));
-    const items = fresh.slice(-25).map((r, i) => ({
-      key: r.id,
-      emoji: r.emoji,
-      left: 5 + Math.random() * 88,
-      member: byId.get(r.memberId),
-      wait: i * 90,
-    }));
-    items.forEach((it) => {
-      setTimeout(() => setFloaters((f) => [...f, it]), it.wait);
-      setTimeout(() => setFloaters((f) => f.filter((x) => x.key !== it.key)), it.wait + 4400);
-    });
-  }, [reactions, members]);
+  // Líder de cada columna (para resaltarlo como "estrella")
+  const leaders = Object.fromEntries(
+    FINAL_COLUMNS.map((c) => {
+      const max = Math.max(0, ...rows.map((r) => Number(r[c.key])));
+      return [c.key, max];
+    }),
+  ) as Record<string, number>;
+
+  if (showAwards) return <FinalAwards awards={view.awards} winners={winners} byId={byId} />;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
-      {floaters.map((f) => (
-        <div key={f.key} className="anim-float-up absolute bottom-0 flex flex-col items-center" style={{ left: `${f.left}%` }}>
-          <span className="text-7xl drop-shadow-lg">{f.emoji}</span>
-          {f.member && <span className="mt-1 rounded-full bg-black/50 px-2 text-sm font-bold">{f.member.name.split(' ')[0]}</span>}
+    <Stage className="justify-start gap-5 pt-8">
+      <h1 className="anim-pop text-6xl font-black">🏁 Resultados finales</h1>
+      <div className="w-full max-w-[1500px] overflow-hidden rounded-3xl bg-white/[0.04]">
+        <div className="grid items-end gap-2 border-b border-white/10 px-5 py-3 text-left" style={{ gridTemplateColumns: `70px minmax(220px,1.6fr) repeat(${FINAL_COLUMNS.length}, 1fr) 110px` }}>
+          <span />
+          <span className="text-lg font-bold text-white/50">Jugador</span>
+          {FINAL_COLUMNS.map((c, i) => (
+            <span key={c.key} className={cn('text-center text-sm font-bold leading-tight transition', t > colAt(i) ? 'text-white' : 'text-white/20')}>
+              <span className="block text-3xl">{c.emoji}</span>
+              {c.label}
+            </span>
+          ))}
+          <span className={cn('text-center text-lg font-black transition', t > totalAt ? 'text-[#1ed760]' : 'text-white/20')}>Total</span>
         </div>
-      ))}
-    </div>
+        {rows.map((r, ri) => (
+          <div
+            key={r.id}
+            className={cn(
+              'anim-rise grid items-center gap-2 px-5 text-left',
+              compact ? 'py-1.5 text-xl' : 'py-2.5 text-2xl',
+              t > ranksAt && r.rank === 1 ? 'bg-party text-black' : ri % 2 ? 'bg-white/[0.03]' : '',
+            )}
+            style={{ gridTemplateColumns: `70px minmax(220px,1.6fr) repeat(${FINAL_COLUMNS.length}, 1fr) 110px`, animationDelay: `${0.2 + (rows.length - ri) * 0.06}s` }}
+          >
+            <span className={cn('text-center font-black', t > ranksAt ? 'anim-pop' : 'text-white/20')}>{t > ranksAt ? medal(r.rank) : '?'}</span>
+            <span className="flex min-w-0 items-center gap-3 font-bold">
+              <Avatar emoji={r.emoji} color={r.color} photo={r.photoUrl} size={compact ? 36 : 46} />
+              <span className="truncate">{r.name}</span>
+            </span>
+            {FINAL_COLUMNS.map((c, i) => {
+              const v = Number(r[c.key]);
+              const shown = t > colAt(i);
+              const star = shown && v > 0 && v === leaders[c.key];
+              return (
+                <span key={c.key} className={cn('text-center font-black tabular-nums', !shown && 'opacity-0', shown && 'anim-pop', star && 'text-amber-300')} style={delay(colAt(i) + ri * 0.03)}>
+                  {shown ? v : ''}
+                  {star && ' ⭐'}
+                </span>
+              );
+            })}
+            <span className={cn('text-center text-3xl font-black tabular-nums', t > totalAt ? 'anim-pop' : 'opacity-0')}>{t > totalAt ? r.total : ''}</span>
+          </div>
+        ))}
+      </div>
+      {t > ranksAt && winners.length > 0 && (
+        <p className="anim-pop text-5xl font-black text-[#1ed760]">
+          🎉 {winners.length > 1 ? '¡Empate! ' : '¡Ganó '}
+          {winners.map((w) => w.name).join(' y ')}
+          {winners.length > 1 ? '' : '!'} 🎉
+        </p>
+      )}
+    </Stage>
+  );
+}
+
+function FinalAwards({ awards, winners, byId }: { awards: FinalAward[]; winners: FinalRow[]; byId: Map<number, MemberPublic> }) {
+  return (
+    <Stage className="gap-8">
+      <h1 className="anim-pop text-6xl font-black">⭐ Premios especiales</h1>
+      <div className="grid w-full max-w-7xl grid-cols-3 gap-5">
+        {awards.map((a, i) => (
+          <div key={a.key} className="anim-flip rounded-3xl bg-white/[0.07] p-6" style={delay(0.4 + i * 0.8)}>
+            <p className="text-6xl">{a.emoji}</p>
+            <p className="mt-2 text-3xl font-black">{a.title}</p>
+            <p className="text-lg text-white/50">
+              {a.description} ({a.value})
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-4">
+              {a.memberIds.map((id) => {
+                const m = byId.get(id);
+                return m ? (
+                  <div key={id} className="flex flex-col items-center gap-1">
+                    <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={72} />
+                    <span className="text-lg font-bold">{m.name}</span>
+                  </div>
+                ) : null;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {winners.length > 0 && (
+        <div className="anim-rise flex flex-col items-center gap-3" style={delay(0.8 + awards.length * 0.8)}>
+          <p className="text-2xl font-bold uppercase tracking-widest text-white/50">👑 Campeón de la familia 2026</p>
+          <div className="flex gap-8">
+            {winners.map((w) => (
+              <div key={w.id} className="flex flex-col items-center gap-2">
+                <Avatar emoji={w.emoji} color={w.color} photo={w.photoUrl} size={150} className="anim-glow" />
+                <p className="text-5xl font-black text-[#1ed760]">{w.name}</p>
+                <p className="text-2xl text-white/60">{w.total} pts</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Stage>
   );
 }

@@ -74,6 +74,8 @@ export default function PartyControl() {
         return '📊 Estadísticas de la familia';
       case 'leaderboard':
         return '🏅 Tabla de puntuaciones';
+      case 'final':
+        return '🏁 Tabla final';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -175,6 +177,16 @@ export default function PartyControl() {
         {quick({ type: 'lobby' }, '🚪 Sala de espera')}
         {quick({ type: 'leaderboard' }, '🏅 Tabla de puntuaciones')}
         {quick({ type: 'family' }, '📊 Estadísticas familia')}
+        <Button
+          variant={isCurrent({ type: 'final' }) ? 'primary' : 'danger'}
+          onClick={() => {
+            const pending = pendingCats.length + pendingQs.length;
+            if (!confirm(pending ? `Quedan ${pending} sin revelar. ¿Terminar la fiesta y mostrar la tabla final?` : '¿Mostrar la tabla final?')) return;
+            void show({ type: 'final' });
+          }}
+        >
+          🏁 Terminar fiesta (tabla final)
+        </Button>
       </div>
 
       {/* ── Siguiente categoría ── */}
@@ -231,7 +243,9 @@ export default function PartyControl() {
           {pendingQs.map(qRow)}
         </div>
       )}
-      {pendingCats.length + pendingQs.length === 0 && <Notice>🎉 Ya se reveló todo. ¡Muestra la tabla de puntuaciones!</Notice>}
+      {pendingCats.length + pendingQs.length === 0 && (
+        <Notice>🎉 Ya se reveló todo. La tele pasa sola a la tabla final unos segundos después del último resultado (o tócalo arriba: 🏁 Terminar fiesta).</Notice>
+      )}
 
       {revealedCats.length + revealedQs.length > 0 && (
         <div className="space-y-2">

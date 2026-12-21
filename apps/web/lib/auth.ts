@@ -7,7 +7,10 @@ import { ApiError } from './api';
 
 const MEMBER_COOKIE = 'fw_member';
 const ADMIN_COOKIE = 'fw_admin';
-const MAX_AGE = 60 * 60 * 24 * 60; // 60 días
+// Los navegadores aceptan cookies de hasta 400 días. Además se renuevan solas con el uso (ver refreshIfOld),
+// así que mientras alguien abra la app de vez en cuando, nunca tiene que volver a poner su PIN.
+const MAX_AGE = 60 * 60 * 24 * 400;
+const REFRESH_AFTER_S = 60 * 60 * 12; // renovar si la cookie tiene más de 12 horas
 
 function secretKey() {
   const s = process.env.SESSION_SECRET;
@@ -50,7 +53,7 @@ export async function startMemberSession(m: { id: number; sessionVersion: number
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(String(m.id))
     .setIssuedAt()
-    .setExpirationTime('60d')
+    .setExpirationTime('400d')
     .sign(secretKey());
   (await cookies()).set(MEMBER_COOKIE, token, cookieOptions());
 }
@@ -59,20 +62,33 @@ export async function endMemberSession() {
   (await cookies()).delete(MEMBER_COOKIE);
 }
 
+/** Renueva la cookie si es antigua. Solo funciona en rutas de la API (en páginas se ignora sin problema). */
+async function refreshIfOld(iat: number | undefined, renew: () => Promise<void>) {
+  if (iat && Date.now() / 1000 - iat < REFRESH_AFTER_S) return;
+  try {
+    await renew();
+  } catch {
+    /* en componentes de servidor no se pueden escribir cookies: se renovará en la próxima llamada a la API */
+  }
+}
+
 export async function getSessionMember(): Promise<Member | null> {
   const token = (await cookies()).get(MEMBER_COOKIE)?.value;
   if (!token) return null;
   let id: number;
   let version: unknown;
+  let iat: number | undefined;
   try {
     const { payload } = await jwtVerify(token, secretKey());
     id = Number(payload.sub);
     version = payload.v;
+    iat = typeof payload.iat === 'number' ? payload.iat : undefined;
   } catch {
     return null;
   }
   const m = await members.getAuth(id);
   if (!m || m.sessionVersion !== version) return null;
+  await refreshIfOld(iat, () => startMemberSession(m));
   return { id: m.id, name: m.name, emoji: m.emoji, color: m.color, photoUrl: m.photoUrl };
 }
 
@@ -101,9 +117,9 @@ export async function startAdminSession() {
   const token = await new SignJWT({ role: 'admin', fp: adminFingerprint() })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('30d')
+    .setExpirationTime('400d')
     .sign(secretKey());
-  (await cookies()).set(ADMIN_COOKIE, token, { ...cookieOptions(), maxAge: 60 * 60 * 24 * 30 });
+  (await cookies()).set(ADMIN_COOKIE, token, cookieOptions());
 }
 
 export async function endAdminSession() {
@@ -115,7 +131,9 @@ export async function isAdmin(): Promise<boolean> {
   if (!token) return false;
   try {
     const { payload } = await jwtVerify(token, secretKey());
-    return payload.role === 'admin' && payload.fp === adminFingerprint();
+    const ok = payload.role === 'admin' && payload.fp === adminFingerprint();
+    if (ok) await refreshIfOld(typeof payload.iat === 'number' ? payload.iat : undefined, startAdminSession);
+    return ok;
   } catch {
     return false;
   }
