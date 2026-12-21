@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { REACTIONS, type PartyPhoneData, type PhoneRound } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
@@ -155,7 +155,11 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
 /** Barra fija de emojis: cada toque sale flotando en la pantalla grande. */
 function ReactionBar() {
   const [last, setLast] = useState<string | null>(null);
+  const lastSent = useRef(0);
   async function send(emoji: string) {
+    // Máximo ~3 por segundo por celular: suficiente para animar sin saturar el servidor.
+    if (Date.now() - lastSent.current < 330) return;
+    lastSent.current = Date.now();
     setLast(emoji);
     if (navigator.vibrate) navigator.vibrate(15);
     await api('/api/party/react', { body: { emoji } }).catch(() => {});

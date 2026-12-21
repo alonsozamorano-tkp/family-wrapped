@@ -398,14 +398,15 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   const s = await state.get();
   if (!s.partyUnlocked) return { unlocked: false, partyAt: s.partyAt };
 
-  await party.join(me.id);
+  // En paralelo: entrar a la sala, tabla de puntajes y categorías reveladas.
+  const extras = Promise.all([party.join(me.id), computeScoreboard(), categories.listAll()]);
   const screen = s.screen;
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
   let topResults: Extract<PartyPhoneData, { unlocked: true }>['topResults'] = null;
 
   if (screen.type === 'round') {
-    const r = await game.get(screen.roundId);
+    const [r, myAnswer] = await Promise.all([game.get(screen.roundId), game.myAnswer(screen.roundId, me.id)]);
     if (r) {
       title = r.prompt;
       round = {
@@ -414,7 +415,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
         choices: r.choices,
         status: r.status,
         points: r.points,
-        myChoice: await game.myAnswer(r.id, me.id),
+        myChoice: myAnswer,
         correctChoice: r.status === 'revealed' ? r.correctChoice : null,
         excluded: r.excludedMemberId === me.id,
       };
@@ -437,10 +438,10 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     title = '¡Estás en la sala! Espera a que empiece 🎉';
   }
 
-  const board = await computeScoreboard();
+  const [, board, allCats] = await extras;
   const myPoints = board.find((r) => r.id === me.id)?.total ?? 0;
   const position = 1 + board.filter((r) => r.total > myPoints).length;
-  const revealed = (await categories.listAll())
+  const revealed = allCats
     .filter((c) => c.phase === 'revealed')
     .map((c) => ({ id: c.id, title: c.title, emoji: c.emoji }));
 
