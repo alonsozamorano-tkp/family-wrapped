@@ -1,4 +1,4 @@
-import { categories, options, votes } from '@fw/db';
+import { bets, categories, options, state, votes } from '@fw/db';
 import type { CategoryDetail } from '@fw/shared';
 import { handler, idParam, notFound, type IdCtx } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
@@ -10,12 +10,18 @@ export const GET = handler(async (_req, ctx: IdCtx): Promise<CategoryDetail> => 
   const category = await categories.get(id);
   if (!category || category.phase === 'draft') notFound('Categoría no encontrada');
 
-  const [myVotes, myNominations] = await Promise.all([votes.mine(id, me.id), options.myNominations(id, me.id)]);
+  const [myVotes, myNominations, myBet, s] = await Promise.all([
+    votes.mine(id, me.id),
+    options.myNominations(id, me.id),
+    bets.getMine(me.id, 'category', id),
+    state.get(),
+  ]);
+  const betInfo = { myBet, betsLocked: s.partyUnlocked };
 
   // Los resultados solo salen del servidor cuando la categoría está revelada.
   if (category.phase === 'revealed') {
     const r = await categoryResults(category);
-    return { me, category, options: r.options, myVotes, myNominations, results: r.results, voters: r.voters };
+    return { me, category, options: r.options, myVotes, myNominations, results: r.results, voters: r.voters, ...betInfo };
   }
-  return { me, category, options: await options.list(id), myVotes, myNominations, results: null, voters: null };
+  return { me, category, options: await options.list(id), myVotes, myNominations, results: null, voters: null, ...betInfo };
 });

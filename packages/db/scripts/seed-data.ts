@@ -26,6 +26,7 @@ export const FAMILY: { name: string; emoji: string; color: string }[] = [
 export const PARTY_AT = '2026-12-24T21:00:00-03:00';
 
 const base: Omit<CategoryInput, 'title' | 'description' | 'emoji' | 'mode' | 'optionKind' | 'sortOrder'> = {
+  section: 'awards',
   phase: 'draft',
   membersCanNominate: true,
   maxNominations: 3,

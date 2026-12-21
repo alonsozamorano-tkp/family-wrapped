@@ -1,0 +1,198 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  QUESTION_KIND_INFO,
+  QUESTION_KINDS,
+  QUESTION_PHASE_INFO,
+  QUESTION_PHASES,
+  type AdminQuestion,
+  type MemberPublic,
+  type ProfileAnswer,
+  type ProfileQuestionInput,
+  type QuestionKind,
+  type QuestionPhase,
+} from '@fw/shared';
+import { Avatar } from '@/components/Avatar';
+import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select } from '@/components/ui';
+import { api, useApi } from '@/lib/client';
+
+const EMPTY: ProfileQuestionInput = { prompt: '', kind: 'number', unit: '', choices: [], phase: 'open', sortOrder: 0 };
+
+interface Detail {
+  question: AdminQuestion;
+  answers: ProfileAnswer[];
+  members: MemberPublic[];
+  bets: { memberId: number; choice: number }[];
+}
+
+function Answers({ id }: { id: number }) {
+  const { data } = useApi<Detail>(`/api/admin/questions/${id}`, { loginPath: '/admin/login' });
+  if (!data) return <Loading />;
+  const byId = new Map(data.members.map((m) => [m.id, m]));
+  const rows = [...data.answers].sort((a, b) => (b.valueNum ?? 0) - (a.valueNum ?? 0));
+  return (
+    <div className="space-y-1 pt-2">
+      {rows.map((a) => {
+        const m = byId.get(a.memberId);
+        return (
+          <div key={a.memberId} className="flex items-center gap-2 text-sm">
+            <Avatar emoji={m?.emoji} color={m?.color} size={24} />
+            <span className="w-40 truncate font-semibold">{m?.name}</span>
+            <span className="text-white/70">{a.valueNum ?? a.valueText}</span>
+          </div>
+        );
+      })}
+      {rows.length === 0 && <p className="text-sm text-white/40">Sin respuestas todavía.</p>}
+      {data.bets.length > 0 && (
+        <p className="pt-2 text-xs text-white/50">
+          🎰 Apuestas: {data.bets.map((b) => `${byId.get(b.memberId)?.name.split(' ')[0]} → ${byId.get(b.choice)?.name.split(' ')[0]}`).join(' · ')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQuestionInput; submitLabel: string; onSubmit: (v: ProfileQuestionInput) => Promise<void> }) {
+  const [v, setV] = useState(initial);
+  const [choicesText, setChoicesText] = useState(initial.choices.join(', '));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSubmit({ ...v, choices: v.kind === 'choice' ? choicesText.split(',').map((c) => c.trim()).filter(Boolean) : [] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <Field label="Pregunta">
+        <Input value={v.prompt} onChange={(e) => setV({ ...v, prompt: e.target.value })} placeholder="¿A cuántas fiestas fuiste este año?" maxLength={200} />
+      </Field>
+      <div className="grid gap-3 md:grid-cols-4">
+        <Field label="Tipo" hint={QUESTION_KIND_INFO[v.kind].help}>
+          <Select value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as QuestionKind })}>
+            {QUESTION_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {QUESTION_KIND_INFO[k].label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {v.kind === 'number' && (
+          <Field label="Unidad (opcional)">
+            <Input value={v.unit} onChange={(e) => setV({ ...v, unit: e.target.value })} placeholder="fiestas" maxLength={30} />
+          </Field>
+        )}
+        {v.kind === 'choice' && (
+          <Field label="Opciones (separadas por coma)">
+            <Input value={choicesText} onChange={(e) => setChoicesText(e.target.value)} placeholder="Sí, No, Tal vez" />
+          </Field>
+        )}
+        <Field label="Estado">
+          <Select value={v.phase} onChange={(e) => setV({ ...v, phase: e.target.value as QuestionPhase })}>
+            {QUESTION_PHASES.map((p) => (
+              <option key={p} value={p}>
+                {QUESTION_PHASE_INFO[p].label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Orden">
+          <Input type="number" value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: Number(e.target.value) || 0 })} />
+        </Field>
+      </div>
+      {error && <Notice tone="red">{error}</Notice>}
+      <Button onClick={submit} disabled={busy || !v.prompt.trim()}>
+        {busy ? 'Guardando…' : submitLabel}
+      </Button>
+    </div>
+  );
+}
+
+export default function AdminData() {
+  const { data, error, reload } = useApi<AdminQuestion[]>('/api/admin/questions', { loginPath: '/admin/login' });
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [showing, setShowing] = useState<number | null>(null);
+
+  if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+
+  async function remove(q: AdminQuestion) {
+    if (!confirm(`¿Borrar "${q.prompt}" con sus ${q.answerCount} respuestas?`)) return;
+    await api(`/api/admin/questions/${q.id}`, { method: 'DELETE' });
+    await reload();
+  }
+
+  return (
+    <main className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-black">📋 Mi año en datos</h1>
+        <Button onClick={() => setCreating((x) => !x)} variant={creating ? 'secondary' : 'primary'}>
+          {creating ? 'Cancelar' : '+ Nueva pregunta'}
+        </Button>
+      </div>
+      <p className="text-sm text-white/50">
+        Preguntas que cada integrante responde en su ficha. En las de número, la familia puede apostar quién tiene el valor más alto. En la
+        fiesta se revelan desde el Control fiesta.
+      </p>
+
+      {creating && (
+        <Card>
+          <QuestionEditor
+            initial={{ ...EMPTY, sortOrder: data.length + 1 }}
+            submitLabel="Crear pregunta"
+            onSubmit={async (v) => {
+              await api('/api/admin/questions', { body: v });
+              setCreating(false);
+              await reload();
+            }}
+          />
+        </Card>
+      )}
+
+      <div className="space-y-2">
+        {data.map((q) => (
+          <Card key={q.id} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 font-bold">{q.prompt}</span>
+              <Badge>{QUESTION_KIND_INFO[q.kind].label}</Badge>
+              <Badge tone={q.phase === 'open' ? 'green' : q.phase === 'revealed' ? 'blue' : 'default'}>{QUESTION_PHASE_INFO[q.phase].label}</Badge>
+              <span className="text-sm text-white/60">
+                {q.answerCount} resp.{q.kind === 'number' ? ` · 🎰 ${q.betCount}` : ''}
+              </span>
+              <Button size="sm" variant="secondary" onClick={() => setShowing(showing === q.id ? null : q.id)}>
+                {showing === q.id ? 'Ocultar' : 'Respuestas'}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setEditing(editing === q.id ? null : q.id)}>
+                Editar
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => remove(q)}>
+                Borrar
+              </Button>
+            </div>
+            {editing === q.id && (
+              <QuestionEditor
+                initial={{ prompt: q.prompt, kind: q.kind, unit: q.unit, choices: q.choices, phase: q.phase, sortOrder: q.sortOrder }}
+                submitLabel="Guardar"
+                onSubmit={async (v) => {
+                  await api(`/api/admin/questions/${q.id}`, { method: 'PATCH', body: v });
+                  setEditing(null);
+                  await reload();
+                }}
+              />
+            )}
+            {showing === q.id && <Answers id={q.id} />}
+          </Card>
+        ))}
+        {data.length === 0 && <p className="text-white/50">No hay preguntas.</p>}
+      </div>
+    </main>
+  );
+}

@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/admin', label: 'Resumen' },
   { href: '/admin/categorias', label: 'Categorías' },
   { href: '/admin/integrantes', label: 'Integrantes' },
+  { href: '/admin/datos', label: 'Datos' },
   { href: '/admin/musica', label: 'Música' },
   { href: '/admin/fiesta', label: '🎉 Control fiesta' },
 ];

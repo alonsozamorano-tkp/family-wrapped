@@ -113,6 +113,16 @@ resultados en la pantalla de la fiesta. Tú, como admin, los ves en vivo en el d
 Las opciones pueden ser **integrantes** o **cosas** (texto con foto opcional). Puedes dejar que la familia nomine o
 cargar tú las opciones (incluye "Agregar a toda la familia").
 
+**Secciones de la pre-fiesta:**
+- 🏆 **Premios**: se nominan personas o contenido (canciones, series, momentos…) y se vota con cualquiera de los 4 modos.
+- 🤔 **¿Quién es más probable que…?**: toda la familia es candidata; mazo de preguntas en `/mas-probable`.
+  En *Categorías* puedes crear muchas de una vez (una por línea).
+- 📋 **Mi año en datos** (`/datos`): preguntas que defines en `/admin/datos` (número, texto u opciones) + Mi música.
+
+**Apuestas:** en cada categoría y en cada pregunta numérica hay un botón 🎰 para apostar quién gana.
+Se pueden cambiar hasta que liberas la fiesta. En la fiesta, acertar suma **1 punto** y ganar una categoría suma **1 punto**
+(se ajusta en `packages/shared/src/scoring.ts`, constante `POINTS`).
+
 **Música:** Spotify solo permite 5 usuarios en apps en modo desarrollo, así que cada persona copia a mano su Wrapped
 en *Mi música* (minutos, top 5 artistas y canciones, género, dato curioso).
 
@@ -120,7 +130,13 @@ en *Mi música* (minutos, top 5 artistas y canciones, género, dato curioso).
 1. *Resumen* → **Liberar fiesta** (por defecto cierra las votaciones abiertas).
 2. Abre `/fiesta` en el PC conectado a la tele → *Pantalla completa*.
 3. Maneja todo desde *Control fiesta* (idealmente en otra pestaña o en tu celular con la sesión de admin):
-   - Por categoría: **Presentar → Nominados → 🔮 Predicción → Resultados** (con podio animado).
+   - **🚪 Sala de espera**: la tele muestra quién se va uniendo desde su celular.
+   - **⏭️ Siguiente categoría**: a mano, o al azar con **🎡 Ruleta** o **🎰 Tragamonedas**.
+   - Por categoría: **Presentar → Nominados → Resultados**. La animación depende de los votos: barras si hubo
+     paliza, revelación uno por uno si el top 3 estuvo reñido, empate, o podio. Después aparecen el ganador
+     y quienes acertaron la apuesta con su **+1**.
+   - **Emojis en vivo**: los celulares tienen una barra de reacciones que flotan en la tele.
+   - **🏅 Tabla de puntuaciones**: apuestas + categorías ganadas + juegos.
    - **¿De quién es este Wrapped?**: muestra el top de alguien y la familia adivina (2 pts).
    - **Pregunta libre**: "¿Quién dijo…?" con respuesta, o encuesta sin respuesta.
    - **Ranking del juego** y **Estadísticas de la familia**.

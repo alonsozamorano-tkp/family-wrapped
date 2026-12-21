@@ -1,4 +1,4 @@
-import { categories, state } from '@fw/db';
+import { categories, profile, state } from '@fw/db';
 import { statePatchSchema } from '@fw/shared';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
@@ -13,7 +13,10 @@ export const PATCH = handler(async (req) => {
     await state.setPartyAt(body.partyAt);
   }
   if (body.partyUnlocked !== undefined) {
-    if (body.partyUnlocked && body.closeVoting) await categories.closeAllOpen();
+    if (body.partyUnlocked && body.closeVoting) {
+      await categories.closeAllOpen();
+      await profile.closeAllOpen();
+    }
     await state.setUnlocked(body.partyUnlocked);
   }
   return state.get();

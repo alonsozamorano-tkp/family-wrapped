@@ -2,6 +2,7 @@ import { categories } from '@fw/db';
 import { categoryInputSchema } from '@fw/shared';
 import { handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
+import { ensureFamilyOptions, normalizeCategory } from '@/lib/server';
 
 export const GET = handler(async () => {
   await requireAdmin();
@@ -10,5 +11,7 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req) => {
   await requireAdmin();
-  return categories.create(await readBody(req, categoryInputSchema));
+  const c = await categories.create(normalizeCategory(await readBody(req, categoryInputSchema)));
+  await ensureFamilyOptions(c);
+  return c;
 });

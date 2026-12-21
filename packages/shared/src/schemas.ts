@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { CATEGORY_MODES, CATEGORY_PHASES, OPTION_KINDS, ROUND_STATUSES } from './types';
+import {
+  CATEGORY_MODES,
+  CATEGORY_PHASES,
+  CATEGORY_SECTIONS,
+  OPTION_KINDS,
+  QUESTION_KINDS,
+  QUESTION_PHASES,
+  REACTIONS,
+  ROUND_STATUSES,
+} from './types';
 
 // Nota: evitamos `.default()` a propósito. En los PATCH un default rellenaría
 // campos que el admin no quiso tocar. Los valores por omisión se ponen en el servidor.
@@ -68,6 +77,7 @@ export const categoryInputSchema = z.object({
   title: z.string().trim().min(1, 'Falta el título').max(80),
   description: text(400),
   emoji: z.string().trim().min(1).max(16),
+  section: z.enum(CATEGORY_SECTIONS),
   mode: z.enum(CATEGORY_MODES),
   phase: z.enum(CATEGORY_PHASES),
   optionKind: z.enum(OPTION_KINDS),
@@ -103,6 +113,8 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('music'), memberId: id }),
   z.object({ type: z.literal('family') }),
   z.object({ type: z.literal('leaderboard') }),
+  z.object({ type: z.literal('lobby') }),
+  z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
 ]);
 
 export const roundCreateSchema = z.discriminatedUnion('kind', [
@@ -120,3 +132,51 @@ export const roundCreateSchema = z.discriminatedUnion('kind', [
 export const roundPatchSchema = z.object({ status: z.enum(ROUND_STATUSES) });
 
 export const answerSchema = z.object({ roundId: id, choice: z.number().int() });
+
+export const categoryBulkSchema = z.object({
+  section: z.enum(CATEGORY_SECTIONS),
+  titles: z.array(z.string().trim().min(1).max(80)).min(1).max(100),
+  phase: z.enum(CATEGORY_PHASES),
+});
+
+export const betSchema = z.object({
+  targetKind: z.enum(['category', 'question']),
+  targetId: id,
+  choice: id,
+});
+
+export const betClearSchema = z.object({
+  targetKind: z.enum(['category', 'question']),
+  targetId: id,
+});
+
+export const profileAnswersSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: id,
+        valueNum: z.number().min(0).max(100000000).nullable(),
+        valueText: text(200),
+      }),
+    )
+    .max(100),
+});
+
+export const questionInputSchema = z.object({
+  prompt: z.string().trim().min(1, 'Escribe la pregunta').max(200),
+  kind: z.enum(QUESTION_KINDS),
+  unit: text(30),
+  choices: z.array(z.string().trim().min(1).max(60)).max(12),
+  phase: z.enum(QUESTION_PHASES),
+  sortOrder: z.number().int(),
+});
+export const questionPatchSchema = questionInputSchema.partial();
+
+export const pickerSchema = z.object({
+  style: z.enum(['wheel', 'slot']),
+  include: z.enum(['all', 'categories', 'questions']).optional(),
+});
+
+export const reactionSchema = z.object({
+  emoji: z.enum(REACTIONS),
+});

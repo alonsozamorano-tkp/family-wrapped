@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { PartyPhoneData, PhoneRound } from '@fw/shared';
+import { REACTIONS, type PartyPhoneData, type PhoneRound } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
 import { BackLink, cn, ErrorBox, Loading, Notice } from '@/components/ui';
@@ -28,7 +28,8 @@ export default function PlayPage() {
   }
 
   return (
-    <main className="space-y-6">
+    <main className="space-y-6 pb-24">
+      <ReactionBar />
       <div className="flex items-center justify-between">
         <BackLink href="/inicio" />
         <span className="rounded-full bg-[#1db954]/20 px-3 py-1 text-sm font-bold text-[#1ed760]">
@@ -46,6 +47,7 @@ export default function PlayPage() {
         <div className="py-10 text-center">
           <p className="anim-float text-7xl">📺</p>
           <p className="mt-4 text-2xl font-black">Mira la pantalla</p>
+          <p className="mt-1 text-sm text-white/40">Manda emojis con la barra de abajo 👇</p>
           {data.title && <p className="mt-2 text-white/60">{data.title}</p>}
         </div>
       )}
@@ -146,6 +148,33 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
         })}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
+    </div>
+  );
+}
+
+/** Barra fija de emojis: cada toque sale flotando en la pantalla grande. */
+function ReactionBar() {
+  const [last, setLast] = useState<string | null>(null);
+  async function send(emoji: string) {
+    setLast(emoji);
+    if (navigator.vibrate) navigator.vibrate(15);
+    await api('/api/party/react', { body: { emoji } }).catch(() => {});
+    setTimeout(() => setLast((x) => (x === emoji ? null : x)), 300);
+  }
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+      <div className="mx-auto flex max-w-md justify-between">
+        {REACTIONS.map((e) => (
+          <button
+            key={e}
+            onClick={() => send(e)}
+            className={cn('rounded-full p-2 text-3xl transition active:scale-125', last === e && 'scale-125 bg-white/10')}
+            aria-label={`Enviar ${e}`}
+          >
+            {e}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

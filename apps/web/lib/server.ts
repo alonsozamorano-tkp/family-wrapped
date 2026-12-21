@@ -1,18 +1,30 @@
 // Lógica de negocio del servidor que combina varias consultas.
-import { categories, comments, game, members, music, options, state, stats, votes } from '@fw/db';
+import { bets, categories, comments, game, members, music, options, party, profile, state, stats, votes } from '@fw/db';
 import {
   canVoteFor,
   computeResults,
   countVoters,
+  POINTS,
   UserError,
   voteListSchema,
   voteSingleSchema,
   type Category,
+  type CategoryInput,
   type GameRound,
   type Member,
+  type MemberPublic,
   type PartyPhoneData,
   type PartyScreen,
+  type PickItem,
+  type PickerStyle,
+  type ProfileAnswer,
+  type ProfileQuestion,
+  type QuestionRow,
+  type ResultRow,
+  type RevealInfo,
+  type ScoreRow,
   type ScreenView,
+  type VoteRow,
 } from '@fw/shared';
 import type { z } from 'zod';
 import { ApiError } from './api';
@@ -23,11 +35,119 @@ function parse<S extends z.ZodType>(schema: S, raw: unknown): z.infer<S> {
   return r.data as z.infer<S>;
 }
 
+const toMember = (m: MemberPublic | Member): Member => ({ id: m.id, name: m.name, emoji: m.emoji, color: m.color });
+
+// ───────────── Categorías ─────────────
+
+/** Las categorías "Más probable que" siempre son: integrantes, sin nominaciones, un voto por persona. */
+export function normalizeCategory<T extends Partial<CategoryInput>>(input: T, current?: Category): T {
+  const section = input.section ?? current?.section;
+  if (section !== 'family') return input;
+  return { ...input, optionKind: 'member', membersCanNominate: false, mode: 'vote', maxVotes: 1 };
+}
+
+export async function ensureFamilyOptions(category: Category) {
+  if (category.section === 'family') await options.addAllMembers(category.id);
+}
+
 // ───────────── Resultados ─────────────
 
 export async function categoryResults(category: Category) {
   const [opts, vs] = await Promise.all([options.list(category.id), votes.listForCategory(category.id)]);
   return { options: opts, results: computeResults(category.mode, opts, vs), voters: countVoters(vs) };
+}
+
+/** Quién ganó y quién acertó la apuesta (empates: todos los primeros lugares cuentan). */
+function revealFor(
+  category: Category,
+  results: ResultRow[],
+  voters: number,
+  catBets: { memberId: number; choice: number }[],
+  people: Map<number, Member>,
+): RevealInfo {
+  const top = voters > 0 ? results.filter((r) => r.rank === 1) : [];
+  const topIds = new Set(top.map((r) => r.option.id));
+  const winners = top.flatMap((r) => (r.option.memberId && people.has(r.option.memberId) ? [people.get(r.option.memberId)!] : []));
+  const correctBettors = catBets.filter((b) => topIds.has(b.choice)).flatMap((b) => (people.has(b.memberId) ? [people.get(b.memberId)!] : []));
+  return { winners, correctBettors, betCount: catBets.length, points: { win: POINTS.win, bet: POINTS.bet } };
+}
+
+/** Filas de una pregunta de "Mi año en datos", ordenadas (las numéricas de mayor a menor). */
+function questionRowsFrom(question: ProfileQuestion, answers: ProfileAnswer[], people: Map<number, Member>): QuestionRow[] {
+  const rows = answers
+    .filter((a) => people.has(a.memberId))
+    .map((a) => ({ member: people.get(a.memberId)!, valueNum: a.valueNum, valueText: a.valueText, rank: 0 }));
+  if (question.kind === 'number') {
+    const withNum = rows.filter((r) => r.valueNum !== null).sort((a, b) => b.valueNum! - a.valueNum! || a.member.name.localeCompare(b.member.name));
+    withNum.forEach((r, i) => {
+      const prev = withNum[i - 1];
+      r.rank = prev && prev.valueNum === r.valueNum ? prev.rank : i + 1;
+    });
+    return withNum;
+  }
+  return rows.filter((r) => r.valueText.trim() !== '').sort(() => Math.random() - 0.5);
+}
+
+function questionReveal(question: ProfileQuestion, rows: QuestionRow[], qBets: { memberId: number; choice: number }[], people: Map<number, Member>): RevealInfo | null {
+  if (question.kind !== 'number') return null;
+  const winnerIds = new Set(rows.filter((r) => r.rank === 1).map((r) => r.member.id));
+  return {
+    winners: rows.filter((r) => r.rank === 1).map((r) => r.member),
+    correctBettors: qBets.filter((b) => winnerIds.has(b.choice)).flatMap((b) => (people.has(b.memberId) ? [people.get(b.memberId)!] : [])),
+    betCount: qBets.length,
+    points: { win: 0, bet: POINTS.bet },
+  };
+}
+
+// ───────────── Tabla de puntuaciones ─────────────
+
+let scoreCache: { at: number; rows: ScoreRow[] } | null = null;
+
+/**
+ * Puntaje de la fiesta = apuestas acertadas + categorías ganadas + rondas de juego.
+ * Se calcula con pocas consultas y se guarda 2 segundos (los celulares lo piden seguido).
+ */
+export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
+  if (!force && scoreCache && Date.now() - scoreCache.at < 2000) return scoreCache.rows;
+
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds] = await Promise.all([
+    members.listPublic(),
+    categories.listAll(),
+    options.listAll(),
+    votes.listAll(),
+    bets.listAll(),
+    profile.listQuestions(),
+    profile.allAnswers(),
+    game.leaderboard(),
+  ]);
+  const byId = new Map(people.map((p) => [p.id, toMember(p)]));
+  const score = new Map<number, { bets: number; wins: number; games: number }>(people.map((p) => [p.id, { bets: 0, wins: 0, games: 0 }]));
+
+  for (const c of cats.filter((x) => x.phase === 'revealed')) {
+    const opts = allOptions.filter((o) => o.categoryId === c.id);
+    const vs: VoteRow[] = allVotes.filter((v) => v.categoryId === c.id);
+    const r = revealFor(c, computeResults(c.mode, opts, vs), countVoters(vs), allBets.filter((b) => b.targetKind === 'category' && b.targetId === c.id), byId);
+    for (const w of r.winners) score.get(w.id) && (score.get(w.id)!.wins += POINTS.win);
+    for (const b of r.correctBettors) score.get(b.id) && (score.get(b.id)!.bets += POINTS.bet);
+  }
+
+  for (const q of questions.filter((x) => x.phase === 'revealed' && x.kind === 'number')) {
+    const rows = questionRowsFrom(q, answers.filter((a) => a.questionId === q.id), byId);
+    const r = questionReveal(q, rows, allBets.filter((b) => b.targetKind === 'question' && b.targetId === q.id), byId);
+    for (const b of r?.correctBettors ?? []) score.get(b.id) && (score.get(b.id)!.bets += POINTS.bet);
+  }
+
+  for (const g of rounds) score.get(g.id) && (score.get(g.id)!.games += g.points);
+
+  const rows: ScoreRow[] = people
+    .map((p) => {
+      const s = score.get(p.id)!;
+      return { id: p.id, name: p.name, emoji: p.emoji, color: p.color, ...s, total: s.bets + s.wins + s.games };
+    })
+    .sort((a, b) => b.total - a.total || b.bets - a.bets || a.name.localeCompare(b.name));
+
+  scoreCache = { at: Date.now(), rows };
+  return rows;
 }
 
 // ───────────── Votos ─────────────
@@ -60,6 +180,30 @@ export async function submitVotes(category: Category, me: Member, raw: unknown) 
   if (category.mode === 'swipe' && value > 1) throw new ApiError(400, 'Valor inválido');
   if (category.mode === 'rating' && value < 1) throw new ApiError(400, 'Pon de 1 a 5 estrellas');
   await votes.upsertOne(category.id, me.id, optionId, value);
+}
+
+// ───────────── Apuestas ─────────────
+
+export async function betsLocked() {
+  return (await state.get()).partyUnlocked;
+}
+
+export async function placeBet(me: Member, kind: 'category' | 'question', targetId: number, choice: number) {
+  if (await betsLocked()) throw new ApiError(400, 'Las apuestas se cerraron: ya empezó la fiesta 🎉');
+  if (kind === 'category') {
+    const c = await categories.get(targetId);
+    if (!c || c.phase === 'draft') throw new ApiError(404, 'Categoría no encontrada');
+    if (c.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
+    const opts = await options.list(c.id);
+    if (!opts.some((o) => o.id === choice)) throw new ApiError(400, 'Ese candidato no existe en esta categoría');
+  } else {
+    const q = await profile.getQuestion(targetId);
+    if (!q || q.phase === 'draft') throw new ApiError(404, 'Pregunta no encontrada');
+    if (q.kind !== 'number') throw new ApiError(400, 'En esta pregunta no se apuesta');
+    if (q.phase === 'revealed') throw new ApiError(400, 'Esta pregunta ya se reveló');
+    if (!(await members.get(choice))) throw new ApiError(400, 'Esa persona no existe');
+  }
+  await bets.place(me.id, kind, targetId, choice);
 }
 
 // ───────────── Rondas de juego ─────────────
@@ -132,6 +276,49 @@ export async function createRound(input: RoundRequest): Promise<GameRound> {
   });
 }
 
+// ───────────── Selector de la siguiente categoría ─────────────
+
+/** Lo que todavía no se revela: categorías (no borrador) y preguntas de "Mi año en datos". */
+export async function pendingItems(include: 'all' | 'categories' | 'questions' = 'all'): Promise<PickItem[]> {
+  const items: PickItem[] = [];
+  if (include !== 'questions') {
+    for (const c of await categories.listAll()) {
+      if (c.phase === 'draft' || c.phase === 'revealed') continue;
+      items.push({ kind: 'category', id: c.id, title: c.title, emoji: c.emoji });
+    }
+  }
+  if (include !== 'categories') {
+    for (const q of await profile.listQuestions()) {
+      if (q.phase === 'revealed') continue;
+      items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : '📋' });
+    }
+  }
+  return items;
+}
+
+/** Elige al azar la siguiente categoría y la anima en la tele (ruleta o tragamonedas). */
+export async function startPicker(style: PickerStyle, include: 'all' | 'categories' | 'questions' = 'all') {
+  const pending = await pendingItems(include);
+  if (!pending.length) throw new UserError('No quedan categorías por revelar 🎉');
+  const chosenItem = pending[Math.floor(Math.random() * pending.length)]!;
+  // La ruleta se ve bien con hasta 12 trozos: si hay más, mostramos 11 al azar + la elegida.
+  const max = style === 'wheel' ? 12 : 20;
+  let items = pending;
+  if (items.length > max) {
+    const others = pending.filter((p) => p !== chosenItem).sort(() => Math.random() - 0.5).slice(0, max - 1);
+    items = [...others, chosenItem].sort(() => Math.random() - 0.5);
+  }
+  const screen: PartyScreen = {
+    type: 'picker',
+    style,
+    items,
+    chosen: items.indexOf(chosenItem),
+    startedAt: new Date().toISOString(),
+  };
+  await state.setScreen(screen);
+  return { chosen: chosenItem };
+}
+
 // ───────────── Pantalla grande ─────────────
 
 /** Cambia lo que muestra la pantalla de la fiesta, con sus efectos (revelar resultados). */
@@ -144,20 +331,43 @@ export async function applyScreen(screen: PartyScreen) {
       await game.revealPredictionsFor(c.id);
     }
   }
+  if (screen.type === 'question') {
+    const q = await profile.getQuestion(screen.questionId);
+    if (!q) throw new ApiError(404, 'Pregunta no encontrada');
+    if (screen.step === 'results' && q.phase !== 'revealed') await profile.setPhase(q.id, 'revealed');
+  }
   if (screen.type === 'round' && !(await game.get(screen.roundId))) throw new ApiError(404, 'Ronda no encontrada');
   await state.setScreen(screen);
+  scoreCache = null;
 }
 
 export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> {
   switch (screen.type) {
     case 'welcome':
       return { type: 'welcome' };
+    case 'lobby':
+      return { type: 'lobby', participants: await party.participants() };
+    case 'picker':
+      return { type: 'picker', screen };
     case 'category': {
       const c = await categories.get(screen.categoryId);
       if (!c) return { type: 'missing', message: 'La categoría ya no existe' };
       const r = await categoryResults(c);
       const cm = await comments.list(c.id, 12);
-      return { type: 'category', step: screen.step, category: c, ...r, comments: cm };
+      let reveal: RevealInfo | null = null;
+      if (screen.step === 'results') {
+        const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
+        reveal = revealFor(c, r.results, r.voters, await bets.listForTarget('category', c.id), people);
+      }
+      return { type: 'category', step: screen.step, category: c, ...r, comments: cm, reveal };
+    }
+    case 'question': {
+      const q = await profile.getQuestion(screen.questionId);
+      if (!q) return { type: 'missing', message: 'La pregunta ya no existe' };
+      const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
+      const rows = questionRowsFrom(q, await profile.answersFor(q.id), people);
+      const reveal = screen.step === 'results' ? questionReveal(q, rows, await bets.listForTarget('question', q.id), people) : null;
+      return { type: 'question', step: screen.step, question: q, rows, reveal };
     }
     case 'round': {
       const round = await game.get(screen.roundId);
@@ -178,7 +388,7 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
     case 'family':
       return { type: 'family', stats: await stats.family() };
     case 'leaderboard':
-      return { type: 'leaderboard', rows: await game.leaderboard() };
+      return { type: 'leaderboard', rows: await computeScoreboard(true) };
   }
 }
 
@@ -188,6 +398,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   const s = await state.get();
   if (!s.partyUnlocked) return { unlocked: false, partyAt: s.partyAt };
 
+  await party.join(me.id);
   const screen = s.screen;
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
@@ -217,11 +428,18 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
         topResults = results.slice(0, 3).map((r) => ({ rank: r.rank, label: r.option.label, display: r.display }));
       }
     }
+  } else if (screen.type === 'question') {
+    const q = await profile.getQuestion(screen.questionId);
+    if (q) title = `📋 ${q.prompt}`;
+  } else if (screen.type === 'picker') {
+    title = screen.style === 'wheel' ? '🎡 Girando la ruleta…' : '🎰 Eligiendo la siguiente categoría…';
+  } else if (screen.type === 'lobby') {
+    title = '¡Estás en la sala! Espera a que empiece 🎉';
   }
 
-  const board = await game.leaderboard();
-  const myPoints = board.find((r) => r.id === me.id)?.points ?? 0;
-  const position = 1 + board.filter((r) => r.points > myPoints).length;
+  const board = await computeScoreboard();
+  const myPoints = board.find((r) => r.id === me.id)?.total ?? 0;
+  const position = 1 + board.filter((r) => r.total > myPoints).length;
   const revealed = (await categories.listAll())
     .filter((c) => c.phase === 'revealed')
     .map((c) => ({ id: c.id, title: c.title, emoji: c.emoji }));
@@ -237,3 +455,4 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     revealed,
   };
 }
+

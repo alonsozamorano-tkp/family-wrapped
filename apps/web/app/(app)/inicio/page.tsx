@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { MODE_INFO, type CategoryWithStatus, type HomeData } from '@fw/shared';
 import { Countdown } from '@/components/Countdown';
 import { Badge, cn, ErrorBox, Loading, SectionTitle } from '@/components/ui';
@@ -8,7 +9,7 @@ import { useApi } from '@/lib/client';
 import { formatDate } from '@/lib/format';
 
 function isDone(c: CategoryWithStatus) {
-  if (c.phase === 'nominating') return c.myNominations > 0;
+  if (c.phase === 'nominating') return c.myNominations > 0 || !c.membersCanNominate;
   if (c.phase === 'voting') {
     if (c.mode === 'swipe' || c.mode === 'rating') return c.eligibleCount > 0 && c.myVotes >= c.eligibleCount;
     return c.myVotes > 0;
@@ -16,7 +17,7 @@ function isDone(c: CategoryWithStatus) {
   return false;
 }
 
-function Tile({ c }: { c: CategoryWithStatus }) {
+function Tile({ c, betsLocked }: { c: CategoryWithStatus; betsLocked: boolean }) {
   const done = isDone(c);
   const mode = MODE_INFO[c.mode];
   return (
@@ -27,19 +28,64 @@ function Tile({ c }: { c: CategoryWithStatus }) {
         done ? 'bg-white/[0.04]' : 'bg-gradient-to-br from-white/[0.12] to-white/[0.04]',
       )}
     >
-      <span className="text-4xl">{c.emoji}</span>
+      <span className="flex items-start justify-between">
+        <span className="text-4xl">{c.emoji}</span>
+        {c.phase !== 'revealed' && !betsLocked && <span className={cn('text-lg', c.myBet ? '' : 'opacity-30 grayscale')}>🎰</span>}
+      </span>
       <span>
         <span className="line-clamp-3 text-sm font-extrabold leading-tight">{c.title}</span>
         <span className="mt-1 flex flex-wrap gap-1">
+          {c.phase === 'nominating' && <Badge tone="blue">✍️ Nominar</Badge>}
           {c.phase === 'voting' && (
             <Badge>
               {mode.emoji} {mode.label}
             </Badge>
           )}
-          {done && <Badge tone="green">✓ Listo</Badge>}
+          {done && <Badge tone="green">✓</Badge>}
         </span>
       </span>
     </Link>
+  );
+}
+
+function SectionCard({
+  href,
+  emoji,
+  title,
+  subtitle,
+  progress,
+  gradient,
+}: {
+  href: string;
+  emoji: string;
+  title: string;
+  subtitle: string;
+  progress: { done: number; total: number } | null;
+  gradient: string;
+}) {
+  const complete = progress && progress.total > 0 && progress.done >= progress.total;
+  return (
+    <Link href={href} className={cn('flex items-center gap-4 rounded-2xl bg-gradient-to-r p-4 transition active:scale-[0.98]', gradient)}>
+      <span className="text-4xl">{emoji}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-extrabold leading-tight">{title}</span>
+        <span className="block text-sm text-white/60">{subtitle}</span>
+      </span>
+      {progress && progress.total > 0 && (
+        <Badge tone={complete ? 'green' : 'amber'}>
+          {complete ? '✓ Listo' : `${progress.done}/${progress.total}`}
+        </Badge>
+      )}
+    </Link>
+  );
+}
+
+function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <SectionTitle>{title}</SectionTitle>
+      {children}
+    </>
   );
 }
 
@@ -48,21 +94,31 @@ export default function HomePage() {
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
-  const by = (phase: CategoryWithStatus['phase']) => data.categories.filter((c) => c.phase === phase);
+  const awards = data.categories.filter((c) => c.section === 'awards');
+  const family = data.categories.filter((c) => c.section === 'family');
+  const familyOpen = family.filter((c) => c.phase === 'voting');
+  const familyDone = familyOpen.filter((c) => c.myVotes > 0).length;
+
+  const by = (phase: CategoryWithStatus['phase']) => awards.filter((c) => c.phase === phase);
   const nominating = by('nominating');
   const voting = by('voting');
   const closed = by('closed');
-  const revealed = by('revealed');
-  const pending = [...nominating, ...voting].filter((c) => !isDone(c)).length + (data.musicDone ? 0 : 1);
+  const revealed = data.categories.filter((c) => c.phase === 'revealed');
+
+  const pendingAwards = [...nominating, ...voting].filter((c) => !isDone(c)).length;
+  const pending =
+    pendingAwards + (familyOpen.length - familyDone) + (data.data.total - data.data.done) + (data.musicDone ? 0 : 1);
+  const bettable = data.categories.filter((c) => c.phase !== 'revealed' && c.optionCount > 0);
+  const betsMade = bettable.filter((c) => c.myBet).length;
 
   return (
     <main>
       {/* Cuadro grande: modo fiesta */}
       {data.party.unlocked ? (
         <Link href="/jugar" className="bg-party anim-glow block rounded-3xl p-6 text-black">
-          <p className="text-sm font-bold uppercase tracking-widest">¡Está abierto!</p>
+          <p className="text-sm font-bold uppercase tracking-widest">¡Empezó!</p>
           <p className="mt-1 text-4xl font-black">🎉 Modo Fiesta</p>
-          <p className="mt-2 font-semibold">Toca para jugar →</p>
+          <p className="mt-2 font-semibold">Toca para entrar a la sala →</p>
         </Link>
       ) : (
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-800 to-neutral-900 p-6">
@@ -74,74 +130,77 @@ export default function HomePage() {
         </div>
       )}
 
-      {pending > 0 && !data.party.unlocked && (
-        <p className="mt-4 rounded-xl bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
-          Tienes {pending} {pending === 1 ? 'cosa pendiente' : 'cosas pendientes'} antes de la fiesta 👇
-        </p>
+      {!data.party.unlocked && (pending > 0 || bettable.length > 0) && (
+        <div className="mt-4 space-y-1 rounded-xl bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+          {pending > 0 && <p>📝 Te quedan {pending} {pending === 1 ? 'cosa pendiente' : 'cosas pendientes'} antes de la fiesta.</p>}
+          {bettable.length > 0 && (
+            <p>
+              🎰 Apuestas: {betsMade} de {bettable.length}. Puedes cambiarlas hasta que empiece la fiesta.
+            </p>
+          )}
+        </div>
       )}
 
-      <SectionTitle>🎧 Mi música</SectionTitle>
-      <Link
-        href="/musica"
-        className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#1db954]/30 to-transparent p-4"
-      >
-        <span>
-          <span className="block font-extrabold">Mi año en música</span>
-          <span className="text-sm text-white/60">Tu top de artistas y canciones del año</span>
-        </span>
-        {data.musicDone ? <Badge tone="green">✓ Listo</Badge> : <Badge tone="amber">Pendiente</Badge>}
-      </Link>
+      <div className="mt-6 space-y-3">
+        <SectionCard
+          href="/mas-probable"
+          emoji="🤔"
+          title="¿Quién es más probable que…?"
+          subtitle="Toda la familia es candidata"
+          progress={familyOpen.length ? { done: familyDone, total: familyOpen.length } : null}
+          gradient="from-fuchsia-500/30 to-transparent"
+        />
+        <SectionCard
+          href="/datos"
+          emoji="📋"
+          title="Mi año en datos"
+          subtitle="Tus números del año y tu música"
+          progress={{ done: data.data.done + (data.musicDone ? 1 : 0), total: data.data.total + 1 }}
+          gradient="from-sky-500/30 to-transparent"
+        />
+      </div>
 
       {nominating.length > 0 && (
-        <>
-          <SectionTitle>✍️ Para nominar</SectionTitle>
+        <Group title="🏆 Premios · para nominar">
           <div className="grid grid-cols-2 gap-3">
             {nominating.map((c) => (
-              <Tile key={c.id} c={c} />
+              <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
             ))}
           </div>
-        </>
+        </Group>
       )}
 
       {voting.length > 0 && (
-        <>
-          <SectionTitle>🗳️ Para votar</SectionTitle>
+        <Group title="🏆 Premios · para votar">
           <div className="grid grid-cols-2 gap-3">
             {voting.map((c) => (
-              <Tile key={c.id} c={c} />
+              <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
             ))}
           </div>
-        </>
-      )}
-
-      {revealed.length > 0 && (
-        <>
-          <SectionTitle>🏆 Resultados</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
-            {revealed.map((c) => (
-              <Tile key={c.id} c={c} />
-            ))}
-          </div>
-        </>
+        </Group>
       )}
 
       {closed.length > 0 && (
-        <>
-          <SectionTitle>🔒 Cerradas: resultados en la fiesta</SectionTitle>
-          <ul className="space-y-2">
+        <Group title="🔒 Cerradas: resultados en la fiesta">
+          <div className="grid grid-cols-2 gap-3">
             {closed.map((c) => (
-              <li key={c.id}>
-                <Link href={`/c/${c.id}`} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm">
-                  <span className="text-xl">{c.emoji}</span>
-                  <span className="flex-1 font-semibold text-white/70">{c.title}</span>
-                </Link>
-              </li>
+              <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
             ))}
-          </ul>
-        </>
+          </div>
+        </Group>
       )}
 
-      {data.categories.length === 0 && (
+      {revealed.length > 0 && (
+        <Group title="🏆 Resultados">
+          <div className="grid grid-cols-2 gap-3">
+            {revealed.map((c) => (
+              <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
+            ))}
+          </div>
+        </Group>
+      )}
+
+      {awards.length === 0 && family.length === 0 && (
         <p className="mt-10 text-center text-white/50">El admin todavía no abre ninguna categoría. ¡Vuelve pronto!</p>
       )}
     </main>

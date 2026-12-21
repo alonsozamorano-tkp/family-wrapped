@@ -2,7 +2,7 @@ import { categories, comments } from '@fw/db';
 import { categoryPatchSchema, type AdminCategoryDetail } from '@fw/shared';
 import { handler, idParam, notFound, readBody, type IdCtx } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
-import { categoryResults } from '@/lib/server';
+import { categoryResults, ensureFamilyOptions, normalizeCategory } from '@/lib/server';
 
 /** El admin ve resultados en cualquier momento (los integrantes no). */
 export const GET = handler(async (_req, ctx: IdCtx): Promise<AdminCategoryDetail> => {
@@ -19,7 +19,8 @@ export const PATCH = handler(async (req, ctx: IdCtx) => {
   const patch = await readBody(req, categoryPatchSchema);
   const before = await categories.get(id);
   if (!before) notFound('Categoría no encontrada');
-  const after = await categories.update(id, patch);
+  const after = await categories.update(id, normalizeCategory(patch, before));
+  if (after) await ensureFamilyOptions(after);
   // Si cambia el modo, los votos anteriores ya no significan lo mismo.
   if (after && before.mode !== after.mode) await categories.clearVotes(id);
   return after;

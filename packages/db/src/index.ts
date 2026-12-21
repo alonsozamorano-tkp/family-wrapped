@@ -8,3 +8,6 @@ export * as music from './music';
 export * as state from './state';
 export * as game from './game';
 export * as stats from './stats';
+export * as bets from './bets';
+export * as profile from './profile';
+export * as party from './party';

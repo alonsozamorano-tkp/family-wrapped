@@ -14,6 +14,36 @@ export async function list(categoryId: number): Promise<OptionItem[]> {
     order by o.created_at, o.id`;
 }
 
+/** Todas las opciones de todas las categorías (para calcular la tabla de puntajes de una vez). */
+export async function listAll(): Promise<OptionItem[]> {
+  return db()<OptionItem[]>`
+    select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url,
+      o.member_id, m.emoji as member_emoji, m.color as member_color, o.created_by,
+      (select count(*)::int from nominations n where n.option_id = o.id) as nomination_count,
+      coalesce((select json_agg(n.reason order by n.created_at) from nominations n
+        where n.option_id = o.id and n.reason <> ''), '[]'::json) as reasons
+    from options o
+    left join members m on m.id = o.member_id
+    order by o.created_at, o.id`;
+}
+
+/** Opciones de las categorías "Más probable que": { categoryId, memberId, optionId } */
+export async function familyOptionMap(): Promise<{ categoryId: number; memberId: number; id: number }[]> {
+  return db()<{ categoryId: number; memberId: number; id: number }[]>`
+    select o.category_id, o.member_id, o.id from options o
+    join categories c on c.id = o.category_id
+    where c.section = 'family' and o.member_id is not null`;
+}
+
+/** Agrega a un integrante nuevo como opción en todas las categorías "Más probable que". */
+export async function addMemberToFamilyCategories(memberId: number) {
+  await db()`
+    insert into options (category_id, label, member_id)
+    select c.id, m.name, m.id from categories c, members m
+    where c.section = 'family' and m.id = ${memberId}
+    on conflict (category_id, member_id) do nothing`;
+}
+
 export async function getCategoryId(optionId: number): Promise<number | null> {
   const [row] = await db()<{ categoryId: number }[]>`select category_id from options where id = ${optionId}`;
   return row?.categoryId ?? null;

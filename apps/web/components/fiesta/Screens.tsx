@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { MODE_INFO, type MemberPublic, type ResultRow, type ScreenData, type ScreenView } from '@fw/shared';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  MODE_INFO,
+  type Member,
+  type MemberPublic,
+  type PickItem,
+  type ReactionItem,
+  type ResultRow,
+  type RevealInfo,
+  type ScreenData,
+  type ScreenView,
+} from '@fw/shared';
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
@@ -9,8 +19,19 @@ import { cn } from '../ui';
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
+/** Segundos desde que se montó el componente (se actualiza 5 veces por segundo). */
+function useElapsed() {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const i = setInterval(() => setT((Date.now() - start) / 1000), 200);
+    return () => clearInterval(i);
+  }, []);
+  return t;
+}
+
 function Stage({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex min-h-dvh flex-col items-center justify-center p-10 text-center', className)}>{children}</div>;
+  return <div className={cn('relative flex min-h-dvh flex-col items-center justify-center p-10 text-center', className)}>{children}</div>;
 }
 
 export function ScreenRenderer({ data }: { data: ScreenData }) {
@@ -18,10 +39,16 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
   switch (view.type) {
     case 'welcome':
       return <Welcome members={members} />;
+    case 'lobby':
+      return <Lobby members={members} joined={view.participants} />;
+    case 'picker':
+      return <Picker screen={view.screen} />;
     case 'category':
       if (view.step === 'intro') return <CategoryIntro view={view} />;
       if (view.step === 'nominees') return <Nominees view={view} />;
       return <Results view={view} />;
+    case 'question':
+      return view.step === 'intro' ? <QuestionIntro view={view} /> : <QuestionResults view={view} />;
     case 'round':
       return <Round view={view} members={members} />;
     case 'music':
@@ -29,7 +56,7 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
     case 'family':
       return <Family view={view} />;
     case 'leaderboard':
-      return <Leaderboard view={view} />;
+      return <Scoreboard view={view} />;
     case 'missing':
       return (
         <Stage>
@@ -39,11 +66,16 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
   }
 }
 
-// ───────────── Bienvenida ─────────────
+function useHost() {
+  const [host, setHost] = useState('');
+  useEffect(() => setHost(window.location.host), []);
+  return host;
+}
+
+// ───────────── Bienvenida y sala de espera ─────────────
 
 function Welcome({ members }: { members: MemberPublic[] }) {
-  const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.host), []);
+  const host = useHost();
   return (
     <Stage className="gap-10">
       <h1 className="anim-pop bg-party bg-clip-text text-7xl font-black tracking-tight text-transparent md:text-9xl">{APP_NAME}</h1>
@@ -56,8 +88,163 @@ function Welcome({ members }: { members: MemberPublic[] }) {
         ))}
       </div>
       <p className="anim-rise text-3xl text-white/70" style={delay(2)}>
-        Entra desde tu celular: <span className="font-black text-[#1ed760]">{origin}</span>
+        Entra desde tu celular: <span className="font-black text-[#1ed760]">{host}</span>
       </p>
+    </Stage>
+  );
+}
+
+function Lobby({ members, joined }: { members: MemberPublic[]; joined: number[] }) {
+  const host = useHost();
+  const set = new Set(joined);
+  return (
+    <Stage className="gap-10">
+      <h1 className="anim-pop text-7xl font-black">🎉 Sala de espera</h1>
+      <p className="text-3xl text-white/70">
+        Entra a <span className="font-black text-[#1ed760]">{host}</span> y toca <b>Modo Fiesta</b>
+      </p>
+      <div className="flex max-w-6xl flex-wrap justify-center gap-6">
+        {members.map((m) => {
+          const inside = set.has(m.id);
+          return (
+            <div key={`${m.id}-${inside}`} className={cn('flex flex-col items-center gap-2 transition', inside ? 'anim-pop' : 'opacity-25 grayscale')}>
+              <Avatar emoji={m.emoji} color={m.color} size={96} className={inside ? 'anim-float' : ''} />
+              <span className="text-xl font-bold">{m.name}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-4xl font-black">
+        {joined.length} <span className="text-white/50">/ {members.length} conectados</span>
+      </p>
+    </Stage>
+  );
+}
+
+// ───────────── Selector de la siguiente categoría ─────────────
+
+const WHEEL_COLORS = ['#1db954', '#e8115b', '#509bf5', '#f59b23', '#af2896', '#ff6437', '#27856a', '#8d67ab', '#dc148c', '#0d73ec', '#d84000', '#477d95'];
+
+function Picker({ screen }: { screen: Extract<ScreenView, { type: 'picker' }>['screen'] }) {
+  // Si la pantalla se abre tarde, no repetimos la animación.
+  const late = Date.now() - new Date(screen.startedAt).getTime() > 9000;
+  return screen.style === 'wheel' ? (
+    <Wheel items={screen.items} chosen={screen.chosen} late={late} />
+  ) : (
+    <Slot items={screen.items} chosen={screen.chosen} late={late} />
+  );
+}
+
+function ChosenBanner({ item }: { item: PickItem }) {
+  return (
+    <div className="anim-pop mt-8 rounded-3xl bg-party px-10 py-6 text-black">
+      <p className="text-2xl font-bold uppercase tracking-widest">¡Salió!</p>
+      <p className="text-5xl font-black">
+        {item.emoji} {item.title}
+      </p>
+    </div>
+  );
+}
+
+function Wheel({ items, chosen, late }: { items: PickItem[]; chosen: number; late: boolean }) {
+  const n = items.length;
+  const seg = 360 / n;
+  const target = 360 * 6 - (chosen + 0.5) * seg;
+  const [rotation, setRotation] = useState(late ? target : 0);
+  const t = useElapsed();
+  useEffect(() => {
+    if (late) return;
+    const id = setTimeout(() => setRotation(target), 150);
+    return () => clearTimeout(id);
+  }, [late, target]);
+  const done = late || t > 6.6;
+  const R = 300;
+  const point = (deg: number, r = R) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return [R + r * Math.cos(a), R + r * Math.sin(a)];
+  };
+
+  return (
+    <Stage>
+      <h1 className="mb-6 text-5xl font-black">🎡 ¿Qué viene ahora?</h1>
+      <div className="relative">
+        <div className="absolute left-1/2 top-[-18px] z-10 -translate-x-1/2 text-6xl drop-shadow-lg">🔻</div>
+        <svg
+          width={R * 2}
+          height={R * 2}
+          viewBox={`0 0 ${R * 2} ${R * 2}`}
+          style={{
+            transform: `rotate(${rotation}deg)`,
+            transition: late ? 'none' : 'transform 6.2s cubic-bezier(0.15, 0.7, 0.1, 1)',
+          }}
+        >
+          {items.map((it, i) => {
+            const [x1, y1] = point(i * seg);
+            const [x2, y2] = point((i + 1) * seg);
+            const [tx, ty] = point((i + 0.5) * seg, R * 0.62);
+            const large = seg > 180 ? 1 : 0;
+            const d = n === 1 ? `M ${R} 0 A ${R} ${R} 0 1 1 ${R - 0.01} 0 Z` : `M ${R} ${R} L ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2} Z`;
+            return (
+              <g key={`${it.kind}-${it.id}`}>
+                <path d={d} fill={WHEEL_COLORS[i % WHEEL_COLORS.length]} stroke="#0b0b0b" strokeWidth={3} />
+                <text
+                  x={tx}
+                  y={ty}
+                  fill="white"
+                  fontSize={n > 8 ? 15 : 19}
+                  fontWeight={800}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  transform={`rotate(${(i + 0.5) * seg} ${tx} ${ty})`}
+                >
+                  {it.emoji} {it.title.length > 18 ? `${it.title.slice(0, 17)}…` : it.title}
+                </text>
+              </g>
+            );
+          })}
+          <circle cx={R} cy={R} r={34} fill="#0b0b0b" stroke="white" strokeWidth={4} />
+        </svg>
+      </div>
+      {done && items[chosen] && <ChosenBanner item={items[chosen]} />}
+    </Stage>
+  );
+}
+
+function Slot({ items, chosen, late }: { items: PickItem[]; chosen: number; late: boolean }) {
+  const n = items.length;
+  const [index, setIndex] = useState(late ? chosen : 0);
+  const [done, setDone] = useState(late);
+  useEffect(() => {
+    if (late) return;
+    // ~32 pasos que se van frenando y terminan justo en la elegida.
+    const steps = 32;
+    const startAt = (((chosen - steps) % n) + n) % n;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let at = 0;
+    for (let k = 0; k <= steps; k++) {
+      at += 50 + Math.pow(k / steps, 3) * 520;
+      timers.push(setTimeout(() => setIndex((startAt + k) % n), at));
+    }
+    timers.push(setTimeout(() => setDone(true), at + 300));
+    return () => timers.forEach(clearTimeout);
+  }, [late, chosen, n]);
+
+  const at = (offset: number) => items[(((index + offset) % n) + n) % n]!;
+  return (
+    <Stage>
+      <h1 className="mb-10 text-5xl font-black">🎰 ¿Qué viene ahora?</h1>
+      <div className="w-full max-w-4xl overflow-hidden rounded-3xl border-4 border-[#1db954] bg-white/[0.04] py-6">
+        <p className="truncate text-3xl text-white/30">
+          {at(-1).emoji} {at(-1).title}
+        </p>
+        <p className={cn('my-4 truncate text-6xl font-black', done && 'text-[#1ed760]')}>
+          {at(0).emoji} {at(0).title}
+        </p>
+        <p className="truncate text-3xl text-white/30">
+          {at(1).emoji} {at(1).title}
+        </p>
+      </div>
+      {done && items[chosen] && <ChosenBanner item={items[chosen]} />}
     </Stage>
   );
 }
@@ -80,7 +267,7 @@ function CategoryIntro({ view }: { view: CategoryView }) {
         </p>
       )}
       <p className="anim-rise mt-10 text-2xl text-white/50" style={delay(1.4)}>
-        {MODE_INFO[c.mode].emoji} {MODE_INFO[c.mode].label} · {view.voters} votantes
+        {c.section === 'family' ? '🤔 ¿Quién es más probable que…?' : `${MODE_INFO[c.mode].emoji} ${MODE_INFO[c.mode].label}`} · {view.voters} votantes
       </p>
     </Stage>
   );
@@ -94,17 +281,18 @@ function Nominees({ view }: { view: CategoryView }) {
   }, []);
   const reasons = view.options.flatMap((o) => o.reasons.map((r) => ({ r, label: o.label })));
   const quote = reasons.length ? reasons[tick % reasons.length] : null;
+  const big = view.options.length <= 8;
 
   return (
     <Stage className="gap-10">
       <h1 className="anim-rise text-5xl font-black">
-        {view.category.emoji} Los nominados son…
+        {view.category.emoji} {view.category.section === 'family' ? view.category.title : 'Los nominados son…'}
       </h1>
       <div className="flex max-w-7xl flex-wrap justify-center gap-6">
         {view.options.map((o, i) => (
-          <div key={o.id} className="anim-pop flex w-52 flex-col items-center gap-3" style={delay(0.5 + i * 0.35)}>
-            <OptionVisual option={o} size={150} />
-            <span className="text-2xl font-black leading-tight">{o.label}</span>
+          <div key={o.id} className={cn('anim-pop flex flex-col items-center gap-3', big ? 'w-52' : 'w-32')} style={delay(0.5 + i * (big ? 0.35 : 0.12))}>
+            <OptionVisual option={o} size={big ? 150 : 96} />
+            <span className={cn('font-black leading-tight', big ? 'text-2xl' : 'text-lg')}>{o.label}</span>
             {o.nominationCount > 0 && <span className="text-lg text-white/50">🔥 {o.nominationCount}</span>}
           </div>
         ))}
@@ -114,34 +302,28 @@ function Nominees({ view }: { view: CategoryView }) {
           “{quote.r}” <span className="not-italic text-white/40">— sobre {quote.label}</span>
         </p>
       )}
+      <p className="text-2xl text-white/50">🎰 ¿Apostaste bien? Ya vamos a ver…</p>
     </Stage>
   );
 }
 
-function Podium({ row, place, at }: { row: ResultRow | undefined; place: 1 | 2 | 3; at: number }) {
-  if (!row) return <div className="w-72" />;
-  const height = { 1: 'h-72', 2: 'h-52', 3: 'h-40' }[place];
-  const size = place === 1 ? 200 : 150;
-  return (
-    <div className="anim-rise flex w-72 flex-col items-center" style={delay(at)}>
-      <OptionVisual option={row.option} size={size} className={place === 1 ? 'anim-glow' : ''} />
-      <p className={cn('mt-4 font-black leading-tight', place === 1 ? 'text-5xl' : 'text-3xl')}>{row.option.label}</p>
-      <p className="mt-1 text-xl text-white/60">{row.display}</p>
-      <div
-        className={cn(
-          'mt-4 flex w-full items-start justify-center rounded-t-2xl pt-4 text-6xl',
-          height,
-          place === 1 ? 'bg-party' : 'bg-white/10',
-        )}
-      >
-        {medal(row.rank)}
-      </div>
-    </div>
-  );
+type RevealStyle = 'bars' | 'tie' | 'suspense' | 'podium';
+
+/** Elige la animación según cómo vinieron los votos. */
+function pickRevealStyle(results: ResultRow[]): RevealStyle {
+  const top = results.filter((r) => r.rank === 1);
+  if (top.length > 1) return 'tie';
+  const [a, b, c] = results.map((r) => r.score);
+  if (!b || b <= 0 || a! >= b * 1.8) return 'bars'; // paliza: barras donde se note la diferencia
+  if (c !== undefined && c > 0 && a! - c <= Math.max(1, a! * 0.3)) return 'suspense'; // reñido: uno por uno
+  return 'podium';
 }
 
+const REVEAL_DURATION: Record<RevealStyle, number> = { bars: 5.8, tie: 6.5, suspense: 11, podium: 7.5 };
+
 function Results({ view }: { view: CategoryView }) {
-  const [first, second, third, ...rest] = view.results;
+  const t = useElapsed();
+  const style = pickRevealStyle(view.results);
   if (view.voters === 0) {
     return (
       <Stage>
@@ -150,39 +332,272 @@ function Results({ view }: { view: CategoryView }) {
       </Stage>
     );
   }
+  const done = t > REVEAL_DURATION[style];
+  const bars = view.results.slice(0, 8).map((r) => ({
+    key: r.option.id,
+    visual: <OptionVisual option={r.option} size={56} />,
+    label: r.option.label,
+    value: r.score,
+    display: r.display,
+    winner: r.rank === 1,
+  }));
+
   return (
-    <Stage className="justify-end gap-6 pb-0">
-      <h1 className="anim-rise absolute top-10 text-4xl font-black text-white/80">
+    <Stage className="justify-start gap-6 pt-10">
+      <h1 className="anim-rise text-4xl font-black text-white/80">
         {view.category.emoji} {view.category.title}
       </h1>
-      {first && (
-        <p className="anim-pop absolute top-28 text-4xl font-black text-[#1ed760]" style={delay(6)}>
-          🎉 ¡{first.option.label}! 🎉
-        </p>
-      )}
-      <div className="flex items-end justify-center gap-6">
-        <Podium row={second} place={2} at={3} />
-        <Podium row={first} place={1} at={5.5} />
-        <Podium row={third} place={3} at={1} />
+      <div className="flex w-full flex-1 flex-col items-center justify-center">
+        {(style === 'bars' || style === 'tie') && <BarsReveal rows={bars} tie={style === 'tie'} t={t} />}
+        {style === 'suspense' && <SuspenseReveal results={view.results} t={t} />}
+        {style === 'podium' && <PodiumReveal results={view.results} />}
       </div>
-      {rest.length > 0 && (
-        <div className="anim-rise absolute bottom-6 left-6 max-w-sm space-y-1 text-left text-lg text-white/50" style={delay(8)}>
-          {rest.slice(0, 6).map((r) => (
-            <p key={r.option.id}>
-              #{r.rank} {r.option.label} · {r.display}
-            </p>
-          ))}
+      {done && view.reveal && <RevealPanel reveal={view.reveal} />}
+    </Stage>
+  );
+}
+
+interface BarRow {
+  key: number | string;
+  visual: ReactNode;
+  label: string;
+  value: number;
+  display: string;
+  winner: boolean;
+}
+
+function BarsReveal({ rows, tie, t, title }: { rows: BarRow[]; tie: boolean; t: number; title?: string }) {
+  const max = Math.max(...rows.map((r) => r.value), 0.0001);
+  const showWinner = t > 4.4;
+  return (
+    <div className="w-full max-w-6xl space-y-4">
+      {title && <p className="mb-6 text-3xl text-white/60">{title}</p>}
+      {rows.map((r, i) => (
+        <div key={r.key} className="anim-rise flex items-center gap-4" style={delay(i * 0.08)}>
+          <div className={cn('flex w-72 shrink-0 items-center gap-3 text-left', showWinner && r.winner && 'anim-pop')}>
+            {r.visual}
+            <span className={cn('truncate text-2xl font-bold', showWinner && r.winner && 'text-[#1ed760]')}>
+              {showWinner && r.winner ? '👑 ' : ''}
+              {r.label}
+            </span>
+          </div>
+          <div className="h-12 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <div
+              className={cn('anim-grow h-full rounded-full', r.winner ? 'bg-party' : 'bg-white/35', showWinner && r.winner && 'anim-glow')}
+              style={{ '--w': `${Math.max(2, (r.value / max) * 100)}%`, animationDelay: `${0.3 + i * 0.08}s` } as CSSProperties}
+            />
+          </div>
+          <span className={cn('w-44 shrink-0 text-left text-xl font-bold transition-opacity', t > 4 ? 'opacity-100' : 'opacity-0')}>{r.display}</span>
+        </div>
+      ))}
+      {tie && t > 5 && <p className="anim-pop pt-6 text-7xl font-black text-amber-300">🤝 ¡EMPATE!</p>}
+    </div>
+  );
+}
+
+function SuspenseReveal({ results, t }: { results: ResultRow[]; t: number }) {
+  const [first, second, third] = results;
+  const slots: { row: ResultRow | undefined; place: number; at: number }[] = [
+    { row: second, place: 2, at: 4 },
+    { row: first, place: 1, at: 9 },
+    { row: third, place: 3, at: 1.5 },
+  ];
+  return (
+    <div className="flex flex-col items-center gap-10">
+      <p className={cn('text-4xl font-black', t < 9 ? 'text-white/80' : 'text-[#1ed760]')}>
+        {t < 6.5 ? 'Esto estuvo reñido… 😬' : t < 9 ? '🥁 Y el ganador es…' : `🎉 ¡${first?.option.label}! 🎉`}
+      </p>
+      <div className="flex items-end justify-center gap-10">
+        {slots.map(({ row, place, at }) => {
+          const shown = t >= at;
+          const size = place === 1 ? 220 : 160;
+          return (
+            <div key={place} className="flex w-80 flex-col items-center gap-4">
+              {shown && row ? (
+                <div className="anim-flip flex flex-col items-center gap-3">
+                  <OptionVisual option={row.option} size={size} className={place === 1 ? 'anim-glow' : ''} />
+                  <p className={cn('font-black leading-tight', place === 1 ? 'text-5xl' : 'text-3xl')}>{row.option.label}</p>
+                  <p className="text-xl text-white/60">{row.display}</p>
+                </div>
+              ) : (
+                <div
+                  className={cn('flex items-center justify-center rounded-3xl bg-white/10 text-8xl font-black text-white/40', place === 1 && t > 6.5 && 'anim-shake')}
+                  style={{ width: size, height: size }}
+                >
+                  ?
+                </div>
+              )}
+              <div className={cn('w-full rounded-t-2xl pt-3 text-6xl', place === 1 ? 'h-40 bg-party' : place === 2 ? 'h-28 bg-white/15' : 'h-20 bg-white/10')}>
+                {medal(place)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Podium({ row, place, at }: { row: ResultRow | undefined; place: 1 | 2 | 3; at: number }) {
+  if (!row) return <div className="w-72" />;
+  const height = { 1: 'h-64', 2: 'h-48', 3: 'h-36' }[place];
+  const size = place === 1 ? 200 : 150;
+  return (
+    <div className="anim-rise flex w-72 flex-col items-center" style={delay(at)}>
+      <OptionVisual option={row.option} size={size} className={place === 1 ? 'anim-glow' : ''} />
+      <p className={cn('mt-4 font-black leading-tight', place === 1 ? 'text-5xl' : 'text-3xl')}>{row.option.label}</p>
+      <p className="mt-1 text-xl text-white/60">{row.display}</p>
+      <div className={cn('mt-4 flex w-full items-start justify-center rounded-t-2xl pt-4 text-6xl', height, place === 1 ? 'bg-party' : 'bg-white/10')}>
+        {medal(row.rank)}
+      </div>
+    </div>
+  );
+}
+
+function PodiumReveal({ results }: { results: ResultRow[] }) {
+  const [first, second, third] = results;
+  return (
+    <div className="flex items-end justify-center gap-6">
+      <Podium row={second} place={2} at={3} />
+      <Podium row={first} place={1} at={5.5} />
+      <Podium row={third} place={3} at={1} />
+    </div>
+  );
+}
+
+/** Después del resultado: ganadores y quienes acertaron la apuesta, con su +1. */
+function RevealPanel({ reveal }: { reveal: RevealInfo }) {
+  const people = (list: Member[], points: number, at: number) =>
+    list.map((m, i) => (
+      <div key={`${m.id}-${i}`} className="anim-pop relative flex flex-col items-center gap-1" style={delay(at + i * 0.15)}>
+        <Avatar emoji={m.emoji} color={m.color} size={64} />
+        <span className="text-base font-bold">{m.name}</span>
+        {points > 0 && (
+          <span className="anim-points absolute -right-3 -top-4 rounded-full bg-[#1db954] px-2 py-0.5 text-lg font-black text-black" style={delay(at + 0.4 + i * 0.15)}>
+            +{points}
+          </span>
+        )}
+      </div>
+    ));
+
+  return (
+    <div className="anim-rise flex w-full max-w-6xl flex-wrap items-start justify-center gap-10 rounded-3xl bg-white/[0.06] p-6">
+      {reveal.winners.length > 0 && reveal.points.win > 0 && (
+        <div className="space-y-3">
+          <p className="text-xl font-bold uppercase tracking-widest text-white/50">🏆 Ganador</p>
+          <div className="flex flex-wrap justify-center gap-5">{people(reveal.winners, reveal.points.win, 0.2)}</div>
         </div>
       )}
-      {view.comments.length > 0 && (
-        <div className="anim-rise absolute bottom-6 right-6 max-w-md space-y-2 text-right" style={delay(9)}>
-          {view.comments.slice(0, 3).map((c) => (
-            <p key={c.id} className="text-lg text-white/60">
-              “{c.body}” <span className="text-white/40">— {c.memberName}</span>
-            </p>
+      <div className="space-y-3">
+        <p className="text-xl font-bold uppercase tracking-widest text-white/50">
+          🎰 Acertaron la apuesta {reveal.betCount > 0 && <span className="text-white/30">({reveal.correctBettors.length} de {reveal.betCount})</span>}
+        </p>
+        {reveal.correctBettors.length > 0 ? (
+          <div className="flex max-w-4xl flex-wrap justify-center gap-5">{people(reveal.correctBettors, reveal.points.bet, 0.6)}</div>
+        ) : (
+          <p className="text-2xl text-white/60">{reveal.betCount ? 'Nadie le achuntó 😅' : 'Nadie apostó en esta'}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Preguntas de "Mi año en datos" ─────────────
+
+type QuestionView = Extract<ScreenView, { type: 'question' }>;
+
+function QuestionIntro({ view }: { view: QuestionView }) {
+  const q = view.question;
+  return (
+    <Stage className="bg-gradient-to-b from-sky-500/20 to-transparent">
+      <span className="anim-pop text-[10rem] leading-none">{q.kind === 'number' ? '📈' : '📋'}</span>
+      <h1 className="anim-rise mt-8 max-w-6xl text-6xl font-black leading-tight" style={delay(0.4)}>
+        {q.prompt}
+      </h1>
+      <p className="anim-rise mt-8 text-3xl text-white/60" style={delay(1)}>
+        {view.rows.length} respondieron{q.kind === 'number' ? ' · ¿Quién tendrá el número más alto? 🎰' : ''}
+      </p>
+    </Stage>
+  );
+}
+
+function QuestionResults({ view }: { view: QuestionView }) {
+  const t = useElapsed();
+  const q = view.question;
+  if (view.rows.length === 0) {
+    return (
+      <Stage>
+        <p className="text-5xl font-black">{q.prompt}</p>
+        <p className="mt-6 text-3xl text-white/50">Nadie respondió 🙈</p>
+      </Stage>
+    );
+  }
+
+  if (q.kind === 'text') {
+    return (
+      <Stage className="justify-start gap-8 pt-10">
+        <h1 className="text-4xl font-black text-white/80">📋 {q.prompt}</h1>
+        <div className="grid w-full max-w-7xl grid-cols-4 gap-4">
+          {view.rows.slice(0, 16).map((r, i) => (
+            <div key={r.member.id} className="anim-flip rounded-2xl bg-white/[0.07] p-5 text-left" style={delay(0.3 + i * 0.5)}>
+              <p className="text-2xl font-bold leading-snug">“{r.valueText}”</p>
+              <p className="anim-rise mt-3 flex items-center gap-2 text-lg text-white/60" style={delay(2 + i * 0.5)}>
+                <Avatar emoji={r.member.emoji} color={r.member.color} size={28} /> {r.member.name}
+              </p>
+            </div>
           ))}
         </div>
-      )}
+      </Stage>
+    );
+  }
+
+  if (q.kind === 'choice') {
+    const counts = q.choices.map((c) => ({ c, people: view.rows.filter((r) => r.valueText === c) })).sort((a, b) => b.people.length - a.people.length);
+    const top = counts[0]?.people.length ?? 0;
+    return (
+      <Stage className="justify-start gap-8 pt-10">
+        <h1 className="text-4xl font-black text-white/80">📋 {q.prompt}</h1>
+        <BarsReveal
+          t={t}
+          tie={false}
+          rows={counts.map((x, i) => ({
+            key: i,
+            visual: (
+              <span className="flex -space-x-2">
+                {x.people.slice(0, 3).map((p) => (
+                  <Avatar key={p.member.id} emoji={p.member.emoji} color={p.member.color} size={36} />
+                ))}
+              </span>
+            ),
+            label: x.c,
+            value: x.people.length,
+            display: `${x.people.length} · ${x.people.map((p) => p.member.name.split(' ')[0]).join(', ')}`,
+            winner: x.people.length === top && top > 0,
+          }))}
+        />
+      </Stage>
+    );
+  }
+
+  const unit = q.unit ? ` ${q.unit}` : '';
+  return (
+    <Stage className="justify-start gap-6 pt-10">
+      <h1 className="text-4xl font-black text-white/80">📈 {q.prompt}</h1>
+      <div className="flex w-full flex-1 flex-col items-center justify-center">
+        <BarsReveal
+          t={t}
+          tie={view.rows.filter((r) => r.rank === 1).length > 1}
+          rows={view.rows.slice(0, 10).map((r) => ({
+            key: r.member.id,
+            visual: <Avatar emoji={r.member.emoji} color={r.member.color} size={52} />,
+            label: r.member.name,
+            value: r.valueNum ?? 0,
+            display: `${formatNumber(r.valueNum ?? 0)}${unit}`,
+            winner: r.rank === 1,
+          }))}
+        />
+      </div>
+      {t > 6 && view.reveal && <RevealPanel reveal={view.reveal} />}
     </Stage>
   );
 }
@@ -325,7 +740,7 @@ function MusicCard({ view }: { view: Extract<ScreenView, { type: 'music' }> }) {
     );
   }
   return (
-    <Stage className="gap-8" >
+    <Stage className="gap-8">
       <div className="anim-pop flex items-center gap-6">
         <Avatar emoji={e.emoji} color={e.color} size={140} />
         <div className="text-left">
@@ -374,7 +789,7 @@ function MusicCard({ view }: { view: Extract<ScreenView, { type: 'music' }> }) {
   );
 }
 
-// ───────────── Estadísticas y ranking ─────────────
+// ───────────── Estadísticas y tabla de puntuaciones ─────────────
 
 function StatCard({ label, value, at }: { label: string; value: ReactNode; at: number }) {
   return (
@@ -414,11 +829,7 @@ function Family({ view }: { view: Extract<ScreenView, { type: 'family' }> }) {
         <StatCard label="Comentarios" value={formatNumber(s.totals.comments)} at={1.2} />
       </div>
       <div className="grid w-full max-w-6xl grid-cols-3 gap-4">
-        <PersonList
-          title="Más melómanos"
-          at={1.8}
-          rows={s.topListeners.map((r) => ({ ...r, v: `${formatNumber(r.minutes)} min` }))}
-        />
+        <PersonList title="Más melómanos" at={1.8} rows={s.topListeners.map((r) => ({ ...r, v: `${formatNumber(r.minutes)} min` }))} />
         <PersonList title="Más comentaristas" at={2.4} rows={s.topCommenters.map((r) => ({ ...r, v: `${r.n}` }))} />
         <PersonList title="Más votadores" at={3} rows={s.topVoters.map((r) => ({ ...r, v: `${r.n}` }))} />
       </div>
@@ -431,28 +842,82 @@ function Family({ view }: { view: Extract<ScreenView, { type: 'family' }> }) {
   );
 }
 
-function Leaderboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' }> }) {
-  const rows = view.rows.slice(0, 12);
+function Scoreboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' }> }) {
+  const rows = view.rows.slice(0, 16);
+  const cols = rows.length > 8;
   return (
     <Stage className="gap-8">
-      <h1 className="anim-rise text-6xl font-black">🏅 Ranking del juego</h1>
-      <div className="w-full max-w-3xl space-y-2">
+      <h1 className="anim-rise text-6xl font-black">🏅 Tabla de puntuaciones</h1>
+      <p className="text-xl text-white/50">🎰 apuestas acertadas · 🏆 categorías ganadas · 🎮 juegos</p>
+      <div className={cn('grid w-full gap-3', cols ? 'max-w-7xl grid-cols-2' : 'max-w-3xl grid-cols-1')}>
         {rows.map((r, i) => {
-          const rank = 1 + view.rows.filter((x) => x.points > r.points).length;
+          const rank = 1 + view.rows.filter((x) => x.total > r.total).length;
           return (
             <div
               key={r.id}
-              className={cn('anim-rise flex items-center gap-4 rounded-2xl px-6 py-3 text-3xl', rank === 1 ? 'bg-party text-black' : 'bg-white/[0.06]')}
-              style={delay(0.2 + (rows.length - i) * 0.25)}
+              className={cn('anim-rise flex items-center gap-4 rounded-2xl px-6 py-3 text-2xl', rank === 1 ? 'bg-party text-black' : 'bg-white/[0.06]')}
+              style={delay(0.2 + (rows.length - i) * 0.15)}
             >
-              <span className="w-14 font-black">{medal(rank)}</span>
-              <Avatar emoji={r.emoji} color={r.color} size={52} />
-              <span className="flex-1 text-left font-bold">{r.name}</span>
-              <span className="font-black">{r.points} pts</span>
+              <span className="w-12 font-black">{medal(rank)}</span>
+              <Avatar emoji={r.emoji} color={r.color} size={48} />
+              <span className="min-w-0 flex-1 truncate text-left font-bold">{r.name}</span>
+              <span className={cn('text-base', rank === 1 ? 'text-black/60' : 'text-white/50')}>
+                🎰{r.bets} 🏆{r.wins} 🎮{r.games}
+              </span>
+              <span className="w-24 text-right font-black">{r.total} pts</span>
             </div>
           );
         })}
       </div>
     </Stage>
+  );
+}
+
+// ───────────── Reacciones flotantes ─────────────
+
+interface Floater {
+  key: number;
+  emoji: string;
+  left: number;
+  member: MemberPublic | undefined;
+}
+
+/** Emojis que mandan los celulares, flotando sobre cualquier pantalla. */
+export function ReactionLayer({ reactions, members }: { reactions: ReactionItem[]; members: MemberPublic[] }) {
+  const seen = useRef<Set<number> | null>(null);
+  const [floaters, setFloaters] = useState<Floater[]>([]);
+
+  useEffect(() => {
+    // La primera vez solo marcamos como vistas las que ya estaban (para no lanzar una avalancha).
+    if (!seen.current) {
+      seen.current = new Set(reactions.map((r) => r.id));
+      return;
+    }
+    const fresh = reactions.filter((r) => !seen.current!.has(r.id));
+    if (!fresh.length) return;
+    fresh.forEach((r) => seen.current!.add(r.id));
+    const byId = new Map(members.map((m) => [m.id, m]));
+    const items = fresh.slice(-25).map((r, i) => ({
+      key: r.id,
+      emoji: r.emoji,
+      left: 5 + Math.random() * 88,
+      member: byId.get(r.memberId),
+      wait: i * 90,
+    }));
+    items.forEach((it) => {
+      setTimeout(() => setFloaters((f) => [...f, it]), it.wait);
+      setTimeout(() => setFloaters((f) => f.filter((x) => x.key !== it.key)), it.wait + 4400);
+    });
+  }, [reactions, members]);
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+      {floaters.map((f) => (
+        <div key={f.key} className="anim-float-up absolute bottom-0 flex flex-col items-center" style={{ left: `${f.left}%` }}>
+          <span className="text-7xl drop-shadow-lg">{f.emoji}</span>
+          {f.member && <span className="mt-1 rounded-full bg-black/50 px-2 text-sm font-bold">{f.member.name.split(' ')[0]}</span>}
+        </div>
+      ))}
+    </div>
   );
 }

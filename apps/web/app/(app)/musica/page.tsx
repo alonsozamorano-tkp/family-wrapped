@@ -67,7 +67,7 @@ export default function MusicPage() {
 
   return (
     <main className="space-y-6">
-      <BackLink href="/inicio" />
+      <BackLink href="/datos" label="Mi año en datos" />
       <header>
         <h1 className="text-3xl font-black tracking-tight">🎧 Mi año en música</h1>
         <p className="mt-2 text-sm text-white/60">

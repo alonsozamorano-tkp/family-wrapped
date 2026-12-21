@@ -5,6 +5,17 @@ export async function listForCategory(categoryId: number): Promise<VoteRow[]> {
   return db()<VoteRow[]>`select option_id, member_id, value from votes where category_id = ${categoryId}`;
 }
 
+export async function listAll(): Promise<(VoteRow & { categoryId: number })[]> {
+  return db()<(VoteRow & { categoryId: number })[]>`select category_id, option_id, member_id, value from votes`;
+}
+
+/** Mis votos en todas las categorías "Más probable que" (una opción por categoría). */
+export async function myFamilyVotes(memberId: number): Promise<{ categoryId: number; optionId: number }[]> {
+  return db()<{ categoryId: number; optionId: number }[]>`
+    select v.category_id, v.option_id from votes v join categories c on c.id = v.category_id
+    where c.section = 'family' and v.member_id = ${memberId}`;
+}
+
 export async function mine(categoryId: number, memberId: number): Promise<VoteRow[]> {
   return db()<VoteRow[]>`
     select option_id, member_id, value from votes

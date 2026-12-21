@@ -1,15 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import type {
-  Category,
-  CategoryStep,
-  GameRoundWithCount,
-  MemberPublic,
-  MusicEntryWithMember,
-  PartyScreen,
-  RoundStatus,
-  ScreenData,
+import {
+  SECTION_INFO,
+  type AdminQuestion,
+  type Category,
+  type CategoryStep,
+  type GameRoundWithCount,
+  type MemberPublic,
+  type MusicEntryWithMember,
+  type PartyScreen,
+  type PickItem,
+  type RoundStatus,
+  type ScreenData,
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge, Button, Card, cn, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
@@ -18,13 +21,16 @@ import { api, useApi } from '@/lib/client';
 const opts = { loginPath: '/admin/login' };
 
 export default function PartyControl() {
-  const screen = useApi<ScreenData>('/api/admin/screen', { ...opts, refresh: 3000 });
-  const cats = useApi<Category[]>('/api/admin/categories', opts);
+  const screen = useApi<ScreenData>('/api/admin/screen', { ...opts, refresh: 2500 });
+  const cats = useApi<Category[]>('/api/admin/categories', { ...opts, refresh: 5000 });
+  const questions = useApi<AdminQuestion[]>('/api/admin/questions', { ...opts, refresh: 5000 });
   const rounds = useApi<GameRoundWithCount[]>('/api/admin/rounds', { ...opts, refresh: 3000 });
   const music = useApi<MusicEntryWithMember[]>('/api/admin/music', opts);
   const people = useApi<MemberPublic[]>('/api/members');
   const [prompt, setPrompt] = useState('');
   const [correct, setCorrect] = useState('');
+  const [include, setInclude] = useState<'all' | 'categories' | 'questions'>('all');
+  const [showRevealed, setShowRevealed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const current = screen.data?.state.screen;
@@ -37,42 +43,58 @@ export default function PartyControl() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      await Promise.all([screen.reload(), cats.reload(), rounds.reload()]);
+      await Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload()]);
     }
   }
 
   const show = (s: PartyScreen) => run(() => api('/api/admin/screen', { method: 'PUT', body: s }));
+  const pick = (style: 'wheel' | 'slot') => run(() => api('/api/admin/picker', { body: { style, include } }));
   const createRound = (body: Record<string, unknown>) => run(() => api('/api/admin/rounds', { body: { ...body, show: true } }));
-  const setStatus = (id: number, status: RoundStatus) =>
-    run(() => api(`/api/admin/rounds/${id}`, { method: 'PATCH', body: { status } }));
+  const setStatus = (id: number, status: RoundStatus) => run(() => api(`/api/admin/rounds/${id}`, { method: 'PATCH', body: { status } }));
   const removeRound = (id: number) => {
     if (confirm('¿Borrar esta ronda y sus respuestas?')) void run(() => api(`/api/admin/rounds/${id}`, { method: 'DELETE' }));
   };
 
-  if (!screen.data || !cats.data) return <Loading />;
+  if (!screen.data || !cats.data || !questions.data) return <Loading />;
 
-  const visibleCats = cats.data.filter((c) => c.phase !== 'draft');
-  const describe = (s: PartyScreen) => {
+  const allCats = cats.data.filter((c) => c.phase !== 'draft');
+  const allQuestions = questions.data.filter((q) => q.phase !== 'draft');
+  const pendingCats = allCats.filter((c) => c.phase !== 'revealed');
+  const pendingQs = allQuestions.filter((q) => q.phase !== 'revealed');
+  const revealedCats = allCats.filter((c) => c.phase === 'revealed');
+  const revealedQs = allQuestions.filter((q) => q.phase === 'revealed');
+
+  const describe = (s: PartyScreen): string => {
     switch (s.type) {
       case 'welcome':
-        return 'Bienvenida';
+        return '👋 Bienvenida';
+      case 'lobby':
+        return '🚪 Sala de espera';
       case 'family':
-        return 'Estadísticas de la familia';
+        return '📊 Estadísticas de la familia';
       case 'leaderboard':
-        return 'Ranking del juego';
+        return '🏅 Tabla de puntuaciones';
+      case 'picker':
+        return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
-        return `Tarjeta de música de ${people.data?.find((p) => p.id === s.memberId)?.name ?? '…'}`;
+        return `🎧 Música de ${people.data?.find((p) => p.id === s.memberId)?.name ?? '…'}`;
       case 'round':
-        return `Ronda: ${rounds.data?.find((r) => r.id === s.roundId)?.prompt ?? '…'}`;
+        return `🎮 Ronda: ${rounds.data?.find((r) => r.id === s.roundId)?.prompt ?? '…'}`;
+      case 'question': {
+        const q = questions.data!.find((x) => x.id === s.questionId);
+        return `📋 ${q?.prompt ?? 'Pregunta'} (${s.step === 'intro' ? 'presentación' : 'resultados'})`;
+      }
       case 'category': {
         const c = cats.data!.find((x) => x.id === s.categoryId);
-        const step = { intro: 'presentación', nominees: 'nominados', results: 'resultados' }[s.step];
+        const step = { intro: 'presentación', nominees: 'candidatos', results: 'resultados' }[s.step];
         return `${c?.emoji ?? ''} ${c?.title ?? 'Categoría'} (${step})`;
       }
     }
   };
 
-  const stepButton = (c: Category, step: CategoryStep, label: string) => {
+  const chosen: PickItem | null = current?.type === 'picker' ? current.items[current.chosen] ?? null : null;
+
+  const catStep = (c: Category, step: CategoryStep, label: string) => {
     const s: PartyScreen = { type: 'category', categoryId: c.id, step };
     return (
       <Button
@@ -88,53 +110,145 @@ export default function PartyControl() {
     );
   };
 
+  const qStep = (q: AdminQuestion, step: 'intro' | 'results', label: string) => {
+    const s: PartyScreen = { type: 'question', questionId: q.id, step };
+    return (
+      <Button
+        size="sm"
+        variant={isCurrent(s) ? 'primary' : 'secondary'}
+        onClick={() => {
+          if (step === 'results' && q.phase !== 'revealed' && !confirm(`¿Revelar "${q.prompt}"?`)) return;
+          void show(s);
+        }}
+      >
+        {label}
+      </Button>
+    );
+  };
+
   const quick = (s: PartyScreen, label: string) => (
     <Button variant={isCurrent(s) ? 'primary' : 'secondary'} onClick={() => show(s)}>
       {label}
     </Button>
   );
 
+  const catRow = (c: Category) => (
+    <Card key={c.id} className={cn('flex flex-wrap items-center gap-2 py-3', chosen?.kind === 'category' && chosen.id === c.id && 'ring-2 ring-amber-300')}>
+      <span className="text-2xl">{c.emoji}</span>
+      <span className="min-w-0 flex-1 font-bold">{c.title}</span>
+      {c.phase === 'revealed' && <Badge tone="green">Revelada</Badge>}
+      {catStep(c, 'intro', '1. Presentar')}
+      {catStep(c, 'nominees', c.section === 'family' ? '2. Candidatos' : '2. Nominados')}
+      {catStep(c, 'results', '3. Resultados')}
+    </Card>
+  );
+
+  const qRow = (q: AdminQuestion) => (
+    <Card key={q.id} className={cn('flex flex-wrap items-center gap-2 py-3', chosen?.kind === 'question' && chosen.id === q.id && 'ring-2 ring-amber-300')}>
+      <span className="text-2xl">{q.kind === 'number' ? '📈' : '📋'}</span>
+      <span className="min-w-0 flex-1 font-bold">{q.prompt}</span>
+      <span className="text-xs text-white/50">{q.answerCount} resp.</span>
+      {q.phase === 'revealed' && <Badge tone="green">Revelada</Badge>}
+      {qStep(q, 'intro', '1. Presentar')}
+      {qStep(q, 'results', '2. Resultados')}
+    </Card>
+  );
+
   return (
     <main className="space-y-6">
       <div className="sticky top-14 z-10 -mx-4 bg-black/90 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
-        <p className="text-xs font-bold uppercase tracking-widest text-white/50">En pantalla ahora</p>
-        <p className="text-xl font-black">{current ? describe(current) : '—'}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-white/50">En pantalla ahora</p>
+            <p className="text-xl font-black">{current ? describe(current) : '—'}</p>
+          </div>
+          <Badge tone="green">📱 {screen.data.participants} en la sala</Badge>
+        </div>
         {!screen.data.state.partyUnlocked && (
-          <p className="text-xs text-amber-300">
-            ⚠️ La fiesta sigue bloqueada: los celulares no pueden jugar. Libérala en Resumen.
-          </p>
+          <p className="text-xs text-amber-300">⚠️ La fiesta sigue bloqueada: los celulares no pueden entrar. Libérala en Resumen.</p>
         )}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
 
       <div className="flex flex-wrap gap-2">
         {quick({ type: 'welcome' }, '👋 Bienvenida')}
+        {quick({ type: 'lobby' }, '🚪 Sala de espera')}
+        {quick({ type: 'leaderboard' }, '🏅 Tabla de puntuaciones')}
         {quick({ type: 'family' }, '📊 Estadísticas familia')}
-        {quick({ type: 'leaderboard' }, '🏅 Ranking del juego')}
       </div>
 
-      <SectionTitle>🏆 Categorías</SectionTitle>
-      <p className="-mt-2 text-sm text-white/50">
-        Sugerencia: Presentar → Nominados → 🔮 Predicción (los celulares apuestan) → Resultados.
-      </p>
-      <div className="space-y-2">
-        {visibleCats.map((c) => (
-          <Card key={c.id} className="flex flex-wrap items-center gap-2">
-            <span className="text-2xl">{c.emoji}</span>
-            <span className="min-w-0 flex-1 font-bold">{c.title}</span>
-            {c.phase === 'revealed' ? <Badge tone="green">Revelada</Badge> : <Badge>{c.phase}</Badge>}
-            {stepButton(c, 'intro', '1. Presentar')}
-            {stepButton(c, 'nominees', '2. Nominados')}
-            <Button size="sm" variant="secondary" onClick={() => createRound({ kind: 'predict', categoryId: c.id })}>
-              🔮 Predicción
+      {/* ── Siguiente categoría ── */}
+      <SectionTitle>⏭️ Siguiente categoría</SectionTitle>
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Elegir entre">
+            <Select value={include} onChange={(e) => setInclude(e.target.value as typeof include)} className="w-56">
+              <option value="all">Todo lo pendiente ({pendingCats.length + pendingQs.length})</option>
+              <option value="categories">Solo categorías ({pendingCats.length})</option>
+              <option value="questions">Solo datos ({pendingQs.length})</option>
+            </Select>
+          </Field>
+          <Button onClick={() => pick('wheel')}>🎡 Ruleta</Button>
+          <Button onClick={() => pick('slot')}>🎰 Tragamonedas</Button>
+          <span className="text-sm text-white/40">…o elige a mano abajo 👇</span>
+        </div>
+        {chosen && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-300/10 p-3">
+            <span className="text-lg">
+              Salió: <b>{chosen.emoji} {chosen.title}</b>
+            </span>
+            <Button
+              size="sm"
+              onClick={() =>
+                show(chosen.kind === 'category' ? { type: 'category', categoryId: chosen.id, step: 'intro' } : { type: 'question', questionId: chosen.id, step: 'intro' })
+              }
+            >
+              Presentar →
             </Button>
-            {stepButton(c, 'results', '3. Resultados')}
-          </Card>
-        ))}
-        {visibleCats.length === 0 && <p className="text-white/50">No hay categorías activas.</p>}
-      </div>
+            <Button size="sm" variant="ghost" onClick={() => pick(current?.type === 'picker' ? current.style : 'wheel')}>
+              Girar de nuevo
+            </Button>
+          </div>
+        )}
+      </Card>
 
-      <SectionTitle>🎧 Música</SectionTitle>
+      {/* ── Elegir a mano ── */}
+      {(['awards', 'family'] as const).map((section) => {
+        const list = pendingCats.filter((c) => c.section === section);
+        if (!list.length) return null;
+        return (
+          <div key={section} className="space-y-2">
+            <SectionTitle>
+              {SECTION_INFO[section].emoji} {SECTION_INFO[section].label} ({list.length})
+            </SectionTitle>
+            {list.map(catRow)}
+          </div>
+        );
+      })}
+      {pendingQs.length > 0 && (
+        <div className="space-y-2">
+          <SectionTitle>📋 Mi año en datos ({pendingQs.length})</SectionTitle>
+          {pendingQs.map(qRow)}
+        </div>
+      )}
+      {pendingCats.length + pendingQs.length === 0 && <Notice>🎉 Ya se reveló todo. ¡Muestra la tabla de puntuaciones!</Notice>}
+
+      {revealedCats.length + revealedQs.length > 0 && (
+        <div className="space-y-2">
+          <button onClick={() => setShowRevealed((x) => !x)} className="text-sm font-bold text-white/60">
+            {showRevealed ? '▾' : '▸'} Ya reveladas ({revealedCats.length + revealedQs.length})
+          </button>
+          {showRevealed && (
+            <>
+              {revealedCats.map(catRow)}
+              {revealedQs.map(qRow)}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── Juegos extra ── */}
+      <SectionTitle>🎧 Juego de música</SectionTitle>
       <Button onClick={() => createRound({ kind: 'music' })}>🎲 Ronda al azar: ¿de quién es este Wrapped?</Button>
       <div className="grid gap-2 md:grid-cols-2">
         {music.data?.map((e) => (
@@ -158,7 +272,7 @@ export default function PartyControl() {
       <SectionTitle>❓ Pregunta libre</SectionTitle>
       <Card className="grid gap-3 md:grid-cols-[1fr_220px_auto] md:items-end">
         <Field label="Pregunta" hint="Los celulares eligen a un integrante">
-          <Input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="¿Quién dijo “…”? / ¿Quién es más probable que…?" />
+          <Input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="¿Quién dijo “…”?" />
         </Field>
         <Field label="Respuesta correcta">
           <Select value={correct} onChange={(e) => setCorrect(e.target.value)}>
@@ -191,8 +305,7 @@ export default function PartyControl() {
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{r.prompt}</span>
                 <span className="text-xs text-white/50">
-                  {r.answerCount} respuestas · {r.points} pts ·{' '}
-                  {r.status === 'open' ? '🟢 abierta' : r.status === 'closed' ? '⏸️ cerrada' : '✅ revelada'}
+                  {r.answerCount} respuestas · {r.points} pts · {r.status === 'open' ? '🟢 abierta' : r.status === 'closed' ? '⏸️ cerrada' : '✅ revelada'}
                 </span>
               </span>
               <Button size="sm" variant={isCurrent(s) ? 'primary' : 'secondary'} onClick={() => show(s)}>
@@ -220,6 +333,17 @@ export default function PartyControl() {
           );
         })}
         {rounds.data?.length === 0 && <p className="text-white/50">Aún no hay rondas.</p>}
+      </div>
+
+      <div className="border-t border-white/10 pt-6">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (confirm('¿Vaciar la sala de espera? (útil después de un ensayo)')) void run(() => api('/api/admin/party-reset', { method: 'POST' }));
+          }}
+        >
+          Vaciar sala de espera
+        </Button>
       </div>
     </main>
   );

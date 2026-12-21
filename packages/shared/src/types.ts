@@ -6,6 +6,34 @@ export type CategoryMode = (typeof CATEGORY_MODES)[number];
 export const CATEGORY_PHASES = ['draft', 'nominating', 'voting', 'closed', 'revealed'] as const;
 export type CategoryPhase = (typeof CATEGORY_PHASES)[number];
 
+export const CATEGORY_SECTIONS = ['awards', 'family'] as const;
+export type CategorySection = (typeof CATEGORY_SECTIONS)[number];
+
+export const SECTION_INFO: Record<CategorySection, { label: string; emoji: string; help: string }> = {
+  awards: { label: 'Premios', emoji: '🏆', help: 'Se nominan personas o cosas (canciones, series, momentos…) y luego se vota.' },
+  family: { label: '¿Quién es más probable que…?', emoji: '🤔', help: 'Toda la familia es candidata: cada uno elige a una persona.' },
+};
+
+export const QUESTION_KINDS = ['number', 'text', 'choice'] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+export const QUESTION_PHASES = ['draft', 'open', 'closed', 'revealed'] as const;
+export type QuestionPhase = (typeof QUESTION_PHASES)[number];
+
+export const QUESTION_KIND_INFO: Record<QuestionKind, { label: string; help: string }> = {
+  number: { label: 'Número', help: 'Ej: ¿cuántas fiestas? Permite apostar quién tiene el número más alto.' },
+  text: { label: 'Texto', help: 'Respuesta libre. En la fiesta: "¿de quién es esta respuesta?"' },
+  choice: { label: 'Opciones', help: 'Elegir entre opciones que defines tú.' },
+};
+
+export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
+  draft: { label: 'Borrador' },
+  open: { label: 'Abierta' },
+  closed: { label: 'Cerrada' },
+  revealed: { label: 'Revelada' },
+};
+
+export const REACTIONS = ['🎉', '😂', '😱', '🔥', '👏', '❤️', '🥳', '😭'] as const;
+
 export const OPTION_KINDS = ['member', 'text'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 
@@ -52,6 +80,7 @@ export interface Category {
   title: string;
   description: string;
   emoji: string;
+  section: CategorySection;
   mode: CategoryMode;
   phase: CategoryPhase;
   optionKind: OptionKind;
@@ -71,6 +100,7 @@ export interface CategoryWithStatus extends Category {
   myNominations: number;
   optionCount: number;
   eligibleCount: number;
+  myBet: number | null;
 }
 
 export interface OptionItem {
@@ -139,7 +169,19 @@ export type PartyScreen =
   | { type: 'round'; roundId: number }
   | { type: 'music'; memberId: number }
   | { type: 'family' }
-  | { type: 'leaderboard' };
+  | { type: 'leaderboard' }
+  | { type: 'lobby' }
+  | { type: 'question'; questionId: number; step: 'intro' | 'results' }
+  | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string };
+
+export type PickerStyle = 'wheel' | 'slot';
+
+export interface PickItem {
+  kind: 'category' | 'question';
+  id: number;
+  title: string;
+  emoji: string;
+}
 
 export interface AppState {
   partyUnlocked: boolean;
@@ -199,6 +241,8 @@ export interface HomeData {
   party: { unlocked: boolean; partyAt: string | null };
   categories: CategoryWithStatus[];
   musicDone: boolean;
+  data: { total: number; done: number };
+  betsLocked: boolean;
 }
 
 export interface CategoryDetail {
@@ -209,6 +253,8 @@ export interface CategoryDetail {
   myNominations: number[];
   results: ResultRow[] | null;
   voters: number | null;
+  myBet: number | null;
+  betsLocked: boolean;
 }
 
 export interface PhoneRound {
@@ -245,17 +291,108 @@ export type ScreenView =
       results: ResultRow[];
       voters: number;
       comments: CommentItem[];
+      reveal: RevealInfo | null;
     }
+  | { type: 'question'; step: 'intro' | 'results'; question: ProfileQuestion; rows: QuestionRow[]; reveal: RevealInfo | null }
+  | { type: 'lobby'; participants: number[] }
+  | { type: 'picker'; screen: Extract<PartyScreen, { type: 'picker' }> }
   | { type: 'round'; round: GameRound; answeredMemberIds: number[]; counts: Record<string, number>; eligible: number }
   | { type: 'music'; entry: MusicEntryWithMember | null }
   | { type: 'family'; stats: FamilyStats }
-  | { type: 'leaderboard'; rows: LeaderboardRow[] }
+  | { type: 'leaderboard'; rows: ScoreRow[] }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {
   state: AppState;
   members: MemberPublic[];
   view: ScreenView;
+  reactions: ReactionItem[];
+  participants: number;
+}
+
+export interface ReactionItem {
+  id: number;
+  memberId: number;
+  emoji: string;
+}
+
+/** Ganadores y apostadores que acertaron, para mostrar después de revelar un resultado. */
+export interface RevealInfo {
+  winners: Member[];
+  correctBettors: Member[];
+  betCount: number;
+  points: { win: number; bet: number };
+}
+
+export interface ScoreRow {
+  id: number;
+  name: string;
+  emoji: string;
+  color: string;
+  total: number;
+  bets: number;
+  wins: number;
+  games: number;
+}
+
+export interface ProfileQuestion {
+  id: number;
+  prompt: string;
+  kind: QuestionKind;
+  unit: string;
+  choices: string[];
+  phase: QuestionPhase;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export type ProfileQuestionInput = Omit<ProfileQuestion, 'id' | 'createdAt'>;
+
+export interface ProfileAnswer {
+  questionId: number;
+  memberId: number;
+  valueNum: number | null;
+  valueText: string;
+}
+
+export interface QuestionRow {
+  member: Member;
+  valueNum: number | null;
+  valueText: string;
+  rank: number;
+}
+
+export interface ProfileItem extends ProfileQuestion {
+  myAnswer: ProfileAnswer | null;
+  myBet: number | null;
+}
+
+export interface ProfileData {
+  me: Member;
+  questions: ProfileItem[];
+  members: MemberPublic[];
+  musicDone: boolean;
+  betsLocked: boolean;
+}
+
+export interface AdminQuestion extends ProfileQuestion {
+  answerCount: number;
+  betCount: number;
+}
+
+export interface FamilyDeckItem {
+  category: Category;
+  /** id de la opción de cada integrante en esta categoría */
+  optionByMember: Record<string, number>;
+  myVote: number | null;
+  myBet: number | null;
+}
+
+export interface FamilyDeckData {
+  me: Member;
+  items: FamilyDeckItem[];
+  members: MemberPublic[];
+  betsLocked: boolean;
 }
 
 export interface AdminCategorySummary {

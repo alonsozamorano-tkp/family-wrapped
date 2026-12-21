@@ -1,5 +1,13 @@
 import type { CategoryMode, OptionItem, ResultRow, VoteRow } from './types';
 
+/** Puntos de la tabla de la fiesta. */
+export const POINTS = {
+  /** por acertar la apuesta del ganador de una categoría o pregunta */
+  bet: 1,
+  /** por ganar una categoría (Premios o "Más probable que") */
+  win: 1,
+} as const;
+
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
