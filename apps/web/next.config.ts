@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+// Fotos: requiere SUPABASE_URL y SUPABASE_SECRET_KEY en las variables de Vercel.
 
 const config: NextConfig = {
   // Los paquetes del monorepo se publican como TypeScript: Next los compila.
