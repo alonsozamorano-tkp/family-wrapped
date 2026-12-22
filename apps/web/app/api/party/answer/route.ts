@@ -12,7 +12,8 @@ export const POST = handler(async (req) => {
   if (!round) throw new ApiError(404, 'Ronda no encontrada');
   if (round.status !== 'open') throw new ApiError(400, 'Las respuestas ya se cerraron');
   if (round.excludedMemberId === me.id) throw new ApiError(400, 'Esta ronda es sobre ti, no puedes responder 🤫');
-  if (!round.choices.some((c) => c.id === choice)) throw new ApiError(400, 'Opción inválida');
+  const isNumber = round.kind === 'ai' && (round.detail as { answerType?: string }).answerType === 'number';
+  if (!isNumber && !round.choices.some((c) => c.id === choice)) throw new ApiError(400, 'Opción inválida');
   await game.answer(round.id, me.id, choice);
   return { ok: true };
 });

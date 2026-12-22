@@ -1,5 +1,6 @@
 import { categories, profile, state } from '@fw/db';
 import { statePatchSchema } from '@fw/shared';
+import { scheduleNext } from '@/lib/ai';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 
@@ -18,6 +19,7 @@ export const PATCH = handler(async (req) => {
       await profile.closeAllOpen();
     }
     await state.setUnlocked(body.partyUnlocked);
+    if (body.partyUnlocked) await scheduleNext();
   }
   return state.get();
 });

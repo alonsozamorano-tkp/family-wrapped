@@ -149,6 +149,14 @@ en *Mi música* (minutos, top 5 artistas y canciones, género, dato curioso).
 
 **Sesiones:** cookies de 400 días que se renuevan solas con el uso: nadie tiene que volver a poner su PIN.
 
+**✨ Sorpresas de Claude** (`/admin/ia`): Claude lee todo lo respondido (solo texto) y crea preguntas nuevas
+(elegir entre 3–5 integrantes, o un número calculado con los datos). Aparecen solas cada 3–4 categorías reveladas
+(al usar la ruleta/tragamonedas) o con "Lanzar sorpresa ahora". Acertar (o quedar más cerca, en números) = 1 punto.
+- **Sin API (copiar y pegar):** "📋 Copiar para Claude" → pegar en claude.ai → pegar la respuesta en "Importar preguntas".
+- **Con API (automático):** agrega `ANTHROPIC_API_KEY` (y opcional `ANTHROPIC_MODEL`) en Vercel: al liberar la fiesta
+  la tele muestra "Preparando fiesta…" mientras Claude genera las preguntas.
+- El prompt se edita en `/admin/ia` (botón para restaurar el original).
+
 **Exportar datos:** `/api/admin/export` (con sesión de admin) devuelve un JSON con todas las categorías, nominados,
 motivos, resultados, comentarios, respuestas de "Mi año en datos" y música. `?download=1` lo descarga.
    - **¿De quién es este Wrapped?**: muestra el top de alguien y la familia adivina (2 pts).

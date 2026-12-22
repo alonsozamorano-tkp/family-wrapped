@@ -52,9 +52,19 @@ export default function AdminHome() {
           ) : (
             <Button
               size="lg"
-              onClick={() => {
-                if (confirm('¿Liberar el modo fiesta para todos?'))
-                  void patchState({ partyUnlocked: true, closeVoting }, '¡Fiesta liberada! 🎉');
+              onClick={async () => {
+                if (!confirm('¿Liberar el modo fiesta para todos?')) return;
+                await patchState({ partyUnlocked: true, closeVoting }, '¡Fiesta liberada! 🎉');
+                if (data.ai.enabled && data.ai.hasKey) {
+                  setMsg('✨ Preparando la fiesta: Claude está generando las preguntas sorpresa (puede tardar hasta un minuto)…');
+                  try {
+                    const r = await api<{ count: number }>('/api/admin/ai/generate', { body: { party: true } });
+                    setMsg(`¡Fiesta liberada! 🎉 ${r.count} sorpresas listas.`);
+                  } catch (e) {
+                    setMsg(`¡Fiesta liberada! 🎉 Pero no se pudieron generar las sorpresas: ${(e as Error).message}`);
+                  }
+                  await reload();
+                }
               }}
             >
               🎉 Liberar fiesta
@@ -94,6 +104,10 @@ export default function AdminHome() {
           {data.noPin.length > 0 && (
             <p className="mt-1 text-xs text-amber-300">Sin entrar aún: {data.noPin.join(', ')}</p>
           )}
+          <p className="mt-1 text-xs text-white/40">
+            ✨ Sorpresas en cola: {data.ai.queued}
+            {!data.ai.enabled ? ' (desactivadas)' : data.ai.hasKey ? ' · se generan al liberar' : data.ai.queued ? '' : ' · ¡impórtalas en Claude!'}
+          </p>
           <p className="mt-1 text-xs text-white/40">
             📸 {data.images.count} imágenes · {data.images.megabytes} MB (gratis hasta 1 GB)
           </p>

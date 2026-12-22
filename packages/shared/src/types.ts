@@ -36,10 +36,10 @@ export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
 export const OPTION_KINDS = ['member', 'text'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 
-export const ROUND_STATUSES = ['open', 'closed', 'revealed'] as const;
+export const ROUND_STATUSES = ['queued', 'open', 'closed', 'revealed'] as const;
 export type RoundStatus = (typeof ROUND_STATUSES)[number];
 
-export const ROUND_KINDS = ['music', 'predict', 'custom'] as const;
+export const ROUND_KINDS = ['music', 'predict', 'custom', 'ai'] as const;
 export type RoundKind = (typeof ROUND_KINDS)[number];
 
 export const MODE_INFO: Record<CategoryMode, { label: string; emoji: string; help: string }> = {
@@ -177,7 +177,8 @@ export type PartyScreen =
   | { type: 'lobby' }
   | { type: 'question'; questionId: number; step: 'intro' | 'results' }
   | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string }
-  | { type: 'final' };
+  | { type: 'final' }
+  | { type: 'preparing' };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -265,6 +266,11 @@ export interface CategoryDetail {
 
 export interface PhoneRound {
   id: number;
+  kind: RoundKind;
+  /** 'number': se responde escribiendo un número; 'choice': eligiendo una opción */
+  answerType: 'choice' | 'number';
+  explanation: string | null;
+  aiName: string | null;
   prompt: string;
   choices: RoundChoice[];
   status: RoundStatus;
@@ -303,8 +309,17 @@ export type ScreenView =
   | { type: 'question'; step: 'intro' | 'results'; question: ProfileQuestion; rows: QuestionRow[]; reveal: RevealInfo | null }
   | { type: 'lobby'; participants: Participant[] }
   | { type: 'final'; rows: FinalRow[]; awards: FinalAward[] }
+  | { type: 'preparing'; aiName: string }
   | { type: 'picker'; screen: Extract<PartyScreen, { type: 'picker' }> }
-  | { type: 'round'; round: GameRound; answeredMemberIds: number[]; counts: Record<string, number>; eligible: number }
+  | {
+      type: 'round';
+      round: GameRound;
+      answeredMemberIds: number[];
+      counts: Record<string, number>;
+      eligible: number;
+      /** solo en sorpresas de Claude */
+      surprise: SurpriseResult | null;
+    }
   | { type: 'music'; entry: MusicEntryWithMember | null }
   | { type: 'family'; stats: FamilyStats }
   | { type: 'leaderboard'; rows: ScoreRow[] }
@@ -342,6 +357,8 @@ export interface FinalRow {
   votesWithWinner: number;
   /** puntos de rondas de juego */
   games: number;
+  /** sorpresas de Claude acertadas */
+  surprises: number;
   comments: number;
   total: number;
   rank: number;
@@ -374,6 +391,7 @@ export interface ScoreRow {
   bets: number;
   wins: number;
   games: number;
+  surprises: number;
 }
 
 export interface ProfileQuestion {
@@ -456,6 +474,7 @@ export interface AdminOverview {
   music: { done: number; missing: string[] };
   noPin: string[];
   images: { count: number; megabytes: number };
+  ai: { enabled: boolean; hasKey: boolean; queued: number };
 }
 
 export interface AdminCategoryDetail {
@@ -476,3 +495,45 @@ export function canVoteFor(category: Pick<Category, 'allowSelfVote'>, option: Pi
 /** URL pública de una imagen subida por la app a Supabase Storage (bucket "images"). */
 export const isOwnImageUrl = (url: string | null | undefined) =>
   !!url && /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/images\/[A-Za-z0-9_\/-]+\.(webp|jpg|png)$/.test(url);
+
+// ───────────────────────── Sorpresas de Claude ─────────────────────────
+
+/** Datos extra de una ronda de tipo 'ai' (guardados en detail). */
+export interface SurpriseDetail {
+  answerType: 'choice' | 'number';
+  /** respuesta correcta si es numérica */
+  correctNumber?: number;
+  /** cómo se llegó a la respuesta (se muestra al revelar) */
+  explanation: string;
+  unit?: string;
+}
+
+export interface SurpriseResult {
+  aiName: string;
+  answerType: 'choice' | 'number';
+  correctNumber: number | null;
+  explanation: string;
+  unit: string;
+  /** quienes ganan el punto (en números: los más cercanos) */
+  winners: Member[];
+  guesses: { member: Member; value: number; diff: number }[];
+}
+
+export interface AiSettings {
+  enabled: boolean;
+  aiName: string;
+  prompt: string;
+  count: number;
+  everyMin: number;
+  everyMax: number;
+  model: string;
+}
+
+export interface AiAdminData {
+  settings: AiSettings;
+  defaultPrompt: string;
+  hasKey: boolean;
+  queued: GameRound[];
+  revealedCount: number;
+  nextAt: number | null;
+}

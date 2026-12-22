@@ -45,6 +45,8 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       return <Lobby members={members} participants={view.participants} />;
     case 'final':
       return <FinalTable view={view} members={members} />;
+    case 'preparing':
+      return <Preparing aiName={view.aiName} />;
     case 'picker':
       return <Picker screen={view.screen} />;
     case 'category':
@@ -54,7 +56,7 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
     case 'question':
       return view.step === 'intro' ? <QuestionIntro view={view} /> : <QuestionResults view={view} />;
     case 'round':
-      return <Round view={view} members={members} />;
+      return view.round.kind === 'ai' ? <Surprise view={view} members={members} /> : <Round view={view} members={members} />;
     case 'music':
       return <MusicCard view={view} />;
     case 'family':
@@ -476,7 +478,7 @@ function PodiumReveal({ results }: { results: ResultRow[] }) {
 }
 
 /** Después del resultado: ganadores y quienes acertaron la apuesta, con su +1. */
-function RevealPanel({ reveal }: { reveal: RevealInfo }) {
+function RevealPanel({ reveal, title = '🎰 Acertaron la apuesta' }: { reveal: RevealInfo; title?: string }) {
   const people = (list: Member[], points: number, at: number) =>
     list.map((m, i) => (
       <div key={`${m.id}-${i}`} className="anim-pop relative flex flex-col items-center gap-1" style={delay(at + i * 0.15)}>
@@ -500,7 +502,7 @@ function RevealPanel({ reveal }: { reveal: RevealInfo }) {
       )}
       <div className="space-y-3">
         <p className="text-xl font-bold uppercase tracking-widest text-white/50">
-          🎰 Acertaron la apuesta {reveal.betCount > 0 && <span className="text-white/30">({reveal.correctBettors.length} de {reveal.betCount})</span>}
+          {title} {reveal.betCount > 0 && <span className="text-white/30">({reveal.correctBettors.length} de {reveal.betCount})</span>}
         </p>
         {reveal.correctBettors.length > 0 ? (
           <div className="flex max-w-4xl flex-wrap justify-center gap-5">{people(reveal.correctBettors, reveal.points.bet, 0.6)}</div>
@@ -878,7 +880,7 @@ function Scoreboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' 
   return (
     <Stage className="gap-8">
       <h1 className="anim-rise text-6xl font-black">🏅 Tabla de puntuaciones</h1>
-      <p className="text-xl text-white/50">🎰 apuestas acertadas · 🏆 categorías ganadas · 🎮 juegos</p>
+      <p className="text-xl text-white/50">🎰 apuestas acertadas · 🏆 categorías ganadas · ✨ sorpresas · 🎮 juegos</p>
       <div className={cn('grid w-full gap-3', cols ? 'max-w-7xl grid-cols-2' : 'max-w-3xl grid-cols-1')}>
         {rows.map((r, i) => {
           const rank = 1 + view.rows.filter((x) => x.total > r.total).length;
@@ -892,7 +894,7 @@ function Scoreboard({ view }: { view: Extract<ScreenView, { type: 'leaderboard' 
               <Avatar emoji={r.emoji} color={r.color} photo={r.photoUrl} size={48} />
               <span className="min-w-0 flex-1 truncate text-left font-bold">{r.name}</span>
               <span className={cn('text-base', rank === 1 ? 'text-black/60' : 'text-white/50')}>
-                🎰{r.bets} 🏆{r.wins} 🎮{r.games}
+                🎰{r.bets} 🏆{r.wins} ✨{r.surprises} 🎮{r.games}
               </span>
               <span className="w-24 text-right font-black">{r.total} pts</span>
             </div>
@@ -911,6 +913,7 @@ const FINAL_COLUMNS: { key: keyof FinalRow; emoji: string; label: string }[] = [
   { key: 'betsLost', emoji: '❌', label: 'Apuestas perdidas' },
   { key: 'nominationsWon', emoji: '🦅', label: 'Nominaciones ganadoras' },
   { key: 'votesWithWinner', emoji: '🐑', label: 'Votos al ganador' },
+  { key: 'surprises', emoji: '✨', label: 'Sorpresas' },
   { key: 'games', emoji: '🎮', label: 'Juegos' },
   { key: 'comments', emoji: '💬', label: 'Comentarios' },
 ];
@@ -1031,6 +1034,125 @@ function FinalAwards({ awards, winners, byId }: { awards: FinalAward[]; winners:
                 <p className="text-2xl text-white/60">{w.total} pts</p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+    </Stage>
+  );
+}
+
+// ───────────── Sorpresas de Claude ─────────────
+
+function Preparing({ aiName }: { aiName: string }) {
+  const t = useElapsed();
+  const lines = ['Leyendo las nominaciones…', 'Revisando quién votó por quién…', 'Sumando los datos del año…', 'Inventando preguntas sorpresa…', 'Casi listo…'];
+  return (
+    <Stage className="bg-party gap-8 text-black">
+      <p className="anim-float text-[9rem] leading-none">✨</p>
+      <h1 className="anim-pop text-8xl font-black">Preparando la fiesta…</h1>
+      <p key={Math.floor(t / 3)} className="anim-rise text-4xl font-bold">
+        {lines[Math.min(lines.length - 1, Math.floor(t / 3))]}
+      </p>
+      <p className="text-2xl font-semibold opacity-70">{aiName} está preparando preguntas con todo lo que respondieron</p>
+      <span className="h-14 w-14 animate-spin rounded-full border-8 border-black/20 border-t-black" />
+    </Stage>
+  );
+}
+
+function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] }) {
+  const t = useElapsed();
+  const { round, counts, answeredMemberIds, eligible, surprise } = view;
+  const revealed = round.status === 'revealed';
+  const name = surprise?.aiName ?? 'Sorpresa';
+  const isNumber = surprise?.answerType === 'number';
+  const answered = members.filter((m) => answeredMemberIds.includes(m.id));
+
+  // Al abrir: pantalla de "¡SORPRESA!" por unos segundos.
+  if (round.status === 'open' && t < 3.5 && answeredMemberIds.length === 0) {
+    return (
+      <Stage className="bg-party text-black">
+        <p className="anim-pop text-[10rem] leading-none">✨</p>
+        <h1 className="anim-pop text-9xl font-black uppercase tracking-tight">¡{name}!</h1>
+        <p className="anim-rise mt-6 text-4xl font-bold" style={delay(1)}>
+          Una pregunta que nadie vio venir…
+        </p>
+      </Stage>
+    );
+  }
+
+  const correct = !isNumber ? round.choices.find((c) => c.id === round.correctChoice) : null;
+  return (
+    <Stage className="gap-8 bg-gradient-to-b from-fuchsia-600/25 to-transparent">
+      <p className="rounded-full bg-party px-6 py-2 text-2xl font-black uppercase text-black">✨ {name}</p>
+      <h1 className="anim-rise max-w-6xl text-6xl font-black leading-tight">{round.prompt}</h1>
+
+      {!revealed && !isNumber && (
+        <div className="flex max-w-6xl flex-wrap justify-center gap-6">
+          {round.choices.map((c, i) => (
+            <div key={c.id} className="anim-pop flex w-40 flex-col items-center gap-2" style={delay(0.2 + i * 0.1)}>
+              <Avatar emoji={c.emoji} color={c.color} photo={c.imageUrl} name={c.label} size={110} />
+              <span className="text-2xl font-bold">{c.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {!revealed && isNumber && <p className="anim-pop text-7xl">🔢</p>}
+
+      {!revealed && (
+        <div className="space-y-3">
+          <p className="text-3xl font-bold">
+            {round.status === 'open' ? (isNumber ? '📱 Escribe tu número en el celular' : '📱 Elige en tu celular') : '⏱️ Respuestas cerradas'} ·{' '}
+            {answeredMemberIds.length}/{eligible}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {answered.map((m) => (
+              <Avatar key={m.id} emoji={m.emoji} color={m.color} photo={m.photoUrl} name={m.name} size={48} className="anim-pop" />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {revealed && surprise && (
+        <div className="flex w-full max-w-6xl flex-col items-center gap-6">
+          {isNumber ? (
+            <div className="anim-pop text-center">
+              <p className="text-2xl uppercase tracking-widest text-white/50">Respuesta</p>
+              <p className="text-[9rem] font-black leading-none text-[#1ed760]">
+                {formatNumber(surprise.correctNumber ?? 0)}
+                {surprise.unit && <span className="ml-4 text-5xl text-white/60">{surprise.unit}</span>}
+              </p>
+            </div>
+          ) : (
+            correct && (
+              <div className="anim-pop flex flex-col items-center gap-3">
+                <Avatar emoji={correct.emoji} color={correct.color} photo={correct.imageUrl} size={170} className="anim-glow" />
+                <p className="text-6xl font-black text-[#1ed760]">{correct.label}</p>
+                <p className="text-2xl text-white/60">
+                  {counts[correct.id] ?? 0} de {answeredMemberIds.length} acertaron
+                </p>
+              </div>
+            )
+          )}
+          {surprise.explanation && (
+            <p className="anim-rise max-w-4xl text-3xl italic text-white/70" style={delay(1)}>
+              💡 {surprise.explanation}
+            </p>
+          )}
+          {isNumber && surprise.guesses.length > 0 && (
+            <div className="anim-rise flex max-w-6xl flex-wrap justify-center gap-3" style={delay(1.6)}>
+              {surprise.guesses.slice(0, 16).map((g) => {
+                const win = surprise.winners.some((w) => w.id === g.member.id);
+                return (
+                  <span key={g.member.id} className={cn('flex items-center gap-2 rounded-full px-4 py-2 text-xl font-bold', win ? 'bg-[#1db954] text-black' : 'bg-white/10')}>
+                    <Avatar emoji={g.member.emoji} color={g.member.color} photo={g.member.photoUrl} size={32} />
+                    {g.member.name.split(' ')[0]}: {formatNumber(g.value)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          <div className="anim-rise" style={delay(2.4)}>
+            <RevealPanel reveal={{ winners: [], correctBettors: surprise.winners, betCount: answeredMemberIds.length, points: { win: 0, bet: 1 } }} title={isNumber ? '✨ Los más cercanos' : '✨ Acertaron'} />
           </div>
         </div>
       )}

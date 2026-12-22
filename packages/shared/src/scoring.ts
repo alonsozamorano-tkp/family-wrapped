@@ -6,6 +6,8 @@ export const POINTS = {
   bet: 1,
   /** por ganar una categoría (Premios o "Más probable que") */
   win: 1,
+  /** por acertar una sorpresa de Claude (en números: la respuesta más cercana) */
+  surprise: 1,
 } as const;
 
 export function plural(n: number, one: string, many: string) {

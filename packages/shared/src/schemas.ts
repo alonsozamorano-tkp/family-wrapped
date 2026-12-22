@@ -116,6 +116,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('leaderboard') }),
   z.object({ type: z.literal('lobby') }),
   z.object({ type: z.literal('final') }),
+  z.object({ type: z.literal('preparing') }),
   z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
 ]);
 
@@ -133,7 +134,7 @@ export const roundCreateSchema = z.discriminatedUnion('kind', [
 
 export const roundPatchSchema = z.object({ status: z.enum(ROUND_STATUSES) });
 
-export const answerSchema = z.object({ roundId: id, choice: z.number().int() });
+export const answerSchema = z.object({ roundId: id, choice: z.number().int().min(-1000000000).max(1000000000) });
 
 export const categoryBulkSchema = z.object({
   section: z.enum(CATEGORY_SECTIONS),
@@ -177,4 +178,23 @@ export const questionPatchSchema = questionInputSchema.partial();
 export const pickerSchema = z.object({
   style: z.enum(['wheel', 'slot']),
   include: z.enum(['all', 'categories', 'questions']).optional(),
+});
+
+export const aiSettingsSchema = z.object({
+  enabled: z.boolean(),
+  aiName: z.string().trim().min(1).max(40),
+  prompt: z.string().trim().min(20, 'El prompt es muy corto').max(20000),
+  count: z.number().int().min(1).max(20),
+  everyMin: z.number().int().min(1).max(10),
+  everyMax: z.number().int().min(1).max(10),
+  model: z.string().trim().min(1).max(80),
+});
+
+export const aiGenerateSchema = z.object({
+  /** true = al liberar la fiesta (muestra "Preparando fiesta" en la tele) */
+  party: z.boolean().optional(),
+});
+
+export const aiImportSchema = z.object({
+  text: z.string().min(2, 'Pega la respuesta de Claude').max(200000),
 });

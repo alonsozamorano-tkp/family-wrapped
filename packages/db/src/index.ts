@@ -12,3 +12,4 @@ export * as bets from './bets';
 export * as profile from './profile';
 export * as party from './party';
 export * as images from './images';
+export * as settings from './settings';

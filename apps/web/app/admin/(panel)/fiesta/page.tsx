@@ -27,6 +27,8 @@ export default function PartyControl() {
   const rounds = useApi<GameRoundWithCount[]>('/api/admin/rounds', { ...opts, refresh: 3000 });
   const music = useApi<MusicEntryWithMember[]>('/api/admin/music', opts);
   const people = useApi<MemberPublic[]>('/api/members');
+  const ai = useApi<{ queued: number; revealedCount: number; nextAt: number | null; due: boolean }>('/api/admin/ai/status', { ...opts, refresh: 3000 });
+  const [notice, setNotice] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
   const [correct, setCorrect] = useState('');
   const [include, setInclude] = useState<'all' | 'categories' | 'questions'>('all');
@@ -43,12 +45,21 @@ export default function PartyControl() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      await Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload()]);
+      await Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload(), ai.reload()]);
     }
   }
 
   const show = (s: PartyScreen) => run(() => api('/api/admin/screen', { method: 'PUT', body: s }));
-  const pick = (style: 'wheel' | 'slot') => run(() => api('/api/admin/picker', { body: { style, include } }));
+  const pick = (style: 'wheel' | 'slot') =>
+    run(async () => {
+      const r = await api<{ surprise: string | null }>('/api/admin/picker', { body: { style, include } });
+      setNotice(r.surprise ? `✨ ¡Tocaba sorpresa! En pantalla: "${r.surprise}". Cuando todos respondan: Cerrar respuestas → Revelar (abajo, en Rondas).` : null);
+    });
+  const launchSurprise = () =>
+    run(async () => {
+      const r = await api<{ prompt: string }>('/api/admin/ai/launch', { method: 'POST' });
+      setNotice(`✨ Sorpresa en pantalla: "${r.prompt}". Cuando todos respondan: Cerrar respuestas → Revelar (abajo, en Rondas).`);
+    });
   const createRound = (body: Record<string, unknown>) => run(() => api('/api/admin/rounds', { body: { ...body, show: true } }));
   const setStatus = (id: number, status: RoundStatus) => run(() => api(`/api/admin/rounds/${id}`, { method: 'PATCH', body: { status } }));
   const removeRound = (id: number) => {
@@ -76,6 +87,8 @@ export default function PartyControl() {
         return '🏅 Tabla de puntuaciones';
       case 'final':
         return '🏁 Tabla final';
+      case 'preparing':
+        return '✨ Preparando fiesta…';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -171,6 +184,28 @@ export default function PartyControl() {
         )}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
+
+      {ai.data && (
+        <Card className={cn('flex flex-wrap items-center gap-3', ai.data.due && 'bg-fuchsia-500/20 ring-2 ring-fuchsia-400')}>
+          <span className="text-2xl">✨</span>
+          <span className="min-w-0 flex-1 text-sm">
+            {ai.data.due ? (
+              <b className="text-fuchsia-200">¡Toca sorpresa! La próxima ruleta/tragamonedas la lanza sola (o lánzala ahora).</b>
+            ) : ai.data.queued === 0 ? (
+              <span className="text-white/60">No hay sorpresas en cola. Prepáralas en ✨ Claude.</span>
+            ) : (
+              <span className="text-white/70">
+                Próxima sorpresa después de {Math.max(0, (ai.data.nextAt ?? 0) - ai.data.revealedCount)} revelación(es) más.
+              </span>
+            )}
+            <span className="ml-2 text-white/40">({ai.data.queued} en cola)</span>
+          </span>
+          <Button size="sm" variant={ai.data.due ? 'primary' : 'secondary'} disabled={ai.data.queued === 0} onClick={launchSurprise}>
+            Lanzar sorpresa ahora
+          </Button>
+        </Card>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {quick({ type: 'welcome' }, '👋 Bienvenida')}
@@ -317,7 +352,10 @@ export default function PartyControl() {
           return (
             <Card key={r.id} className={cn('flex flex-wrap items-center gap-2', isCurrent(s) && 'ring-2 ring-[#1db954]')}>
               <span className="min-w-0 flex-1">
-                <span className="block font-bold">{r.prompt}</span>
+                <span className="block font-bold">
+                  {r.kind === 'ai' && '✨ '}
+                  {r.prompt}
+                </span>
                 <span className="text-xs text-white/50">
                   {r.answerCount} respuestas · {r.points} pts · {r.status === 'open' ? '🟢 abierta' : r.status === 'closed' ? '⏸️ cerrada' : '✅ revelada'}
                 </span>

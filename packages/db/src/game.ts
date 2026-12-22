@@ -2,6 +2,8 @@ import type { GameRound, GameRoundWithCount, LeaderboardRow, RoundChoice, RoundK
 import { db, toJson } from './client';
 
 export interface NewRound {
+  status?: RoundStatus;
+  sortOrder?: number;
   kind: RoundKind;
   prompt: string;
   detail: Record<string, unknown>;
@@ -13,9 +15,9 @@ export interface NewRound {
 
 export async function create(r: NewRound): Promise<GameRound> {
   const [row] = await db()<GameRound[]>`
-    insert into game_rounds (kind, prompt, detail, choices, correct_choice, excluded_member_id, points)
+    insert into game_rounds (kind, prompt, detail, choices, correct_choice, excluded_member_id, points, status, sort_order)
     values (${r.kind}, ${r.prompt}, ${toJson(r.detail)}::jsonb, ${toJson(r.choices)}::jsonb,
-      ${r.correctChoice}, ${r.excludedMemberId}, ${r.points})
+      ${r.correctChoice}, ${r.excludedMemberId}, ${r.points}, ${r.status ?? 'open'}, ${r.sortOrder ?? 0})
     returning *`;
   return row!;
 }
@@ -23,7 +25,7 @@ export async function create(r: NewRound): Promise<GameRound> {
 export async function list(): Promise<GameRoundWithCount[]> {
   return db()<GameRoundWithCount[]>`
     select r.*, (select count(*)::int from game_answers a where a.round_id = r.id) as answer_count
-    from game_rounds r order by r.id desc`;
+    from game_rounds r where r.status <> 'queued' order by r.id desc`;
 }
 
 export async function get(id: number): Promise<GameRound | null> {
@@ -78,7 +80,36 @@ export async function leaderboard(): Promise<LeaderboardRow[]> {
       (count(*) filter (where a.choice = r.correct_choice))::int as correct
     from members m
     left join game_answers a on a.member_id = m.id
-    left join game_rounds r on r.id = a.round_id and r.status = 'revealed' and r.correct_choice is not null
+    left join game_rounds r on r.id = a.round_id and r.status = 'revealed' and r.correct_choice is not null and r.kind <> 'ai'
     group by m.id
     order by points desc, correct desc, m.name`;
+}
+
+// ───────────── Sorpresas de Claude ─────────────
+
+export async function queued(): Promise<GameRound[]> {
+  return db()<GameRound[]>`select * from game_rounds where kind = 'ai' and status = 'queued' order by sort_order, id`;
+}
+
+export async function deleteQueued() {
+  await db()`delete from game_rounds where kind = 'ai' and status = 'queued'`;
+}
+
+/** Saca la siguiente sorpresa de la cola y la abre para responder. */
+export async function openNextQueued(): Promise<GameRound | null> {
+  const [r] = await db()<GameRound[]>`
+    update game_rounds set status = 'open', created_at = now()
+    where id = (select id from game_rounds where kind = 'ai' and status = 'queued' order by sort_order, id limit 1)
+    returning *`;
+  return r ?? null;
+}
+
+/** Sorpresas reveladas con sus respuestas (para la tabla de puntajes). */
+export async function revealedSurprises(): Promise<{ round: GameRound; answers: { memberId: number; choice: number }[] }[]> {
+  const rounds = await db()<GameRound[]>`select * from game_rounds where kind = 'ai' and status = 'revealed'`;
+  if (!rounds.length) return [];
+  const answers = await db()<{ roundId: number; memberId: number; choice: number }[]>`
+    select a.round_id, a.member_id, a.choice from game_answers a
+    join game_rounds r on r.id = a.round_id where r.kind = 'ai' and r.status = 'revealed'`;
+  return rounds.map((round) => ({ round, answers: answers.filter((a) => a.roundId === round.id) }));
 }

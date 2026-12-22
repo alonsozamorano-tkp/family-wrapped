@@ -217,23 +217,63 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
 
   const revealed = round.status === 'revealed';
   const hasCorrect = round.correctChoice !== null;
+  const isNumber = round.answerType === 'number';
   const hit = revealed && hasCorrect && round.myChoice === round.correctChoice;
+  const [numText, setNumText] = useState(round.myChoice !== null && isNumber ? String(round.myChoice) : '');
 
   return (
     <div className="space-y-4">
+      {round.kind === 'ai' && (
+        <p className="mx-auto w-fit rounded-full bg-party px-4 py-1 text-sm font-black uppercase text-black">✨ {round.aiName ?? 'Sorpresa'}</p>
+      )}
       <h1 className="text-center text-2xl font-black leading-tight">{round.prompt}</h1>
 
       {round.excluded && <Notice>🤫 Esta ronda es sobre ti. ¡No digas nada!</Notice>}
       {round.status === 'closed' && <Notice>⏱️ Respuestas cerradas. Mira la pantalla…</Notice>}
-      {revealed && hasCorrect && round.myChoice !== null && (
+      {revealed && hasCorrect && round.myChoice !== null && !isNumber && (
         <Notice tone={hit ? 'green' : 'red'}>{hit ? `¡Acertaste! +${round.points} pts 🎉` : 'Esta vez no… 😅'}</Notice>
       )}
+      {revealed && isNumber && round.correctChoice !== null && (
+        <Notice tone={hit ? 'green' : 'red'}>
+          La respuesta era <b>{round.correctChoice}</b>
+          {round.myChoice !== null ? ` · tú dijiste ${round.myChoice}. ${hit ? '¡Exacto! 🎯' : 'Gana quien estuvo más cerca: mira la pantalla.'}` : ''}
+        </Notice>
+      )}
+      {revealed && round.explanation && <p className="text-center text-sm italic text-white/60">💡 {round.explanation}</p>}
       {round.status === 'open' && !round.excluded && (
         <p className="text-center text-sm text-white/50">
           {round.myChoice !== null ? 'Respuesta enviada. Puedes cambiarla hasta que se cierre.' : 'Elige tu respuesta'}
         </p>
       )}
 
+      {isNumber && !revealed && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(numText.replace(/[^\d-]/g, ''));
+            if (numText.trim() !== '' && Number.isFinite(n)) void answer(Math.round(n));
+          }}
+        >
+          <input
+            inputMode="numeric"
+            value={numText}
+            disabled={busy || round.status !== 'open' || round.excluded}
+            onChange={(e) => setNumText(e.target.value)}
+            placeholder="Tu respuesta"
+            className="w-full rounded-xl bg-white/10 px-4 py-4 text-center text-3xl font-black text-white outline-none ring-[#1db954] focus:ring-2"
+          />
+          <button
+            type="submit"
+            disabled={busy || round.status !== 'open' || round.excluded || numText.trim() === ''}
+            className="rounded-xl bg-[#1db954] px-5 font-black text-black disabled:opacity-40"
+          >
+            {round.myChoice !== null ? 'Cambiar' : 'Enviar'}
+          </button>
+        </form>
+      )}
+
+      {!isNumber && (
       <div className={cn('grid gap-2', round.choices.length > 6 ? 'grid-cols-3' : 'grid-cols-2')}>
         {round.choices.map((c) => {
           const mine = round.myChoice === c.id;
@@ -260,6 +300,7 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
           );
         })}
       </div>
+      )}
       {error && <Notice tone="red">{error}</Notice>}
     </div>
   );

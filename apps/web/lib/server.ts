@@ -23,12 +23,15 @@ import {
   type ResultRow,
   type RevealInfo,
   type ScoreRow,
+  type SurpriseDetail,
+  type SurpriseResult,
   type FinalAward,
   type FinalRow,
   type ScreenView,
   type VoteRow,
 } from '@fw/shared';
 import type { z } from 'zod';
+import { getAiSettings, getNextAt, revealedCount, scheduleNext, surpriseDue } from './ai';
 import { ApiError } from './api';
 
 function parse<S extends z.ZodType>(schema: S, raw: unknown): z.infer<S> {
@@ -105,6 +108,18 @@ function questionReveal(question: ProfileQuestion, rows: QuestionRow[], qBets: {
 
 let statsCache: { at: number; rows: FinalRow[] } | null = null;
 
+/** Quién gana una sorpresa: en "choice" quienes eligieron la correcta; en "number" los más cercanos. */
+function surpriseWinners(round: GameRound, answers: { memberId: number; choice: number }[]) {
+  const d = round.detail as unknown as SurpriseDetail;
+  if (round.correctChoice === null || !answers.length) return { winnerIds: new Set<number>(), diffs: new Map<number, number>() };
+  if (d.answerType === 'number') {
+    const diffs = new Map(answers.map((a) => [a.memberId, Math.abs(a.choice - round.correctChoice!)]));
+    const best = Math.min(...diffs.values());
+    return { winnerIds: new Set([...diffs].filter(([, v]) => v === best).map(([k]) => k)), diffs };
+  }
+  return { winnerIds: new Set(answers.filter((a) => a.choice === round.correctChoice).map((a) => a.memberId)), diffs: new Map<number, number>() };
+}
+
 /** ¿Este voto fue para el ganador? (en ranking cuenta solo su #1; en estrellas, 4 o 5) */
 function votedForWinner(mode: Category['mode'], value: number) {
   if (mode === 'ranking') return value === 1;
@@ -121,7 +136,7 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, commentCounts] = await Promise.all([
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, commentCounts, surprises] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -132,9 +147,10 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     game.leaderboard(),
     options.nominationsAll(),
     comments.countByMember(),
+    game.revealedSurprises(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, comments: 0 });
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, comments: 0, surprises: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
   const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
     const row = st.get(id);
@@ -164,6 +180,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
   }
 
   for (const g of rounds) add(g.id, 'games', g.points);
+  for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
   for (const c of commentCounts) add(c.memberId, 'comments', c.n);
 
   const rows: FinalRow[] = people
@@ -176,7 +193,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
         color: p.color,
         photoUrl: p.photoUrl,
         ...x,
-        total: x.betsWon * POINTS.bet + x.wins * POINTS.win + x.games,
+        total: x.betsWon * POINTS.bet + x.wins * POINTS.win + x.games + x.surprises * POINTS.surprise,
         rank: 0,
       };
     })
@@ -201,6 +218,7 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
     bets: r.betsWon * POINTS.bet,
     wins: r.wins * POINTS.win,
     games: r.games,
+    surprises: r.surprises * POINTS.surprise,
     total: r.total,
   }));
 }
@@ -209,6 +227,7 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
 export function finalAwards(rows: FinalRow[]): FinalAward[] {
   const defs: { key: keyof FinalRow; emoji: string; title: string; description: string }[] = [
     { key: 'betsWon', emoji: '🎯', title: 'Rey de las apuestas', description: 'Más apuestas acertadas' },
+    { key: 'surprises', emoji: '✨', title: 'Mente brillante', description: 'Más sorpresas acertadas' },
     { key: 'wins', emoji: '🏆', title: 'El más premiado', description: 'Más categorías ganadas' },
     { key: 'nominationsWon', emoji: '🦅', title: 'Ojo de águila', description: 'Más nominaciones que terminaron ganando' },
     { key: 'votesWithWinner', emoji: '🐑', title: 'Sigue a la manada', description: 'Más votos por el ganador' },
@@ -370,6 +389,11 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
 
 /** Elige al azar la siguiente categoría y la anima en la tele (ruleta o tragamonedas). */
 export async function startPicker(style: PickerStyle, include: 'all' | 'categories' | 'questions' = 'all') {
+  // Cada 3-4 categorías, en vez de girar aparece una sorpresa de Claude.
+  if (await surpriseDue()) {
+    const round = await launchSurprise();
+    if (round) return { chosen: null, surprise: round.prompt };
+  }
   const pending = await pendingItems(include);
   if (!pending.length) throw new UserError('No quedan categorías por revelar 🎉');
   const chosenItem = pending[Math.floor(Math.random() * pending.length)]!;
@@ -388,7 +412,22 @@ export async function startPicker(style: PickerStyle, include: 'all' | 'categori
     startedAt: new Date().toISOString(),
   };
   await state.setScreen(screen);
-  return { chosen: chosenItem };
+  return { chosen: chosenItem, surprise: null };
+}
+
+/** Abre la siguiente sorpresa de la cola y la pone en la tele. */
+export async function launchSurprise() {
+  const round = await game.openNextQueued();
+  if (!round) return null;
+  await state.setScreen({ type: 'round', roundId: round.id });
+  await scheduleNext();
+  statsCache = null;
+  return round;
+}
+
+export async function surpriseStatus() {
+  const [queue, count, nextAt, due] = await Promise.all([game.queued(), revealedCount(), getNextAt(), surpriseDue()]);
+  return { queued: queue.length, revealedCount: count, nextAt, due };
 }
 
 // ───────────── Pantalla grande ─────────────
@@ -421,6 +460,8 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       return { type: 'lobby', participants: await party.participants() };
     case 'picker':
       return { type: 'picker', screen };
+    case 'preparing':
+      return { type: 'preparing', aiName: (await getAiSettings()).aiName };
     case 'category': {
       const c = await categories.get(screen.categoryId);
       if (!c) return { type: 'missing', message: 'La categoría ya no existe' };
@@ -447,12 +488,34 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const [ans, total] = await Promise.all([game.answers(round.id), members.count()]);
       const counts: Record<string, number> = {};
       for (const a of ans) counts[a.choice] = (counts[a.choice] ?? 0) + 1;
+      let surprise: SurpriseResult | null = null;
+      if (round.kind === 'ai') {
+        const d = round.detail as unknown as SurpriseDetail;
+        const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
+        const { winnerIds, diffs } = round.status === 'revealed' ? surpriseWinners(round, ans) : { winnerIds: new Set<number>(), diffs: new Map<number, number>() };
+        surprise = {
+          aiName: (await getAiSettings()).aiName,
+          answerType: d.answerType,
+          correctNumber: d.answerType === 'number' && round.status === 'revealed' ? round.correctChoice : null,
+          explanation: round.status === 'revealed' ? d.explanation : '',
+          unit: d.unit ?? '',
+          winners: [...winnerIds].flatMap((id) => (people.has(id) ? [people.get(id)!] : [])),
+          guesses:
+            d.answerType === 'number' && round.status === 'revealed'
+              ? ans
+                  .filter((a) => people.has(a.memberId))
+                  .map((a) => ({ member: people.get(a.memberId)!, value: a.choice, diff: diffs.get(a.memberId) ?? 0 }))
+                  .sort((a, b) => a.diff - b.diff)
+              : [],
+        };
+      }
       return {
         type: 'round',
         round,
         answeredMemberIds: ans.map((a) => a.memberId),
         counts,
         eligible: total - (round.excludedMemberId ? 1 : 0),
+        surprise,
       };
     }
     case 'music':
@@ -485,8 +548,13 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     const [r, myAnswer] = await Promise.all([game.get(screen.roundId), game.myAnswer(screen.roundId, me.id)]);
     if (r) {
       title = r.prompt;
+      const d = r.kind === 'ai' ? (r.detail as unknown as SurpriseDetail) : null;
       round = {
         id: r.id,
+        kind: r.kind,
+        answerType: d?.answerType ?? 'choice',
+        explanation: d && r.status === 'revealed' ? d.explanation : null,
+        aiName: d ? (await getAiSettings()).aiName : null,
         prompt: r.prompt,
         choices: r.choices,
         status: r.status,
@@ -510,6 +578,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     if (q) title = `📋 ${q.prompt}`;
   } else if (screen.type === 'picker') {
     title = screen.style === 'wheel' ? '🎡 Girando la ruleta…' : '🎰 Eligiendo la siguiente categoría…';
+  } else if (screen.type === 'preparing') {
+    title = '✨ Preparando la fiesta…';
   } else if (screen.type === 'final') {
     title = '🏁 ¡Terminó la fiesta!';
   } else if (screen.type === 'lobby') {
