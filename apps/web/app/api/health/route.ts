@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { connect } from 'node:net';
-import { createProbeClient, stats } from '@fw/db';
+import { createProbeClient, db, resetDb, stats } from '@fw/db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -155,6 +155,36 @@ async function deepProbe(raw: string | undefined) {
     } finally {
       sql.end({ timeout: 0 }).catch(() => {});
     }
+  }
+
+  // Igual que una página real: 6 consultas a la vez con el cliente de la app.
+  result.region = process.env.VERCEL_REGION ?? 'local';
+  for (const round of ['app 6 en paralelo (1)', 'app 6 en paralelo (2, conexiones ya abiertas)']) {
+    const t = Date.now();
+    try {
+      await withTimeout(Promise.all(Array.from({ length: 6 }, () => db()`select pg_sleep(0.05)`)), 8000, round);
+      result[round] = { ok: true, ms: Date.now() - t };
+    } catch (e) {
+      result[round] = { ok: false, ms: Date.now() - t, error: (e as Error).message };
+      resetDb();
+    }
+  }
+
+  // ¿Quién está ocupando la base? (conexiones colgadas o transacciones abiertas)
+  const probe = createProbeClient(base.toString(), 'require');
+  try {
+    result.conexiones = await withTimeout(
+      probe`select coalesce(application_name, '') as app, state, count(*)::int as n,
+              max(extract(epoch from now() - state_change))::int as max_seg
+            from pg_stat_activity where datname = current_database()
+            group by 1, 2 order by n desc`,
+      8000,
+      'pg_stat_activity',
+    );
+  } catch (e) {
+    result.conexiones = { error: (e as Error).message };
+  } finally {
+    probe.end({ timeout: 0 }).catch(() => {});
   }
   return result;
 }
