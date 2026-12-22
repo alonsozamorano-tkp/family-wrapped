@@ -2,8 +2,8 @@
 
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { canNominate, MODE_INFO, stageOf, type CategoryDetail } from '@fw/shared';
-import { BetPanel } from '@/components/BetPanel';
+import { canNominate, MODE_INFO, stageOf, type CategoryDetail, type OptionItem } from '@fw/shared';
+import { BetButton, BetStrip, useCategoryBet } from '@/components/BetStrip';
 import { TitleLabel } from '@/components/CategoryCard';
 import { RankingMode } from '@/components/modes/RankingMode';
 import { RatingMode } from '@/components/modes/RatingMode';
@@ -13,6 +13,50 @@ import { ResultsList } from '@/components/ResultsList';
 import { BackLink, ErrorBox, Loading, Notice } from '@/components/ui';
 import { VoteBoard } from '@/components/VoteBoard';
 import { useApi } from '@/lib/client';
+
+/**
+ * Tinder, Ranking y Estrellas: arriba "Tu apuesta" y, en cada candidato, un botón "Apostar"
+ * separado de la forma de votar (para que nunca se confunda apostar con votar).
+ */
+function OtherModes({ data, open, onSaved }: { data: CategoryDetail; open: boolean; onSaved: () => void }) {
+  const { category, options, myVotes, me } = data;
+  const betsOpen = !data.betsLocked;
+  const { bet, placeBet, busy, error } = useCategoryBet(category.id, data.myBet);
+  const renderBet = betsOpen
+    ? (o: OptionItem, small?: boolean) => <BetButton option={o} bet={bet} busy={busy} onBet={placeBet} small={small} />
+    : undefined;
+  const props = { category, options, myVotes, meId: me.id, onSaved, renderBet };
+  return (
+    <div className="space-y-6">
+      <BetStrip
+        option={options.find((o) => o.id === bet)}
+        betsOpen={betsOpen}
+        busy={busy}
+        onClear={() => placeBet(null)}
+        hint="Toca “Apostar” en un candidato (no es tu voto). Si aciertas, +1 punto."
+      />
+      {error && <Notice tone="red">{error}</Notice>}
+      {open ? (
+        <>
+          {category.mode === 'swipe' && <SwipeMode {...props} />}
+          {category.mode === 'ranking' && <RankingMode {...props} />}
+          {category.mode === 'rating' && <RatingMode {...props} />}
+        </>
+      ) : (
+        betsOpen && (
+          <ul className="space-y-2">
+            {options.map((o) => (
+              <li key={o.id} className="flex items-center gap-3 rounded-[14px] bg-white/[0.06] p-2.5">
+                <span className="min-w-0 flex-1 truncate font-bold">{o.label}</span>
+                {renderBet?.(o, true)}
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </div>
+  );
+}
 
 export default function CategoryPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +72,6 @@ export default function CategoryPage() {
   const stage = stageOf(data.betsLocked);
   const open = stage === 'pre' && !revealed;
   const nominable = open && canNominate(category);
-  const modeProps = { category, options, myVotes, meId: me.id, onSaved: reload };
   // Al cambiar votos/opciones/apuesta desde el servidor, el tablero se reinicia con los datos nuevos.
   const boardKey = `${category.id}-${options.map((o) => o.id).join('.')}-${myVotes.map((v) => v.optionId).join('.')}-${data.myBet}`;
 
@@ -74,22 +117,9 @@ export default function CategoryPage() {
                 onSaved={reload}
               />
             </div>
-          ) : category.mode === 'swipe' && open ? (
-            <div className="mt-4">
-              <SwipeMode key={`swipe-${data.myBet}`} {...modeProps} myBet={data.myBet} betsOpen={!data.betsLocked} />
-            </div>
           ) : (
-            <div className="mt-4 space-y-6">
-              <BetPanel
-                key={`${category.id}-${data.myBet}`}
-                targetKind="category"
-                targetId={category.id}
-                myBet={data.myBet}
-                locked={data.betsLocked}
-                candidates={options.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, photo: o.memberPhoto, imageUrl: o.imageUrl }))}
-              />
-              {open && category.mode === 'ranking' && <RankingMode key={`ranking-${options.length}`} {...modeProps} />}
-              {open && category.mode === 'rating' && <RatingMode key="rating" {...modeProps} />}
+            <div className="mt-4">
+              <OtherModes key={`${category.id}-${data.myBet}-${options.length}`} data={data} open={open} onSaved={reload} />
             </div>
           )}
         </>

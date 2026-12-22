@@ -7,7 +7,7 @@ import { OptionVisual } from '../Avatar';
 import { Notice } from '../ui';
 import type { ModeProps } from './types';
 
-export function RatingMode({ category, options, myVotes, meId }: ModeProps) {
+export function RatingMode({ category, options, myVotes, meId, renderBet }: ModeProps) {
   const eligible = useMemo(() => options.filter((o) => canVoteFor(category, o, meId)), [options, category, meId]);
   const [ratings, setRatings] = useState<Map<number, number>>(() => new Map(myVotes.map((v) => [v.optionId, v.value])));
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +58,7 @@ export function RatingMode({ category, options, myVotes, meId }: ModeProps) {
                 ))}
               </div>
             </div>
+            {renderBet?.(o, true)}
           </div>
         );
       })}

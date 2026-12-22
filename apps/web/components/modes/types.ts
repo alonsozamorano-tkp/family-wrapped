@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Category, OptionItem, VoteRow } from '@fw/shared';
 
 export interface ModeProps {
@@ -6,4 +7,6 @@ export interface ModeProps {
   myVotes: VoteRow[];
   meId: number;
   onSaved: () => void;
+  /** Botón de apuesta para un candidato (lo pone la página; null si las apuestas están cerradas). */
+  renderBet?: (option: OptionItem, small?: boolean) => ReactNode;
 }

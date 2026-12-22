@@ -72,3 +72,32 @@ export function BetStrip({
     </section>
   );
 }
+
+/** Botón de apuesta para UN candidato: deja claro que es una apuesta, no un voto. */
+export function BetButton({
+  option,
+  bet,
+  busy,
+  onBet,
+  small = false,
+}: {
+  option: OptionItem;
+  bet: number | null;
+  busy: boolean;
+  onBet: (id: number) => void;
+  small?: boolean;
+}) {
+  if (bet === option.id) {
+    return <span className="shrink-0 rounded-lg bg-[#F037A5] px-2.5 py-1 text-[11px] font-extrabold text-black">Tu apuesta</span>;
+  }
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onBet(option.id)}
+      className="fw-b-secondary shrink-0 rounded-[10px] px-3 py-1.5 text-xs font-extrabold transition active:scale-95 disabled:opacity-40"
+    >
+      {small ? 'Apostar' : `Apostar a que gana ${option.label}`}
+    </button>
+  );
+}

@@ -8,7 +8,7 @@ import { OptionVisual } from '../Avatar';
 import { Button, Notice } from '../ui';
 import type { ModeProps } from './types';
 
-export function RankingMode({ category, options, myVotes, meId, onSaved }: ModeProps) {
+export function RankingMode({ category, options, myVotes, meId, onSaved, renderBet }: ModeProps) {
   const eligible = useMemo(() => options.filter((o) => canVoteFor(category, o, meId)), [options, category, meId]);
   const byId = useMemo(() => new Map(eligible.map((o) => [o.id, o])), [eligible]);
 
@@ -62,6 +62,7 @@ export function RankingMode({ category, options, myVotes, meId, onSaved }: ModeP
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{o.label}</span>
                 {o.description && <span className="block truncate text-xs text-white/50">{o.description}</span>}
+                {renderBet && <span className="mt-1.5 block">{renderBet(o, true)}</span>}
               </span>
               <span className="flex flex-col gap-1">
                 <button
