@@ -1,4 +1,4 @@
-import { achievements, bets, categories, members, options, profile, votes } from '@fw/db';
+import { achievements, bets, categories, members, options, profile, settings, votes } from '@fw/db';
 import { computeResults, countVoters, type AchievementView, type Member } from '@fw/shared';
 
 /**
@@ -21,6 +21,36 @@ export const ACHIEVEMENTS: Record<string, { icon: string; title: string; descrip
   todo_al_rojo: { icon: '🎲', title: 'Todo al rojo', description: 'Acertó apostando por alguien al que casi nadie le apostó' },
   detective: { icon: '🕵️', title: 'Detective', description: 'Adivinó en “Adivina quién es” con 3 pistas o menos' },
 };
+
+type Def = { icon: string; title: string; description: string };
+
+/** Nombres editables desde el admin (se guardan como cambios sobre los de fábrica). */
+export async function getDefs(): Promise<Record<string, Def>> {
+  let overrides: Record<string, Partial<Def>> = {};
+  try {
+    overrides = JSON.parse((await settings.get('achievement_overrides')) ?? '{}') as Record<string, Partial<Def>>;
+  } catch {
+    /* sin cambios */
+  }
+  return Object.fromEntries(
+    Object.entries(ACHIEVEMENTS).map(([k, d]) => {
+      const o = overrides[k] ?? {};
+      return [k, { icon: o.icon?.trim() || d.icon, title: o.title?.trim() || d.title, description: o.description?.trim() || d.description }];
+    }),
+  );
+}
+
+export async function saveDef(key: string, d: Partial<Def> | null) {
+  let overrides: Record<string, Partial<Def>> = {};
+  try {
+    overrides = JSON.parse((await settings.get('achievement_overrides')) ?? '{}') as Record<string, Partial<Def>>;
+  } catch {
+    /* empezamos de cero */
+  }
+  if (d === null) delete overrides[key];
+  else overrides[key] = d;
+  await settings.set('achievement_overrides', JSON.stringify(overrides));
+}
 
 type Ref = { kind: 'category' | 'question' | 'game' | 'round'; id: number };
 
@@ -176,9 +206,9 @@ export async function evaluateGameAchievements(gameId: number, info: { kind: str
 
 /** Vista de trofeos (para la tele y los celulares). */
 export async function achievementViews(keys: string[], byId: Map<number, Member>): Promise<AchievementView[]> {
-  const rows = await achievements.byKeys(keys);
+  const [rows, defs] = await Promise.all([achievements.byKeys(keys), getDefs()]);
   return keys.flatMap((key) => {
-    const def = ACHIEVEMENTS[key];
+    const def = defs[key];
     if (!def) return [];
     return [{ key, ...def, members: rows.filter((r) => r.key === key).flatMap((r) => (byId.has(r.memberId) ? [byId.get(r.memberId)!] : [])) }];
   });
@@ -186,10 +216,10 @@ export async function achievementViews(keys: string[], byId: Map<number, Member>
 
 /** Logros conseguidos con una revelación. */
 export async function achievementsAt(ref: Ref, byId: Map<number, Member>): Promise<AchievementView[]> {
-  const rows = await achievements.byRef(ref.kind, ref.id);
+  const [rows, defs] = await Promise.all([achievements.byRef(ref.kind, ref.id), getDefs()]);
   const keys = [...new Set(rows.map((r) => r.key))];
   return keys.flatMap((key) => {
-    const def = ACHIEVEMENTS[key];
+    const def = defs[key];
     if (!def) return [];
     return [{ key, ...def, members: rows.filter((r) => r.key === key).flatMap((r) => (byId.has(r.memberId) ? [byId.get(r.memberId)!] : [])) }];
   });

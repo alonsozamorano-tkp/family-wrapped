@@ -186,6 +186,7 @@ function FinalCard({ row, total }: { row: FinalRow; total: number }) {
     ['🐑', 'Votos por el ganador', row.votesWithWinner],
     ['🎮', 'Puntos de juegos', row.games],
     ['📣', 'Nominaciones hechas', row.nominations],
+    ['🏆', 'Trofeos', row.trophies],
   ];
   return (
     <div className="space-y-4">

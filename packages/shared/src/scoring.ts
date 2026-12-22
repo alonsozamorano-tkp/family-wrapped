@@ -22,6 +22,8 @@ export const POINTS = {
   nominationWon: 2,
   /** por cada voto que fue para el ganador */
   voteWithWinner: 1,
+  /** por cada trofeo conseguido (Inversor de Bitcoin, Detective, etc.) */
+  trophy: 3,
 } as const;
 
 export function plural(n: number, one: string, many: string) {

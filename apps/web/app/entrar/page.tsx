@@ -1,35 +1,27 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { MemberPublic } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
-import { Button, ErrorBox, Input, Loading, Notice } from '@/components/ui';
+import { ErrorBox, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 import { APP_NAME } from '@/lib/config';
 
+/** Entrar: tocas tu foto, confirmas "¿De verdad eres…?" y listo (sin PIN). */
 export default function LoginPage() {
   const router = useRouter();
   const { data: people, error, reload } = useApi<MemberPublic[]>('/api/members');
   const [selected, setSelected] = useState<MemberPublic | null>(null);
-  const [pin, setPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const creating = selected && !selected.hasPin;
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function confirm() {
     if (!selected) return;
-    if (creating && pin !== confirmPin) {
-      setMessage('Los PIN no coinciden');
-      return;
-    }
     setBusy(true);
     setMessage(null);
     try {
-      await api('/api/auth/login', { body: { memberId: selected.id, pin } });
+      await api('/api/auth/login', { body: { memberId: selected.id } });
       router.replace('/inicio');
       router.refresh();
     } catch (err) {
@@ -43,77 +35,47 @@ export default function LoginPage() {
       <h1 className="text-center text-3xl font-black tracking-tight">
         <span className="text-[#1ED760]">{APP_NAME}</span>
       </h1>
-
-      {!selected ? (
-        <>
-          <p className="mb-6 mt-2 text-center text-white/60">¿Quién eres?</p>
-          {error && <ErrorBox message={error} onRetry={reload} />}
-          {!people && !error && <Loading />}
-          <div className="grid grid-cols-3 gap-3">
-            {people?.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => {
-                  setSelected(p);
-                  setPin('');
-                  setConfirmPin('');
-                  setMessage(null);
-                }}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.06] p-3 transition hover:bg-white/10 active:scale-95"
-              >
-                <Avatar emoji={p.emoji} color={p.color} photo={p.photoUrl} size={56} />
-                <span className="line-clamp-1 text-sm font-bold">{p.name}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <form onSubmit={submit} className="mt-8 space-y-5">
-          <div className="flex flex-col items-center gap-3">
-            <Avatar emoji={selected.emoji} color={selected.color} photo={selected.photoUrl} size={88} />
-            <p className="text-xl font-extrabold">Hola, {selected.name}</p>
-            <p className="text-center text-sm text-white/60">
-              {creating
-                ? 'Es tu primera vez: inventa un PIN de 4 a 6 números. Lo usarás para entrar desde cualquier celular.'
-                : 'Escribe tu PIN'}
-            </p>
-          </div>
-          <Input
-            autoFocus
-            type="password"
-            inputMode="numeric"
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            pattern="\d*"
-            maxLength={6}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-            placeholder="PIN"
-            className="text-center text-2xl tracking-[0.6em]"
-          />
-          {creating && (
-            <Input
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              pattern="\d*"
-              maxLength={6}
-              value={confirmPin}
-              onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-              placeholder="Repite tu PIN"
-              className="text-center text-2xl tracking-[0.6em]"
-            />
-          )}
-          {message && <Notice tone="red">{message}</Notice>}
-          <Button type="submit" size="lg" className="w-full" disabled={busy || pin.length < 4}>
-            {busy ? 'Entrando…' : creating ? 'Crear PIN y entrar' : 'Entrar'}
-          </Button>
-          <button type="button" onClick={() => setSelected(null)} className="w-full text-sm text-white/50">
-            No soy {selected.name}
+      <p className="mb-6 mt-2 text-center text-white/60">¿Quién eres? Toca tu foto.</p>
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {!people && !error && <Loading />}
+      <div className="grid grid-cols-3 gap-3">
+        {people?.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => {
+              setSelected(p);
+              setMessage(null);
+            }}
+            className="flex flex-col items-center gap-2 rounded-[16px] bg-white/[0.06] p-3 transition hover:bg-white/10 active:scale-95"
+          >
+            <Avatar emoji={p.emoji} color={p.color} photo={p.photoUrl} size={56} />
+            <span className="line-clamp-1 text-sm font-bold">{p.name}</span>
           </button>
-          {!creating && (
-            <p className="text-center text-xs text-white/40">¿Olvidaste tu PIN? Pídele al admin que lo resetee.</p>
-          )}
-        </form>
+        ))}
+      </div>
+
+      {selected && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center" onClick={() => !busy && setSelected(null)}>
+          <div className="anim-rise w-full max-w-md space-y-5 rounded-t-[28px] bg-[#121212] p-6 pb-10 text-center sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-col items-center gap-3">
+              <Avatar emoji={selected.emoji} color={selected.color} photo={selected.photoUrl} size={110} />
+              <p className="text-2xl font-black leading-tight">¿De verdad eres {selected.name}?</p>
+              <p className="text-sm text-white/55">Tu sesión quedará abierta en este celular hasta que la cierres.</p>
+            </div>
+            {message && <Notice tone="red">{message}</Notice>}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={confirm}
+              className="w-full rounded-[14px] bg-[#E22134] py-4 text-lg font-black text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {busy ? 'Entrando…' : `Sí, soy ${selected.name.split(' ')[0]}`}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setSelected(null)} className="w-full text-sm font-bold text-white/60">
+              No, me equivoqué
+            </button>
+          </div>
+        </div>
       )}
     </main>
   );

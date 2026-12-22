@@ -926,6 +926,7 @@ const FINAL_COLUMNS: { key: keyof FinalRow; emoji: string; label: string }[] = [
   { key: 'nominationsWon', emoji: '🦅', label: 'Nominaciones ganadoras' },
   { key: 'votesWithWinner', emoji: '🐑', label: 'Votos al ganador' },
   { key: 'surprises', emoji: '✨', label: 'Sorpresas' },
+  { key: 'trophies', emoji: '🏆', label: 'Trofeos' },
   { key: 'games', emoji: '🎮', label: 'Juegos' },
 ];
 

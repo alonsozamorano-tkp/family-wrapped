@@ -135,3 +135,8 @@ export async function photoUrls(memberId: number): Promise<string[]> {
   const rows = await db()<{ url: string }[]>`select url from member_photos where member_id = ${memberId}`;
   return rows.map((r) => r.url);
 }
+
+/** Marca que la persona ya entró a la app alguna vez (se usa para "Ya entró" en el admin). */
+export async function markEntered(id: number) {
+  await db()`update members set pin_hash = coalesce(pin_hash, 'entered'), failed_attempts = 0, locked_until = null where id = ${id}`;
+}

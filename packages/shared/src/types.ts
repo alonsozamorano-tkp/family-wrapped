@@ -439,6 +439,8 @@ export interface FinalRow {
   nominations: number;
   /** votos que recibió como candidato (en lo revelado) */
   votesReceived: number;
+  /** trofeos conseguidos */
+  trophies: number;
   total: number;
   rank: number;
 }

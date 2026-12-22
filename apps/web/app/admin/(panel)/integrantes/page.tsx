@@ -23,7 +23,7 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
     }
   }
   async function resetPin() {
-    if (!confirm(`¿Resetear el PIN de ${m.name}? Se cerrará su sesión y deberá crear uno nuevo.`)) return;
+    if (!confirm(`¿Cerrar la sesión de ${m.name} en todos sus celulares? Tendrá que volver a tocar su foto para entrar.`)) return;
     await api(`/api/admin/members/${m.id}/reset-pin`, { method: 'POST' });
     onChange();
   }
@@ -43,7 +43,7 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
       <Input value={name} onChange={(e) => setName(e.target.value)} className="min-w-32 flex-1" maxLength={40} />
       <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-11 w-11 rounded-lg bg-transparent" />
       <Input type="number" value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value) || 0)} className="w-20" title="Orden" />
-      {m.hasPin ? <Badge tone="green">Con PIN</Badge> : <Badge tone="amber">Sin PIN</Badge>}
+      {m.hasPin ? <Badge tone="green">Ya entró</Badge> : <Badge tone="amber">No ha entrado</Badge>}
       <Button size="sm" disabled={!dirty} onClick={save}>
         Guardar
       </Button>
@@ -52,7 +52,7 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
       </Link>
       {m.hasPin && (
         <Button size="sm" variant="secondary" onClick={resetPin}>
-          Resetear PIN
+          Cerrar sesión
         </Button>
       )}
       <Button size="sm" variant="danger" onClick={remove}>
@@ -87,7 +87,8 @@ export default function AdminMembers() {
     <main className="space-y-6">
       <h1 className="text-3xl font-black">Integrantes ({data.length})</h1>
       <p className="text-sm text-white/60">
-        La primera vez que alguien entra, el PIN que escribe queda como su PIN. Si alguien lo olvida, resetéalo aquí. Toca la foto o “Ficha y fotos” para editar sus fotos, sus respuestas y su música.
+        Para entrar, cada uno toca su foto y confirma “¿De verdad eres…?” (sin PIN). Su sesión queda abierta hasta que la cierre. Si alguien
+        entró con el perfil equivocado, ciérrale la sesión aquí. Toca la foto o “Ficha y fotos” para editar sus fotos, respuestas y música.
       </p>
 
       <Card className="flex flex-wrap items-end gap-2">

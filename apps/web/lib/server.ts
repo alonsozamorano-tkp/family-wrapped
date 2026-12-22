@@ -1,5 +1,5 @@
 // Lógica de negocio del servidor que combina varias consultas.
-import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { achievements, bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
@@ -156,7 +156,7 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises, gameWinners] = await Promise.all([
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises, gameWinners, trophyRows] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -168,9 +168,10 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     options.nominationsAll(),
     game.revealedSurprises(),
     partyGames.winners(),
+    achievements.list(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0 });
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0, trophies: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
   const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
     const row = st.get(id);
@@ -207,6 +208,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
   // "games" ya queda en puntos: rondas manuales × POINTS.round y juegos (Adivina quién es) con sus puntos.
   for (const g of rounds) add(g.id, 'games', g.points * POINTS.round);
   for (const w of gameWinners) add(w.memberId, 'games', w.points);
+  for (const t of trophyRows) add(t.memberId, 'trophies');
   for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
   // Quién nominó cada cosa: cuenta cuántas nominó cada uno.
   for (const n of noms) add(n.memberId, 'nominations');
@@ -227,7 +229,8 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
           x.games +
           x.surprises * POINTS.surprise +
           x.nominationsWon * POINTS.nominationWon +
-          x.votesWithWinner * POINTS.voteWithWinner,
+          x.votesWithWinner * POINTS.voteWithWinner +
+          x.trophies * POINTS.trophy,
         rank: 0,
       };
     })
@@ -251,7 +254,7 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
     photoUrl: r.photoUrl,
     bets: r.betsWon * POINTS.bet,
     wins: r.wins * POINTS.win,
-    games: r.games + r.nominationsWon * POINTS.nominationWon + r.votesWithWinner * POINTS.voteWithWinner,
+    games: r.games + r.nominationsWon * POINTS.nominationWon + r.votesWithWinner * POINTS.voteWithWinner + r.trophies * POINTS.trophy,
     surprises: r.surprises * POINTS.surprise,
     total: r.total,
   }));

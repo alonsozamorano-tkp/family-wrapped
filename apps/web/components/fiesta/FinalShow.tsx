@@ -270,6 +270,7 @@ function Winner({ rows, t }: { rows: FinalRow[]; t: number }) {
     [`Sorpresas (×${POINTS.surprise})`, w.surprises * POINTS.surprise],
     [`Nominaciones ganadoras (×${POINTS.nominationWon})`, w.nominationsWon * POINTS.nominationWon],
     [`Votos al ganador (×${POINTS.voteWithWinner})`, w.votesWithWinner * POINTS.voteWithWinner],
+    [`Trofeos (×${POINTS.trophy})`, w.trophies * POINTS.trophy],
   ];
   return (
     <div className="relative flex h-dvh flex-col items-center justify-center gap-6 overflow-hidden bg-gradient-to-b from-[#1a0f02] via-black to-black p-10 text-center">
