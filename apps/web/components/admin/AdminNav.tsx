@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/admin/integrantes', label: 'Integrantes' },
   { href: '/admin/datos', label: 'Datos' },
   { href: '/admin/musica', label: 'Música' },
+  { href: '/admin/juegos', label: 'Juegos' },
   { href: '/admin/ia', label: '✨ Claude' },
   { href: '/admin/fiesta', label: '🎉 Control fiesta' },
   { href: '/admin/registro', label: 'Registro' },

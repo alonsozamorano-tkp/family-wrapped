@@ -17,6 +17,7 @@ import {
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
+import { GuessWhoScreen } from './games/GuessWhoScreen';
 import { cn } from '../ui';
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
@@ -63,6 +64,10 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       return <Family view={view} />;
     case 'leaderboard':
       return <Scoreboard view={view} />;
+    case 'game':
+      // Un componente por tipo de juego (ver components/fiesta/games).
+      if (view.game.kind === 'guess_who') return <GuessWhoScreen key={view.game.gameId} game={view.game} />;
+      return null;
     case 'missing':
       return (
         <Stage>

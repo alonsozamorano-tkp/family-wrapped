@@ -14,3 +14,6 @@ export * as party from './party';
 export * as images from './images';
 export * as settings from './settings';
 export * as logs from './logs';
+export * as about from './about';
+export * as partyGames from './partyGames';
+export type { PartyGame, GameGuess } from './partyGames';

@@ -3,6 +3,7 @@ import {
   CATEGORY_MODES,
   CATEGORY_PHASES,
   CATEGORY_SECTIONS,
+  GAME_KINDS,
   OPTION_KINDS,
   QUESTION_KINDS,
   QUESTION_PHASES,
@@ -120,6 +121,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('final') }),
   z.object({ type: z.literal('preparing') }),
   z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
+  z.object({ type: z.literal('game'), gameId: id }),
 ]);
 
 export const roundCreateSchema = z.discriminatedUnion('kind', [
@@ -199,3 +201,21 @@ export const aiGenerateSchema = z.object({
 export const aiImportSchema = z.object({
   text: z.string().min(2, 'Pega la respuesta de Claude').max(200000),
 });
+
+// ── Juegos ──
+export const aboutAnswersSchema = z.object({
+  answers: z.array(z.object({ fieldId: id, value: z.string().trim().max(120) })).max(100),
+});
+export const aboutFieldSchema = z.object({
+  prompt: z.string().trim().min(1, 'Falta la pregunta').max(120),
+  clue: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .refine((v) => v.includes('{}'), 'La pista debe tener {} donde va la respuesta'),
+  sortOrder: z.number().int(),
+});
+export const gameStartSchema = z.object({ kind: z.enum(GAME_KINDS) });
+export const gameActionSchema = z.object({ action: z.string().min(1).max(30) });
+export const gameGuessSchema = z.object({ gameId: id, choice: id });

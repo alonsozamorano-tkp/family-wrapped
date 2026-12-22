@@ -1,5 +1,6 @@
 // Lógica de negocio del servidor que combina varias consultas.
-import { bets, categories, comments, game, members, music, options, party, profile, state, stats, votes } from '@fw/db';
+import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { gamePhone, gameTv } from './games';
 import {
   canVoteFor,
   computeResults,
@@ -151,7 +152,7 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises] = await Promise.all([
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises, gameWinners] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -162,6 +163,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     game.leaderboard(),
     options.nominationsAll(),
     game.revealedSurprises(),
+    partyGames.winners(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
   const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0 });
@@ -194,6 +196,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
   }
 
   for (const g of rounds) add(g.id, 'games', g.points);
+  for (const w of gameWinners) add(w.memberId, 'games', w.points);
   for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
   // Quién nominó cada cosa: cuenta cuántas nominó cada uno.
   for (const n of noms) add(n.memberId, 'nominations');
@@ -464,6 +467,7 @@ export async function applyScreen(screen: PartyScreen) {
     if (screen.step === 'results' && q.phase !== 'revealed') await profile.setPhase(q.id, 'revealed');
   }
   if (screen.type === 'round' && !(await game.get(screen.roundId))) throw new ApiError(404, 'Ronda no encontrada');
+  if (screen.type === 'game' && !(await partyGames.get(screen.gameId))) throw new ApiError(404, 'Juego no encontrado');
   await state.setScreen(screen);
   statsCache = null;
 }
@@ -478,6 +482,10 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       return { type: 'picker', screen };
     case 'preparing':
       return { type: 'preparing', aiName: (await getAiSettings()).aiName };
+    case 'game': {
+      const g = await gameTv(screen.gameId);
+      return g ? { type: 'game', game: g } : { type: 'missing', message: 'El juego ya no existe' };
+    }
     case 'category': {
       const c = await categories.get(screen.categoryId);
       if (!c) return { type: 'missing', message: 'La categoría ya no existe' };
@@ -559,6 +567,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
   let topResults: Extract<PartyPhoneData, { unlocked: true }>['topResults'] = null;
+  let phoneGame: Extract<PartyPhoneData, { unlocked: true }>['game'] = null;
 
   if (screen.type === 'round') {
     const [r, myAnswer] = await Promise.all([game.get(screen.roundId), game.myAnswer(screen.roundId, me.id)]);
@@ -598,6 +607,12 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     title = '✨ Preparando la fiesta…';
   } else if (screen.type === 'final') {
     title = '🏁 ¡Terminó la fiesta!';
+  } else if (screen.type === 'game') {
+    const g = await gamePhone(screen.gameId, me.id);
+    if (g) {
+      title = g.title;
+      phoneGame = g.game;
+    }
   } else if (screen.type === 'lobby') {
     title = '¡Estás en la sala! Espera a que empiece 🎉';
   }
@@ -620,6 +635,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     me: { points: myPoints, position, total: board.length },
     revealed,
     final: screen.type === 'final' ? mine : null,
+    game: phoneGame,
   };
 }
 

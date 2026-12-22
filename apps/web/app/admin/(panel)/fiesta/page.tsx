@@ -15,6 +15,7 @@ import {
   type ScreenData,
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
+import { GamesControl } from '@/components/admin/GamesControl';
 import { Badge, Button, Card, cn, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
@@ -89,6 +90,8 @@ export default function PartyControl() {
         return '🏁 Tabla final';
       case 'preparing':
         return '✨ Preparando fiesta…';
+      case 'game':
+        return `🎲 Juego #${s.gameId}`;
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -295,6 +298,10 @@ export default function PartyControl() {
           )}
         </div>
       )}
+
+      {/* ── Juegos (Adivina quién es y los que vengan) ── */}
+      <SectionTitle>🎲 Juegos</SectionTitle>
+      <GamesControl onChanged={() => void screen.reload()} />
 
       {/* ── Juegos extra ── */}
       <SectionTitle>🎧 Juego de música</SectionTitle>

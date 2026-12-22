@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FinalRow, PartyPhoneData, PhoneRound } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
+import { GuessWhoPhone } from '@/components/games/GuessWhoPhone';
 import { cn, ErrorBox, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 import { formatDate, medal } from '@/lib/format';
@@ -104,6 +105,9 @@ export default function PlayPage() {
 
       {data.final ? (
         <FinalCard row={data.final} total={data.me.total} />
+      ) : data.game ? (
+        // Un componente por tipo de juego (ver components/games).
+        data.game.kind === 'guess_who' ? <GuessWhoPhone key={data.game.gameId} game={data.game} onGuessed={reload} /> : null
       ) : data.round ? (
         <RoundView
           key={data.round.id}

@@ -107,7 +107,11 @@ export default function HomePage() {
 
   const pendingAwards = open.filter((c) => !isDone(c)).length;
   const pending =
-    pendingAwards + (familyOpen.length - familyDone) + (data.data.total - data.data.done) + (data.musicDone ? 0 : 1);
+    pendingAwards +
+    (familyOpen.length - familyDone) +
+    (data.data.total - data.data.done) +
+    (data.musicDone ? 0 : 1) +
+    (preParty && data.about.done < Math.min(6, data.about.total) ? 1 : 0);
   const bettable = data.categories.filter((c) => c.phase !== 'revealed' && c.optionCount > 0);
   const betsMade = bettable.filter((c) => c.myBet).length;
 
@@ -164,6 +168,15 @@ export default function HomePage() {
           progress={{ done: data.data.done + (data.musicDone ? 1 : 0), total: data.data.total + 1 }}
           gradient="fw-g2"
         />
+        {preParty && data.about.total > 0 && (
+          <SectionCard
+            href="/perfil#pistas"
+            title="Pistas sobre ti"
+            subtitle="Para el juego “Adivina quién es”"
+            progress={{ done: data.about.done, total: data.about.total }}
+            gradient="fw-g3"
+          />
+        )}
       </div>
 
       {open.length > 0 && (

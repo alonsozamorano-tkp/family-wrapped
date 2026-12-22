@@ -97,6 +97,7 @@ export interface AdminMemberDetail {
   photos: MemberPhotoItem[];
   maxPhotos: number;
   questions: (ProfileQuestion & { answer: ProfileAnswer | null })[];
+  about: AboutItem[];
   music: {
     minutes: number | null;
     topArtists: string[];
@@ -210,7 +211,8 @@ export type PartyScreen =
   | { type: 'question'; questionId: number; step: 'intro' | 'results' }
   | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string }
   | { type: 'final' }
-  | { type: 'preparing' };
+  | { type: 'preparing' }
+  | { type: 'game'; gameId: number };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -282,6 +284,8 @@ export interface HomeData {
   categories: CategoryWithStatus[];
   musicDone: boolean;
   data: { total: number; done: number };
+  /** datos "sobre mí" (pistas para los juegos) */
+  about: { total: number; done: number };
   betsLocked: boolean;
 }
 
@@ -325,6 +329,7 @@ export type PartyPhoneData =
       me: { points: number; position: number; total: number };
       revealed: { id: number; title: string; emoji: string }[];
       final: FinalRow | null;
+      game: PhoneGame | null;
     };
 
 export type ScreenView =
@@ -356,6 +361,7 @@ export type ScreenView =
   | { type: 'music'; entry: MusicEntryWithMember | null }
   | { type: 'family'; stats: FamilyStats }
   | { type: 'leaderboard'; rows: ScoreRow[] }
+  | { type: 'game'; game: GameTvView }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {
@@ -571,4 +577,84 @@ export interface AiAdminData {
   queued: GameRound[];
   revealedCount: number;
   nextAt: number | null;
+}
+
+// ───────────────────────── Juegos de la fiesta ─────────────────────────
+
+/** Tipos de juego. Para agregar uno: súmalo aquí, define su vista y créalo en apps/web/lib/games. */
+export const GAME_KINDS = ['guess_who'] as const;
+export type GameKind = (typeof GAME_KINDS)[number];
+
+export interface GameInfo {
+  kind: GameKind;
+  name: string;
+  description: string;
+  /** ¿Se cumplen las condiciones para jugarlo? */
+  available: boolean;
+  /** Por qué sí o por qué no (ej: "Faltan 2 personas con 6 datos") */
+  reason: string;
+}
+
+export interface GameSummary {
+  id: number;
+  kind: GameKind;
+  status: 'playing' | 'finished';
+  title: string;
+  winner: Member | null;
+  createdAt: string;
+}
+
+/** Datos para el admin mientras se juega (incluye la respuesta). */
+export interface GameControl {
+  id: number;
+  kind: GameKind;
+  status: 'playing' | 'finished';
+  /** Acciones disponibles ahora mismo (botones del admin) */
+  actions: { key: string; label: string; primary?: boolean }[];
+  info: string;
+  answer: string | null;
+}
+
+// Adivina quién es
+export interface GuessWhoTv {
+  kind: 'guess_who';
+  gameId: number;
+  status: 'playing' | 'finished';
+  /** solo las pistas ya mostradas */
+  clues: string[];
+  totalClues: number;
+  /** quienes ya usaron su intento (todos fallaron mientras se juega) */
+  failed: Member[];
+  /** cuántos pueden intentar (conectados, sin contar a la persona de las pistas) */
+  eligible: number;
+  target: Member | null;
+  winner: Member | null;
+  /** en qué pista adivinó */
+  winnerClue: number | null;
+}
+
+export interface GuessWhoPhone {
+  kind: 'guess_who';
+  gameId: number;
+  status: 'playing' | 'finished';
+  clues: string[];
+  totalClues: number;
+  /** las pistas son sobre mí */
+  isTarget: boolean;
+  myGuess: number | null;
+  myGuessCorrect: boolean | null;
+  candidates: Member[];
+  target: Member | null;
+  winner: Member | null;
+}
+
+export type GameTvView = GuessWhoTv;
+export type PhoneGame = GuessWhoPhone;
+
+export interface AboutItem {
+  id: number;
+  prompt: string;
+  clue: string;
+  sortOrder: number;
+  value: string;
 }

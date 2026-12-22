@@ -6,6 +6,7 @@ import { type AdminMemberDetail, type MemberPhotoItem } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { ImageUpload } from '@/components/ImageUpload';
 import { PhotoGallery } from '@/components/PhotoGallery';
+import { AboutForm } from '@/components/AboutForm';
 import { BackLink, Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select, Textarea } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
@@ -152,6 +153,17 @@ export default function AdminMemberPage() {
         <h2 className="text-xl font-black">Fotos</h2>
         <p className="text-sm text-white/60">En la app, las categorías, las nominaciones y la fiesta se muestra una de estas al azar.</p>
         <PhotoGallery photos={data.photos} max={data.maxPhotos} onAdd={addPhoto} onRemove={removePhoto} />
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-xl font-black">Pistas sobre sí (Adivina quién es)</h2>
+        <p className="text-sm text-white/60">Con 6 o más, puede salir en el juego.</p>
+        <AboutForm
+          items={data.about}
+          onSave={async (answers) => {
+            await api(url, { method: 'PUT', body: { about: answers } });
+          }}
+        />
       </Card>
 
       <Card className="space-y-4">
