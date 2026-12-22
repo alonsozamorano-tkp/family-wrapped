@@ -74,6 +74,29 @@ export interface MemberPublic extends Member {
 
 export interface MemberAdmin extends MemberPublic {
   sortOrder: number;
+  photoCount: number;
+}
+
+export interface MemberPhotoItem {
+  id: number;
+  memberId: number;
+  url: string;
+  createdAt: string;
+}
+
+/** Ficha completa de un integrante para editarla desde el admin. */
+export interface AdminMemberDetail {
+  member: MemberAdmin;
+  photos: MemberPhotoItem[];
+  maxPhotos: number;
+  questions: (ProfileQuestion & { answer: ProfileAnswer | null })[];
+  music: {
+    minutes: number | null;
+    topArtists: string[];
+    topSongs: string[];
+    topGenre: string;
+    note: string;
+  } | null;
 }
 
 export interface Category {

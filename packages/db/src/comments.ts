@@ -4,7 +4,7 @@ import { db } from './client';
 export async function list(categoryId: number, limit = 200): Promise<CommentItem[]> {
   return db()<CommentItem[]>`
     select c.id, c.category_id, c.option_id, c.member_id, m.name as member_name, m.emoji as member_emoji,
-      m.color as member_color, m.photo_url as member_photo, c.body, c.created_at
+      m.color as member_color, member_photo(m.id, c.id::text) as member_photo, c.body, c.created_at
     from comments c join members m on m.id = c.member_id
     where c.category_id = ${categoryId}
     order by c.created_at desc

@@ -10,13 +10,14 @@ export interface MemberAuth extends Member {
 
 export async function listPublic(): Promise<MemberPublic[]> {
   return db()<MemberPublic[]>`
-    select id, name, emoji, color, photo_url, pin_hash is not null as has_pin
+    select id, name, emoji, color, member_photo(id) as photo_url, pin_hash is not null as has_pin
     from members order by sort_order, name`;
 }
 
 export async function listAdmin(): Promise<MemberAdmin[]> {
   return db()<MemberAdmin[]>`
-    select id, name, emoji, color, photo_url, sort_order, pin_hash is not null as has_pin
+    select id, name, emoji, color, member_photo(id) as photo_url, sort_order, pin_hash is not null as has_pin,
+      (select count(*)::int from member_photos p where p.member_id = members.id) as photo_count
     from members order by sort_order, name`;
 }
 
@@ -26,13 +27,13 @@ export async function count(): Promise<number> {
 }
 
 export async function get(id: number): Promise<Member | null> {
-  const [m] = await db()<Member[]>`select id, name, emoji, color, photo_url from members where id = ${id}`;
+  const [m] = await db()<Member[]>`select id, name, emoji, color, member_photo(id) as photo_url from members where id = ${id}`;
   return m ?? null;
 }
 
 export async function getAuth(id: number): Promise<MemberAuth | null> {
   const [m] = await db()<MemberAuth[]>`
-    select id, name, emoji, color, photo_url, pin_hash, failed_attempts, locked_until, session_version
+    select id, name, emoji, color, member_photo(id) as photo_url, pin_hash, failed_attempts, locked_until, session_version
     from members where id = ${id}`;
   return m ?? null;
 }
@@ -76,16 +77,15 @@ export async function create(input: { name: string; emoji: string; color: string
 
 export async function update(
   id: number,
-  patch: Partial<{ name: string; emoji: string; color: string; sortOrder: number; photoUrl: string | null }>,
+  patch: Partial<{ name: string; emoji: string; color: string; sortOrder: number }>,
 ) {
   const [current] = await db()<MemberAdmin[]>`select id, name, emoji, color, photo_url, sort_order from members where id = ${id}`;
   if (!current) return null;
   const next = { ...current, ...patch };
   const [m] = await db()<MemberAdmin[]>`
-    update members set name = ${next.name}, emoji = ${next.emoji}, color = ${next.color}, sort_order = ${next.sortOrder},
-      photo_url = ${next.photoUrl ?? null}
+    update members set name = ${next.name}, emoji = ${next.emoji}, color = ${next.color}, sort_order = ${next.sortOrder}
     where id = ${id}
-    returning id, name, emoji, color, photo_url, sort_order, pin_hash is not null as has_pin`;
+    returning id, name, emoji, color, member_photo(id) as photo_url, sort_order, pin_hash is not null as has_pin`;
   return m ?? null;
 }
 
@@ -93,6 +93,34 @@ export async function remove(id: number) {
   await db()`delete from members where id = ${id}`;
 }
 
-export async function setPhoto(id: number, photoUrl: string | null) {
-  await db()`update members set photo_url = ${photoUrl} where id = ${id}`;
+// ── Galería de fotos ──
+
+export interface MemberPhoto {
+  id: number;
+  memberId: number;
+  url: string;
+  createdAt: string;
+}
+
+export const MAX_PHOTOS = 20;
+
+export async function photos(memberId: number): Promise<MemberPhoto[]> {
+  return db()<MemberPhoto[]>`select * from member_photos where member_id = ${memberId} order by created_at, id`;
+}
+
+/** Agrega una foto. Devuelve false si ya tiene el máximo. */
+export async function addPhoto(memberId: number, url: string): Promise<boolean> {
+  const rows = await db()`
+    insert into member_photos (member_id, url)
+    select ${memberId}, ${url}
+    where (select count(*) from member_photos where member_id = ${memberId}) < ${MAX_PHOTOS}
+    on conflict (member_id, url) do nothing
+    returning id`;
+  if (rows.length) await db()`update members set photo_url = null where id = ${memberId}`;
+  return rows.length > 0;
+}
+
+export async function removePhoto(memberId: number, photoId: number) {
+  await db()`delete from member_photos where id = ${photoId} and member_id = ${memberId}`;
+  await db()`update members set photo_url = null where id = ${memberId}`;
 }

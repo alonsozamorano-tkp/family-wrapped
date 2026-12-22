@@ -24,18 +24,18 @@ export async function family(): Promise<FamilyStats> {
       (select count(*)::int from music_entries where minutes is not null) as music_count`;
 
   const topListeners = await sql<FamilyStats['topListeners']>`
-    select m.id, m.name, m.emoji, m.color, m.photo_url, e.minutes
+    select m.id, m.name, m.emoji, m.color, member_photo(m.id) as photo_url, e.minutes
     from music_entries e join members m on m.id = e.member_id
     where e.minutes is not null
     order by e.minutes desc limit 3`;
 
   const topCommenters = await sql<FamilyStats['topCommenters']>`
-    select m.id, m.name, m.emoji, m.color, m.photo_url, count(*)::int as n
+    select m.id, m.name, m.emoji, m.color, member_photo(m.id) as photo_url, count(*)::int as n
     from comments c join members m on m.id = c.member_id
     group by m.id order by n desc, m.name limit 3`;
 
   const topVoters = await sql<FamilyStats['topVoters']>`
-    select m.id, m.name, m.emoji, m.color, m.photo_url, count(*)::int as n
+    select m.id, m.name, m.emoji, m.color, member_photo(m.id) as photo_url, count(*)::int as n
     from votes v join members m on m.id = v.member_id
     group by m.id order by n desc, m.name limit 3`;
 

@@ -8,7 +8,7 @@ export async function get(memberId: number): Promise<MusicEntry | null> {
 
 export async function getWithMember(memberId: number): Promise<MusicEntryWithMember | null> {
   const [e] = await db()<MusicEntryWithMember[]>`
-    select e.*, m.name, m.emoji, m.color, m.photo_url
+    select e.*, m.name, m.emoji, m.color, member_photo(m.id) as photo_url
     from music_entries e join members m on m.id = e.member_id
     where e.member_id = ${memberId}`;
   return e ?? null;
@@ -16,7 +16,7 @@ export async function getWithMember(memberId: number): Promise<MusicEntryWithMem
 
 export async function listAll(): Promise<MusicEntryWithMember[]> {
   return db()<MusicEntryWithMember[]>`
-    select e.*, m.name, m.emoji, m.color, m.photo_url
+    select e.*, m.name, m.emoji, m.color, member_photo(m.id) as photo_url
     from music_entries e join members m on m.id = e.member_id
     order by m.sort_order, m.name`;
 }

@@ -4,7 +4,7 @@ import { db, transaction } from './client';
 export async function list(categoryId: number): Promise<OptionItem[]> {
   return db()<OptionItem[]>`
     select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url,
-      o.member_id, m.emoji as member_emoji, m.color as member_color, m.photo_url as member_photo, o.created_by,
+      o.member_id, m.emoji as member_emoji, m.color as member_color, member_photo(m.id, o.id::text) as member_photo, o.created_by,
       (select count(*)::int from nominations n where n.option_id = o.id) as nomination_count,
       coalesce((select json_agg(n.reason order by n.created_at) from nominations n
         where n.option_id = o.id and n.reason <> ''), '[]'::json) as reasons
@@ -18,7 +18,7 @@ export async function list(categoryId: number): Promise<OptionItem[]> {
 export async function listAll(): Promise<OptionItem[]> {
   return db()<OptionItem[]>`
     select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url,
-      o.member_id, m.emoji as member_emoji, m.color as member_color, m.photo_url as member_photo, o.created_by,
+      o.member_id, m.emoji as member_emoji, m.color as member_color, member_photo(m.id, o.id::text) as member_photo, o.created_by,
       (select count(*)::int from nominations n where n.option_id = o.id) as nomination_count,
       coalesce((select json_agg(n.reason order by n.created_at) from nominations n
         where n.option_id = o.id and n.reason <> ''), '[]'::json) as reasons

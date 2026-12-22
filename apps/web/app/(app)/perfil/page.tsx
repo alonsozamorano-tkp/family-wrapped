@@ -1,34 +1,30 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import type { HomeData } from '@fw/shared';
+import type { HomeData, MemberPhotoItem } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
-import { ImageUpload } from '@/components/ImageUpload';
-import { BackLink, Button, ErrorBox, Loading, Notice } from '@/components/ui';
+import { PhotoGallery } from '@/components/PhotoGallery';
+import { BackLink, Button, ErrorBox, Loading } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
+
+type Photos = { photos: MemberPhotoItem[]; max: number };
 
 export default function ProfilePage() {
   const router = useRouter();
   const { data, error, reload } = useApi<HomeData>('/api/home');
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const gallery = useApi<Photos>('/api/me/photos');
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const me = data.me;
-  const current = photo === undefined ? me.photoUrl : photo;
 
-  async function save(url: string | null) {
-    setMessage(null);
-    try {
-      await api('/api/me/photo', { method: 'PUT', body: { photoUrl: url } });
-      setPhoto(url);
-      setMessage({ text: url ? '¡Foto guardada! Se verá en toda la app y en la fiesta 📸' : 'Foto quitada', ok: true });
-      router.refresh();
-    } catch (e) {
-      setMessage({ text: (e as Error).message, ok: false });
-    }
+  async function add(url: string) {
+    gallery.setData(await api<Photos>('/api/me/photos', { body: { url } }));
+    router.refresh();
+  }
+  async function remove(id: number) {
+    gallery.setData(await api<Photos>(`/api/me/photos?id=${id}`, { method: 'DELETE' }));
+    router.refresh();
   }
 
   async function logout() {
@@ -38,21 +34,28 @@ export default function ProfilePage() {
     router.refresh();
   }
 
+  const first = gallery.data?.photos[0]?.url ?? me.photoUrl;
   return (
     <main className="space-y-6">
       <BackLink href="/inicio" />
       <div className="flex flex-col items-center gap-3 pt-4">
-        <Avatar emoji={me.emoji} color={me.color} photo={current} name={me.name} size={120} />
+        <Avatar emoji={me.emoji} color={me.color} photo={first} name={me.name} size={120} />
         <h1 className="text-2xl font-black">{me.name}</h1>
       </div>
 
-      <section className="space-y-3 rounded-2xl bg-white/[0.06] p-4">
-        <h2 className="font-extrabold">📸 Tu foto de perfil</h2>
-        <p className="text-sm text-white/60">Reemplaza a tu emoji en la app y en la pantalla de la fiesta.</p>
-        <ImageUpload value={current ?? null} onChange={save} shape="circle" size={88} max={512} />
+      <section className="space-y-3 rounded-3xl bg-[#121212] p-4">
+        <h2 className="font-extrabold">Tus fotos</h2>
+        <p className="text-sm text-white/60">
+          Sube todas las que quieras mostrar: en la app y en la pantalla de la fiesta aparece una distinta cada vez.
+        </p>
+        {gallery.error && !gallery.data ? (
+          <ErrorBox message={gallery.error} onRetry={gallery.reload} />
+        ) : !gallery.data ? (
+          <Loading />
+        ) : (
+          <PhotoGallery photos={gallery.data.photos} max={gallery.data.max} onAdd={add} onRemove={remove} />
+        )}
       </section>
-
-      {message && <Notice tone={message.ok ? 'green' : 'red'}>{message.text}</Notice>}
 
       <Button variant="secondary" className="w-full" onClick={logout}>
         Cerrar sesión

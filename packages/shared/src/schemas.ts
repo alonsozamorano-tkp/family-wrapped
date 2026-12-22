@@ -70,9 +70,10 @@ export const memberInputSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido'),
   sortOrder: z.number().int(),
 });
-export const memberPatchSchema = memberInputSchema.partial().extend({ photoUrl: imageUrl.nullable().optional() });
+export const memberPatchSchema = memberInputSchema.partial();
 
-export const myPhotoSchema = z.object({ photoUrl: imageUrl.nullable() });
+/** Agregar una foto a la galería de un integrante. */
+export const addPhotoSchema = z.object({ url: imageUrl });
 
 export const categoryInputSchema = z.object({
   title: z.string().trim().min(1, 'Falta el título').max(80),
