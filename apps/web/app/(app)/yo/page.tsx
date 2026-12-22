@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { QUESTION_SECTION_INFO, type MemberPhotoItem, type ProfileData, type ProfileItem, type QuestionSection } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
-import { BetPanel } from '@/components/BetPanel';
 import { TitleLabel } from '@/components/CategoryCard';
 import { ImageUpload } from '@/components/ImageUpload';
 import { MusicForm } from '@/components/MusicForm';
@@ -63,7 +62,6 @@ export default function YoPage() {
   const changed = data.questions.filter(
     (q) => q.section === 'basic' && editable(q) && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
   );
-  const candidates = data.members.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color, photo: m.photoUrl }));
 
   async function save() {
     setBusy(true);
@@ -132,9 +130,6 @@ export default function YoPage() {
               </button>
             ))}
           </div>
-        )}
-        {q.kind === 'number' && q.inParty && q.phase !== 'revealed' && (
-          <BetPanel targetKind="question" targetId={q.id} myBet={q.myBet} locked={data.betsLocked} candidates={candidates} title="¿Quién crees que tiene el número más alto?" compact />
         )}
       </div>
     );

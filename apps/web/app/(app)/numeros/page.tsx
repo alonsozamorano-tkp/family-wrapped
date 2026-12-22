@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ProfileData, ProfileItem } from '@fw/shared';
-import { BetPanel } from '@/components/BetPanel';
+import { BetStrip, useBet } from '@/components/BetStrip';
+import { MemberBetGrid } from '@/components/MemberBetGrid';
 import { ImageUpload } from '@/components/ImageUpload';
 import { hasAnswer, NumberCard, type Answer } from '@/components/NumberCard';
 import { BackLink, Button, cn, ErrorBox, Input, Loading, Notice } from '@/components/ui';
@@ -15,12 +16,16 @@ function AnswerSheet({
   q,
   answer,
   data,
+  myBet,
+  onBet,
   onClose,
   onSaved,
 }: {
   q: ProfileItem;
   answer: Answer | undefined;
   data: ProfileData;
+  myBet: number | null;
+  onBet: (v: number | null) => void;
   onClose: () => void;
   onSaved: (a: Answer) => void;
 }) {
@@ -29,7 +34,8 @@ function AnswerSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = !data.betsLocked && q.phase !== 'revealed';
-  const candidates = data.members.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color, photo: m.photoUrl }));
+  const { bet, placeBet, busy: betBusy, error: betError } = useBet('question', q.id, myBet, onBet);
+  const betPerson = data.members.find((m) => m.id === bet);
 
   async function save() {
     setBusy(true);
@@ -82,7 +88,19 @@ function AnswerSheet({
           </Button>
         )}
         {q.kind === 'number' && q.inParty && q.phase !== 'revealed' && (
-          <BetPanel targetKind="question" targetId={q.id} myBet={q.myBet} locked={data.betsLocked} candidates={candidates} title="¿Quién crees que tiene el número más alto?" compact />
+          <div className="space-y-3 rounded-[18px] border-2 border-[#F037A5]/40 p-3">
+            <BetStrip
+              option={betPerson ? { label: betPerson.name, imageUrl: null, memberEmoji: betPerson.emoji, memberColor: betPerson.color, memberPhoto: betPerson.photoUrl } : undefined}
+              betsOpen={!data.betsLocked}
+              busy={betBusy}
+              onClear={() => placeBet(null)}
+              prefix="Crees que el número más alto es de"
+              question="¿Quién tiene el número más alto?"
+              hint="Esto es una apuesta, no tu respuesta. Si aciertas, +1 punto."
+            />
+            {!data.betsLocked && <MemberBetGrid members={data.members} bet={bet} busy={betBusy} onBet={placeBet} />}
+            {betError && <Notice tone="red">{betError}</Notice>}
+          </div>
         )}
         <Button variant="secondary" className="w-full" onClick={onClose}>
           Cerrar
@@ -95,11 +113,13 @@ function AnswerSheet({
 export default function MyNumbersPage() {
   const { data, error, reload } = useApi<ProfileData>('/api/profile');
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
+  const [bets, setBets] = useState<Record<number, number | null>>({});
   const [editing, setEditing] = useState<number | null>(null);
 
   useEffect(() => {
     if (!data) return;
     setAnswers(Object.fromEntries(data.questions.map((q) => [q.id, toAnswer(q)])));
+    setBets(Object.fromEntries(data.questions.map((q) => [q.id, q.myBet])));
     // Llegó desde una recomendación (/numeros?q=12): abrimos esa pregunta.
     const q = Number(new URLSearchParams(window.location.search).get('q'));
     if (q && data.questions.some((x) => x.id === q)) setEditing(q);
@@ -132,7 +152,7 @@ export default function MyNumbersPage() {
 
       <div className="grid grid-cols-2 gap-3">
         {list.map((q) => (
-          <NumberCard key={q.id} q={q} answer={answers[q.id]} onOpen={() => setEditing(q.id)} />
+          <NumberCard key={q.id} q={q} answer={answers[q.id]} bet={bets[q.id] ?? null} onOpen={() => setEditing(q.id)} />
         ))}
       </div>
 
@@ -142,6 +162,8 @@ export default function MyNumbersPage() {
           q={current}
           answer={answers[current.id]}
           data={data}
+          myBet={bets[current.id] ?? null}
+          onBet={(v) => setBets((m) => ({ ...m, [current.id]: v }))}
           onClose={() => setEditing(null)}
           onSaved={(a) => setAnswers((m) => ({ ...m, [current.id]: a }))}
         />

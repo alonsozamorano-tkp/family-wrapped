@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ProfileItem } from '@fw/shared';
+import { BetTag } from './BetStrip';
 import { cn } from './ui';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -35,7 +36,7 @@ export const hasAnswer = (a: Answer | undefined) => !!a && (a.num !== null || a.
  * Sin responder: borde de colores en movimiento y "Responder".
  * Respondida: borde verde, respuesta grande con animación y ✓ (se puede cambiar tocándola).
  */
-export function NumberCard({ q, answer, onOpen }: { q: ProfileItem; answer: Answer | undefined; onOpen: () => void }) {
+export function NumberCard({ q, answer, bet = null, onOpen }: { q: ProfileItem; answer: Answer | undefined; bet?: number | null; onOpen: () => void }) {
   const done = hasAnswer(answer);
   const a = answer ?? { num: null, text: '' };
   const key = `${a.num}-${a.text}`; // al cambiar la respuesta, la animación se repite
@@ -74,6 +75,7 @@ export function NumberCard({ q, answer, onOpen }: { q: ProfileItem; answer: Answ
       <span className={cn('flex h-full min-h-40 flex-col gap-3 rounded-[17px] p-3.5', done ? 'bg-[#0B1F12]' : 'bg-black')}>
         <span className="flex items-start justify-between gap-2">
           <span className="text-sm font-extrabold leading-snug text-white/90">{q.prompt}</span>
+          {bet !== null && q.kind === 'number' && <BetTag small label="" />}
           {done && (
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1ED760] text-xs font-black text-black" aria-label="Respondida">
               ✓

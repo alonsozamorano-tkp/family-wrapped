@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { canNominate, MODE_INFO, type CategoryWithStatus } from '@fw/shared';
 import { CategoryCard } from '@/components/CategoryCard';
+import { BetTag } from '@/components/BetStrip';
 import { SectionCard } from '@/components/SectionCard';
 import { BackLink, Badge, ErrorBox, Loading, SectionTitle } from '@/components/ui';
 import { useApi } from '@/lib/client';
@@ -32,7 +33,7 @@ function Tile({ c, betsLocked }: { c: CategoryWithStatus; betsLocked: boolean })
           {open && !done && !(canNominate(c) && c.myNominations === 0) && <Badge tone="amber">{mode.label}</Badge>}
           {!open && c.phase !== 'revealed' && <Badge>Cerrada</Badge>}
           {done && <Badge tone="green">Listo</Badge>}
-          {open && c.myBet && <Badge tone="red">Apostaste</Badge>}
+          {c.phase !== 'revealed' && c.myBet && <BetTag />}
         </>
       }
     />

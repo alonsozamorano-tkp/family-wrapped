@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { canVoteFor, type Category, type OptionItem, type VoteRow } from '@fw/shared';
 import { api } from '@/lib/client';
-import { BetStrip, useCategoryBet } from './BetStrip';
+import { BetButton, BetStrip, BetTag, useCategoryBet } from './BetStrip';
 import { CandidateCard } from './CandidateCard';
 import { Badge, Button, cn, Notice } from './ui';
 
@@ -74,7 +74,7 @@ export function VoteBoard({
     return saveVotes([...voted, id]);
   }
 
-  const betBadge = (o: OptionItem) => bet === o.id && <Badge tone="red">Tu apuesta</Badge>;
+  const betBadge = (o: OptionItem) => bet === o.id && <BetTag label="Tu apuesta" />;
 
   return (
     <div className="space-y-6">
@@ -99,11 +99,7 @@ export function VoteBoard({
                         Quitar voto
                       </Button>
                     )}
-                    {betsOpen && bet !== o.id && (
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => placeBet(o.id)}>
-                        Apostar
-                      </Button>
-                    )}
+                    {betsOpen && bet !== o.id && <BetButton option={o} bet={bet} busy={busy} onBet={placeBet} small />}
                   </div>
                 )}
               </CandidateCard>
@@ -140,11 +136,7 @@ export function VoteBoard({
                           {allowed ? 'Votar' : 'Eres tú'}
                         </Button>
                       )}
-                      {betsOpen && bet !== o.id && (
-                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => placeBet(o.id)}>
-                          Apostar
-                        </Button>
-                      )}
+                      {betsOpen && bet !== o.id && <BetButton option={o} bet={bet} busy={busy} onBet={placeBet} small />}
                     </div>
                   )}
                 </CandidateCard>
