@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "cle1"
+  ],
   "installCommand": "cd ../.. && npx -y pnpm@10.28.0 install --no-frozen-lockfile",
   "buildCommand": "cd ../.. && npx -y pnpm@10.28.0 --filter @fw/db migrate && cd apps/web && npx next build",
   "crons": [

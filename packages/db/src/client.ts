@@ -2,33 +2,55 @@ import postgres from 'postgres';
 
 export type Sql = postgres.Sql<{}>;
 
-const globalForDb = globalThis as unknown as { __fwSql?: Sql };
+const globalForDb = globalThis as unknown as { __fwSql?: Sql; __fwLastUse?: number };
 
 /**
- * Cliente de Postgres (perezoso y reutilizado entre recargas en desarrollo).
+ * En Vercel (Fluid compute) la función se "congela" entre peticiones. Mientras está congelada
+ * los temporizadores no corren, así que las conexiones abiertas no se cierran solas; el pooler
+ * de Supabase las corta por su lado y, al despertar, la siguiente consulta se queda escribiendo
+ * en un socket muerto hasta que el navegador se rinde (la petición "falla" tras ~20 s).
+ * Solución: si el cliente estuvo quieto más de STALE_MS, se descarta y se abre uno nuevo
+ * (cuesta ~100 ms de conexión, en vez de colgarse).
+ */
+const STALE_MS = 8_000;
+
+function createClient(): Sql {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
+  // Quitamos parámetros como ?sslmode=require: postgres.js los reenvía al servidor
+  // y el pooler de Supabase se queda esperando. El SSL se configura abajo.
+  const parsed = new URL(raw);
+  parsed.search = '';
+  const url = parsed.toString();
+  return postgres(url, {
+    prepare: false,
+    // Supabase exige SSL; en Postgres local (Docker) no hay.
+    ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
+    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    idle_timeout: 5,
+    max_lifetime: 60 * 5,
+    connect_timeout: 8,
+    keep_alive: 10,
+    onnotice: () => {},
+    transform: { ...postgres.camel, undefined: null },
+  }) as Sql;
+}
+
+/**
+ * Cliente de Postgres (perezoso y reutilizado mientras la instancia esté activa).
  * - prepare:false es obligatorio con el "Transaction pooler" de Supabase (puerto 6543).
  * - transform camel: las columnas snake_case llegan como camelCase a TypeScript.
  */
 export function db(): Sql {
-  if (!globalForDb.__fwSql) {
-    const raw = process.env.DATABASE_URL;
-    if (!raw) throw new Error('Falta DATABASE_URL. Revisa apps/web/.env.local');
-    // Quitamos parámetros como ?sslmode=require: postgres.js los reenvía al servidor
-    // y el pooler de Supabase se queda esperando. El SSL se configura abajo.
-    const parsed = new URL(raw);
-    parsed.search = '';
-    const url = parsed.toString();
-    globalForDb.__fwSql = postgres(url, {
-      prepare: false,
-      // Supabase exige SSL; en Postgres local (Docker) no hay.
-      ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
-      max: Number(process.env.DATABASE_POOL_MAX ?? 5),
-      idle_timeout: 20,
-      connect_timeout: 8,
-      onnotice: () => {},
-      transform: { ...postgres.camel, undefined: null },
-    }) as Sql;
+  const now = Date.now();
+  const old = globalForDb.__fwSql;
+  if (old && globalForDb.__fwLastUse && now - globalForDb.__fwLastUse > STALE_MS) {
+    // Cerramos el viejo sin esperar (deja terminar lo que esté en curso hasta 5 s).
+    old.end({ timeout: 5 }).catch(() => {});
+    globalForDb.__fwSql = undefined;
   }
+  if (!globalForDb.__fwSql) globalForDb.__fwSql = createClient();
+  globalForDb.__fwLastUse = now;
   return globalForDb.__fwSql;
 }
 
