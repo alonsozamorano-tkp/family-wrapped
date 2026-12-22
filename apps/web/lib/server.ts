@@ -1,6 +1,6 @@
 // Lógica de negocio del servidor que combina varias consultas.
 import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
-import { achievementsAt, evaluateAchievements } from './achievements';
+import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
 import { FINAL_SHOW_SECONDS } from './finalShow';
@@ -512,6 +512,10 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const g = await gameTv(screen.gameId);
       return g ? { type: 'game', game: g } : { type: 'missing', message: 'El juego ya no existe' };
     }
+    case 'trophy': {
+      const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
+      return { type: 'trophy', list: await achievementViews(screen.keys, people) };
+    }
     case 'category': {
       const c = await categories.get(screen.categoryId);
       if (!c) return { type: 'missing', message: 'La categoría ya no existe' };
@@ -522,7 +526,6 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       if (screen.step === 'results') {
         const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
         reveal = revealFor(c, r.results, r.voters, await bets.listForTarget('category', c.id), people);
-        earned = await achievementsAt({ kind: 'category', id: c.id }, people);
       }
       return { type: 'category', step: screen.step, category: c, ...r, comments: cm, reveal, achievements: earned };
     }
@@ -532,7 +535,7 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
       const rows = questionRowsFrom(q, await profile.answersFor(q.id), people);
       const reveal = screen.step === 'results' ? questionReveal(q, rows, await bets.listForTarget('question', q.id), people) : null;
-      const earned = screen.step === 'results' ? await achievementsAt({ kind: 'question', id: q.id }, people) : [];
+      const earned: AchievementView[] = [];
       return { type: 'question', step: screen.step, question: q, rows, reveal, achievements: earned };
     }
     case 'round': {
@@ -598,11 +601,11 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   let topResults: Extract<PartyPhoneData, { unlocked: true }>['topResults'] = null;
   let phoneGame: Extract<PartyPhoneData, { unlocked: true }>['game'] = null;
   let achievement: AchievementView | null = null;
-  // ¿Conseguí un logro justo con este resultado?
-  if ((screen.type === 'category' || screen.type === 'question') && screen.step === 'results') {
-    const ref = screen.type === 'category' ? { kind: 'category' as const, id: screen.categoryId } : { kind: 'question' as const, id: screen.questionId };
-    const mineNow = await achievementsAt(ref, new Map([[me.id, me]]));
+  // Pantalla de "Trofeo completado": si gané alguno, lo muestro también en mi celular.
+  if (screen.type === 'trophy') {
+    const mineNow = await achievementViews(screen.keys, new Map([[me.id, me]]));
     achievement = mineNow.find((a) => a.members.length > 0) ?? null;
+    title = '¡Trofeo completado! Mira la pantalla';
   }
 
   if (screen.type === 'round') {

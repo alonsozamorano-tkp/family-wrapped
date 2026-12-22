@@ -1,6 +1,7 @@
 import { partyGames, profile, type GameGuess, type PartyGame } from '@fw/db';
 import { POINTS, type GuessWhoPhone, type GuessWhoTv, type Member } from '@fw/shared';
 import { ApiError } from '../api';
+import { evaluateGameAchievements } from '../achievements';
 import { getTest } from '../testMode';
 import type { GameContext, GameDefinition } from './types';
 
@@ -133,6 +134,7 @@ export const guessWho: GameDefinition<State> = {
     // El primero que acierta gana y el juego se corta.
     if (correct && (await partyGames.finish(game.id, memberId))) {
       await partyGames.setState(game.id, { ...s, winnerClue: s.shown });
+      await evaluateGameAchievements(game.id, { kind: 'guess_who', winnerId: memberId, winnerClue: s.shown });
     }
     return { correct };
   },

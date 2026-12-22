@@ -123,6 +123,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preparing') }),
   z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
   z.object({ type: z.literal('game'), gameId: id }),
+  z.object({ type: z.literal('trophy'), keys: z.array(z.string().max(40)).max(20), then: z.enum(['next', 'leaderboard']) }),
 ]);
 
 export const roundCreateSchema = z.discriminatedUnion('kind', [

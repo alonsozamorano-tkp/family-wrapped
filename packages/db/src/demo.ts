@@ -47,7 +47,8 @@ export async function createDemo(): Promise<DemoItem[]> {
         title: 'Paliza',
         counts: [10, 3, 2, 1],
         offset: 0,
-        bets: [[0, 0], [1, 0], [2, 1], [3, 2]],
+        // Solo 1 de 6 apostó por el ganador → "Todo al rojo" y "Lobo de Wall Street"
+        bets: [[0, 0], [1, 1], [2, 1], [3, 2], [4, 3], [5, 1]],
         animation: 'Barras (paliza)',
         trigger: 'El 1° tiene 1,8 veces o más los votos del 2° (10 vs 3).',
       },
@@ -63,7 +64,8 @@ export async function createDemo(): Promise<DemoItem[]> {
         title: 'Reñida',
         counts: [5, 4, 4, 3],
         offset: 8,
-        bets: [[0, 1], [1, 0], [2, 3], [3, 0]],
+        // Acertar aquí (reñida) da "Francotirador"; el integrante 0 acierta todas → "Inversor de Bitcoin 2007"
+        bets: [[0, 0], [1, 0], [2, 3], [3, 1]],
         animation: 'Suspenso uno por uno (3°, 2° y al final el 1°)',
         trigger: 'El 1° no duplica al 2° y el 3° está a 1 voto o a menos del 30% del 1° (5, 4, 4).',
       },

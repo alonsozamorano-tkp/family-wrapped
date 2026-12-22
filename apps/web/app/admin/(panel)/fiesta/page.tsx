@@ -94,6 +94,8 @@ export default function PartyControl() {
         return '✨ Preparando fiesta…';
       case 'game':
         return `🎲 Juego #${s.gameId}`;
+      case 'trophy':
+        return '🏆 Trofeo completado';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':

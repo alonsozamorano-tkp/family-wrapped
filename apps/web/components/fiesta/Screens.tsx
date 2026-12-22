@@ -18,7 +18,7 @@ import {
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
-import { AchievementToast } from './AchievementToast';
+import { TrophyScreen } from './TrophyScreen';
 import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
 import { cn } from '../ui';
@@ -72,6 +72,8 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       // Un componente por tipo de juego (ver components/fiesta/games).
       if (view.game.kind === 'guess_who') return <GuessWhoScreen key={view.game.gameId} game={view.game} />;
       return null;
+    case 'trophy':
+      return <TrophyScreen list={view.list} />;
     case 'missing':
       return (
         <Stage>
@@ -374,7 +376,6 @@ function Results({ view }: { view: CategoryView }) {
         {style === 'podium' && <PodiumReveal results={view.results} />}
       </div>
       {done && view.reveal && <RevealPanel reveal={view.reveal} />}
-      <AchievementToast list={view.achievements ?? []} t={t} from={REVEAL_DURATION[style] + 4} />
     </Stage>
   );
 }
@@ -640,7 +641,6 @@ function QuestionResults({ view }: { view: QuestionView }) {
         />
       </div>
       {t > 6 && view.reveal && <RevealPanel reveal={view.reveal} />}
-      <AchievementToast list={view.achievements ?? []} t={t} from={10} />
     </Stage>
   );
 }

@@ -1,4 +1,4 @@
-import { game, settings, state } from '@fw/db';
+import { achievements, game, settings, state } from '@fw/db';
 import type { PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
@@ -83,6 +83,18 @@ async function afterReveal() {
   await setSinceGame((await sinceGame()) + 1);
 }
 
+/**
+ * Si hay trofeos recién ganados que todavía no se mostraron, los pone en la tele ("TROFEO COMPLETADO").
+ * Se marcan como mostrados: cada trofeo sale una sola vez en toda la fiesta.
+ */
+export async function showTrophies(then: 'next' | 'leaderboard' = 'next'): Promise<boolean> {
+  const keys = await achievements.unshownKeys();
+  if (!keys.length) return false;
+  await achievements.markShown(keys);
+  await applyScreen({ type: 'trophy', keys, then });
+  return true;
+}
+
 async function afterGame() {
   const cfg = await getAutoSettings();
   if (cfg.leaderboardAfterGame) await applyScreen({ type: 'leaderboard' });
@@ -95,17 +107,24 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
     case 'picker':
       return `Presentar: ${screen.items[screen.chosen]?.title ?? ''}`;
     case 'category':
-      return screen.step === 'intro' ? 'Mostrar nominados' : screen.step === 'nominees' ? 'Revelar resultados' : 'Siguiente premio o juego';
+      if (screen.step === 'intro') return 'Mostrar nominados';
+      if (screen.step === 'nominees') return 'Revelar resultados';
+      return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
     case 'question':
-      return screen.step === 'intro' ? 'Revelar resultados' : 'Siguiente premio o juego';
+      if (screen.step === 'intro') return 'Revelar resultados';
+      return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
+    case 'trophy':
+      return screen.then === 'leaderboard' ? 'Ver tabla de puntos' : 'Siguiente premio o juego';
     case 'round': {
       const r = await game.get(screen.roundId);
       if (!r) return 'Siguiente';
-      return r.status === 'open' ? 'Cerrar respuestas' : r.status === 'closed' ? 'Revelar la respuesta' : 'Ver tabla de puntos';
+      if (r.status === 'open') return 'Cerrar respuestas';
+      if (r.status === 'closed') return 'Revelar la respuesta';
+      return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Ver tabla de puntos';
     }
     case 'game': {
       const c = await gameControl(screen.gameId).catch(() => null);
-      if (!c || c.status === 'finished') return 'Ver tabla de puntos';
+      if (!c || c.status === 'finished') return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Ver tabla de puntos';
       return (c.actions.find((a) => a.primary) ?? c.actions[0])?.label ?? 'Siguiente';
     }
     case 'final':
@@ -135,21 +154,34 @@ export async function advance() {
         await applyScreen({ ...screen, step: 'results' });
         return afterReveal();
       }
+      if (await showTrophies('next')) return;
       return nextItem();
     case 'question':
       if (screen.step === 'intro') {
         await applyScreen({ ...screen, step: 'results' });
         return afterReveal();
       }
+      if (await showTrophies('next')) return;
       return nextItem();
+    case 'trophy': {
+      const cfg = await getAutoSettings();
+      if (screen.then === 'leaderboard' && cfg.leaderboardAfterGame) return applyScreen({ type: 'leaderboard' });
+      return nextItem();
+    }
     case 'round': {
       const r = await game.get(screen.roundId);
-      if (!r || r.status === 'revealed') return afterGame();
+      if (!r || r.status === 'revealed') {
+        if (await showTrophies('leaderboard')) return;
+        return afterGame();
+      }
       return game.setStatus(r.id, r.status === 'open' ? 'closed' : 'revealed');
     }
     case 'game': {
       const c = await gameControl(screen.gameId).catch(() => null);
-      if (!c || c.status === 'finished') return afterGame();
+      if (!c || c.status === 'finished') {
+        if (await showTrophies('leaderboard')) return;
+        return afterGame();
+      }
       const action = c.actions.find((a) => a.primary) ?? c.actions[0];
       if (action) return gameAction(screen.gameId, action.key);
       return afterGame();

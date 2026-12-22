@@ -8,6 +8,7 @@ import { Button, Card, Field, Notice, Select, Toggle } from '../ui';
 interface AutoData {
   unlocked: boolean;
   test: { active: boolean; memberIds: number[] };
+  pendingTrophies: number;
   screen: PartyScreen;
   label: string;
   settings: { gameEvery: number; include: 'all' | 'categories' | 'questions' | 'demo'; leaderboardAfterGame: boolean };
@@ -26,7 +27,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
   const [tester, setTester] = useState<number | null>(null);
   const busyRef = useRef(false);
 
-  async function run(action: 'start' | 'next' | 'test' | 'endTest') {
+  async function run(action: 'start' | 'next' | 'test' | 'endTest' | 'trophies') {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -146,6 +147,15 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
             </p>
           </div>
         </div>
+      )}
+
+      {running && data.pendingTrophies > 0 && (
+        <p className="text-sm text-[#F5C542]">
+          🏆 {data.pendingTrophies} trofeo(s) por mostrar: salen solos con “Siguiente” al terminar lo que está en pantalla.{' '}
+          <button type="button" className="font-bold underline" disabled={busy} onClick={() => run('trophies')}>
+            Mostrar ahora
+          </button>
+        </p>
       )}
 
       {msg && <Notice tone={msg.ok ? 'green' : 'red'}>{msg.text}</Notice>}

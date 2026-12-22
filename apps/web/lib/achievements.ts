@@ -14,9 +14,15 @@ export const ACHIEVEMENTS: Record<string, { icon: string; title: string; descrip
   lobo: { icon: '🐺', title: 'Lobo de Wall Street', description: 'Fue el único que acertó una apuesta (apostaron 3 o más)' },
   narciso: { icon: '🪞', title: 'Narciso', description: 'Votó por sí mismo… y ganó' },
   clarividente: { icon: '🔮', title: 'Clarividente', description: 'Votó por el ganador 4 veces seguidas' },
+  francotirador: { icon: '🎯', title: 'Francotirador', description: 'Acertó la apuesta en una categoría reñida' },
+  fantasma: { icon: '🫥', title: 'Fantasma', description: 'No votó en ninguna de las primeras 5 categorías reveladas' },
+  hat_trick: { icon: '👑', title: 'Hat-trick', description: 'Ganó 2 categorías seguidas' },
+  mente_colmena: { icon: '🐝', title: 'Mente colmena', description: 'Votó igual que la mayoría en 5 categorías' },
+  todo_al_rojo: { icon: '🎲', title: 'Todo al rojo', description: 'Acertó apostando por alguien al que casi nadie le apostó' },
+  detective: { icon: '🕵️', title: 'Detective', description: 'Adivinó en “Adivina quién es” con 3 pistas o menos' },
 };
 
-type Ref = { kind: 'category' | 'question'; id: number };
+type Ref = { kind: 'category' | 'question' | 'game' | 'round'; id: number };
 
 interface RevealEvent {
   ref: Ref;
@@ -30,9 +36,22 @@ interface RevealEvent {
   voters: Set<number>;
   /** integrantes ganadores que votaron por sí mismos */
   selfVoteWinners: number[];
+  /** integrantes que ganaron (categorías de integrantes) */
+  winnerMembers: Set<number>;
+  /** resultado reñido (la animación de suspenso uno por uno) */
+  close: boolean;
+}
+
+/** Mismo criterio que la tele para la animación de suspenso (resultado reñido). */
+function isClose(scores: number[], topCount: number) {
+  if (topCount > 1) return false;
+  const [a, b, c] = scores;
+  if (!b || b <= 0 || a! >= b * 1.8) return false;
+  return c !== undefined && c > 0 && a! - c <= Math.max(1, a! * 0.3);
 }
 
 const sameRef = (a: Ref, b: Ref) => a.kind === b.kind && a.id === b.id;
+const correctBets = (e: RevealEvent) => e.bets.filter((b) => e.winners.has(b.choice));
 
 /** Todo lo revelado, en el orden en que se reveló. */
 async function revealEvents(): Promise<RevealEvent[]> {
@@ -63,6 +82,8 @@ async function revealEvents(): Promise<RevealEvent[]> {
       votedWinner,
       voters: new Set(vs.map((v) => v.memberId)),
       selfVoteWinners,
+      winnerMembers: new Set(o.filter((x) => winners.has(x.id) && x.memberId).map((x) => x.memberId!)),
+      close: countVoters(vs) > 0 && isClose(results.map((r) => r.score), results.filter((r) => r.rank === 1).length),
     });
   }
   for (const q of questions.filter((x) => x.phase === 'revealed' && x.kind === 'number')) {
@@ -76,6 +97,8 @@ async function revealEvents(): Promise<RevealEvent[]> {
       votedWinner: new Set(),
       voters: new Set(),
       selfVoteWinners: [],
+      winnerMembers: new Set(),
+      close: false,
     });
   }
   return events.sort((a, b) => a.at - b.at);
@@ -110,6 +133,28 @@ export async function evaluateAchievements(current: Ref) {
     // Votos en orden (solo categorías donde votó)
     const voteSeq = events.flatMap((e) => (e.ref.kind === 'category' && e.voters.has(p.id) ? [{ ref: e.ref, v: e.votedWinner.has(p.id) }] : []));
     if (streakEndsHere(voteSeq, current, true, 4)) add('clarividente', p.id);
+    // Mente colmena: 5 veces con la mayoría (se entrega justo al llegar a 5)
+    const lastVote = voteSeq[voteSeq.length - 1];
+    if (voteSeq.filter((x) => x.v).length >= 5 && lastVote?.v && sameRef(lastVote.ref, current)) add('mente_colmena', p.id);
+
+    // Hat-trick: ganó esta categoría y la categoría revelada justo antes
+    const catEvents = events.filter((e) => e.ref.kind === 'category');
+    const idx = catEvents.findIndex((e) => sameRef(e.ref, current));
+    if (idx >= 1 && catEvents[idx]!.winnerMembers.has(p.id) && catEvents[idx - 1]!.winnerMembers.has(p.id)) add('hat_trick', p.id);
+
+    // Fantasma: justo al revelarse la 5ª categoría, no votó en ninguna de las 5
+    if (idx === 4 && catEvents.slice(0, 5).every((e) => !e.voters.has(p.id))) add('fantasma', p.id);
+  }
+
+  // Francotirador: acertó en una categoría reñida
+  if (now.close) for (const b of correctBets(now)) add('francotirador', b.memberId);
+
+  // Todo al rojo: acertó apostando por alguien que tuvo menos del 20% de las apuestas (con 5 o más apuestas)
+  if (now.bets.length >= 5) {
+    for (const b of correctBets(now)) {
+      const share = now.bets.filter((x) => x.choice === b.choice).length / now.bets.length;
+      if (share < 0.2) add('todo_al_rojo', b.memberId);
+    }
   }
 
   const correct = now.bets.filter((b) => now.winners.has(b.choice));
@@ -117,11 +162,29 @@ export async function evaluateAchievements(current: Ref) {
   for (const id of now.selfVoteWinners) add('narciso', id);
 
   for (const [key, ids] of Object.entries(winners)) {
-    if (!taken.has(key) && ACHIEVEMENTS[key]) await achievements.award(key, [...new Set(ids)], current.kind, current.id);
+    if (!taken.has(key) && ACHIEVEMENTS[key]) await achievements.award(key, [...new Set(ids)], current.kind as 'category' | 'question', current.id);
   }
 }
 
-/** Logros conseguidos con una revelación (para la tele). */
+/** Trofeos de juegos: se revisan cuando termina la partida. */
+export async function evaluateGameAchievements(gameId: number, info: { kind: string; winnerId: number | null; winnerClue: number | null }) {
+  const taken = new Set((await achievements.list()).map((g) => g.key));
+  if (info.kind === 'guess_who' && info.winnerId && info.winnerClue !== null && info.winnerClue <= 3 && !taken.has('detective')) {
+    await achievements.award('detective', [info.winnerId], 'game', gameId);
+  }
+}
+
+/** Vista de trofeos (para la tele y los celulares). */
+export async function achievementViews(keys: string[], byId: Map<number, Member>): Promise<AchievementView[]> {
+  const rows = await achievements.byKeys(keys);
+  return keys.flatMap((key) => {
+    const def = ACHIEVEMENTS[key];
+    if (!def) return [];
+    return [{ key, ...def, members: rows.filter((r) => r.key === key).flatMap((r) => (byId.has(r.memberId) ? [byId.get(r.memberId)!] : [])) }];
+  });
+}
+
+/** Logros conseguidos con una revelación. */
 export async function achievementsAt(ref: Ref, byId: Map<number, Member>): Promise<AchievementView[]> {
   const rows = await achievements.byRef(ref.kind, ref.id);
   const keys = [...new Set(rows.map((r) => r.key))];
