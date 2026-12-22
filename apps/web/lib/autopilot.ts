@@ -1,0 +1,172 @@
+import { game, settings, state } from '@fw/db';
+import type { PartyScreen } from '@fw/shared';
+import { getAiSettings, hasApiKey, scheduleNext } from './ai';
+import { ApiError } from './api';
+import { gameAction, gameControl, listGames, startGame } from './games';
+import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
+
+/**
+ * Modo automático de la fiesta: el admin solo toca "Siguiente".
+ * Va mostrando premios al azar (ruleta o tragamonedas → presentación → nominados → resultados)
+ * y cada N revelaciones intercala un juego (Adivina quién es o una sorpresa de Claude).
+ * Después de cada juego muestra la tabla de puntos. Cuando no queda nada, la tabla final.
+ */
+
+export interface AutoSettings {
+  /** cada cuántas revelaciones va un juego (0 = sin juegos) */
+  gameEvery: number;
+  include: 'all' | 'categories' | 'questions';
+  /** mostrar la tabla de puntos después de cada juego */
+  leaderboardAfterGame: boolean;
+}
+
+const DEFAULTS: AutoSettings = { gameEvery: 3, include: 'all', leaderboardAfterGame: true };
+
+export async function getAutoSettings(): Promise<AutoSettings> {
+  try {
+    return { ...DEFAULTS, ...(JSON.parse((await settings.get('auto')) ?? '{}') as Partial<AutoSettings>) };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+export async function saveAutoSettings(patch: Partial<AutoSettings>) {
+  await settings.set('auto', JSON.stringify({ ...(await getAutoSettings()), ...patch }));
+}
+
+async function sinceGame() {
+  return Number((await settings.get('auto_since_game')) ?? 0);
+}
+const setSinceGame = (n: number) => settings.set('auto_since_game', String(n));
+
+/** Juegos que se pueden lanzar ahora (en orden aleatorio, evitando repetir el último tipo). */
+async function availableGames(): Promise<('guess_who' | 'surprise')[]> {
+  const [games, ai, queue, last] = await Promise.all([listGames(), getAiSettings(), game.queued(), settings.get('auto_last_game')]);
+  const out: ('guess_who' | 'surprise')[] = [];
+  if (games.find((g) => g.kind === 'guess_who')?.available) out.push('guess_who');
+  if (ai.enabled && queue.length > 0) out.push('surprise');
+  out.sort(() => Math.random() - 0.5);
+  // Si hay de los dos, no repetimos el mismo tipo dos veces seguidas.
+  if (out.length > 1 && out[0] === last) out.reverse();
+  return out;
+}
+
+async function launchGame(): Promise<boolean> {
+  for (const kind of await availableGames()) {
+    try {
+      if (kind === 'guess_who') await startGame('guess_who');
+      else if (!(await launchSurprise())) continue;
+      await settings.set('auto_last_game', kind);
+      await setSinceGame(0);
+      return true;
+    } catch {
+      /* si uno falla, probamos el otro */
+    }
+  }
+  return false;
+}
+
+/** Lo siguiente "nuevo": un juego si toca, si no la ruleta con un premio al azar; o la tabla final. */
+async function nextItem() {
+  const cfg = await getAutoSettings();
+  const pending = await pendingItems(cfg.include);
+  if (cfg.gameEvery > 0 && (await sinceGame()) >= cfg.gameEvery && (await launchGame())) return;
+  if (!pending.length) {
+    await applyScreen({ type: 'final' });
+    return;
+  }
+  await startPicker(Math.random() < 0.5 ? 'wheel' : 'slot', cfg.include, { surprises: false });
+}
+
+async function afterReveal() {
+  await setSinceGame((await sinceGame()) + 1);
+}
+
+async function afterGame() {
+  const cfg = await getAutoSettings();
+  if (cfg.leaderboardAfterGame) await applyScreen({ type: 'leaderboard' });
+  else await nextItem();
+}
+
+/** Qué hará el botón "Siguiente" con lo que está en pantalla (sin hacer nada). */
+export async function nextLabel(screen: PartyScreen): Promise<string> {
+  switch (screen.type) {
+    case 'picker':
+      return `Presentar: ${screen.items[screen.chosen]?.title ?? ''}`;
+    case 'category':
+      return screen.step === 'intro' ? 'Mostrar nominados' : screen.step === 'nominees' ? 'Revelar resultados' : 'Siguiente premio o juego';
+    case 'question':
+      return screen.step === 'intro' ? 'Revelar resultados' : 'Siguiente premio o juego';
+    case 'round': {
+      const r = await game.get(screen.roundId);
+      if (!r) return 'Siguiente';
+      return r.status === 'open' ? 'Cerrar respuestas' : r.status === 'closed' ? 'Revelar la respuesta' : 'Ver tabla de puntos';
+    }
+    case 'game': {
+      const c = await gameControl(screen.gameId).catch(() => null);
+      if (!c || c.status === 'finished') return 'Ver tabla de puntos';
+      return (c.actions.find((a) => a.primary) ?? c.actions[0])?.label ?? 'Siguiente';
+    }
+    case 'final':
+      return 'La fiesta terminó';
+    default:
+      return 'Siguiente premio o juego';
+  }
+}
+
+/** Avanza un paso. */
+export async function advance() {
+  const s = await state.get();
+  if (!s.partyUnlocked) throw new ApiError(400, 'Primero abre la fiesta');
+  const screen = s.screen;
+
+  switch (screen.type) {
+    case 'picker': {
+      const item = screen.items[screen.chosen];
+      if (!item) return nextItem();
+      return applyScreen(
+        item.kind === 'category' ? { type: 'category', categoryId: item.id, step: 'intro' } : { type: 'question', questionId: item.id, step: 'intro' },
+      );
+    }
+    case 'category':
+      if (screen.step === 'intro') return applyScreen({ ...screen, step: 'nominees' });
+      if (screen.step === 'nominees') {
+        await applyScreen({ ...screen, step: 'results' });
+        return afterReveal();
+      }
+      return nextItem();
+    case 'question':
+      if (screen.step === 'intro') {
+        await applyScreen({ ...screen, step: 'results' });
+        return afterReveal();
+      }
+      return nextItem();
+    case 'round': {
+      const r = await game.get(screen.roundId);
+      if (!r || r.status === 'revealed') return afterGame();
+      return game.setStatus(r.id, r.status === 'open' ? 'closed' : 'revealed');
+    }
+    case 'game': {
+      const c = await gameControl(screen.gameId).catch(() => null);
+      if (!c || c.status === 'finished') return afterGame();
+      const action = c.actions.find((a) => a.primary) ?? c.actions[0];
+      if (action) return gameAction(screen.gameId, action.key);
+      return afterGame();
+    }
+    case 'final':
+      throw new ApiError(400, 'La fiesta ya terminó');
+    default:
+      return nextItem();
+  }
+}
+
+/** Abre la fiesta: libera los celulares y muestra la sala de espera. */
+export async function startParty() {
+  await state.setUnlocked(true);
+  await scheduleNext();
+  await setSinceGame(0);
+  await applyScreen({ type: 'lobby' });
+  // Si hay API key de Claude, el panel genera las sorpresas en segundo plano.
+  const ai = await getAiSettings();
+  return { needsAi: ai.enabled && hasApiKey() };
+}

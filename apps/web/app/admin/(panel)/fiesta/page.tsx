@@ -15,6 +15,7 @@ import {
   type ScreenData,
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
+import { AutoPilot } from '@/components/admin/AutoPilot';
 import { GamesControl } from '@/components/admin/GamesControl';
 import { Badge, Button, Card, cn, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
@@ -183,11 +184,17 @@ export default function PartyControl() {
           <Badge tone="green">📱 {screen.data.participants} en la sala</Badge>
         </div>
         {!screen.data.state.partyUnlocked && (
-          <p className="text-xs text-amber-300">⚠️ La fiesta sigue bloqueada: los celulares no pueden entrar. Libérala en Resumen.</p>
+          <p className="text-xs text-amber-300">La fiesta sigue bloqueada: ábrela con el botón de abajo.</p>
         )}
       </div>
       {error && <Notice tone="red">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
+
+      <AutoPilot onChanged={() => void Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload(), ai.reload()])} />
+
+      <details className="group">
+        <summary className="cursor-pointer text-sm font-bold text-white/50">Control manual (por si quieres elegir tú)</summary>
+        <div className="mt-4 space-y-6">
 
       {ai.data && (
         <Card className={cn('flex flex-wrap items-center gap-3', ai.data.due && 'bg-fuchsia-500/20 ring-2 ring-fuchsia-400')}>
@@ -393,6 +400,9 @@ export default function PartyControl() {
         })}
         {rounds.data?.length === 0 && <p className="text-white/50">Aún no hay rondas.</p>}
       </div>
+
+        </div>
+      </details>
 
       <div className="border-t border-white/10 pt-6">
         <Button

@@ -1,0 +1,136 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { PartyScreen } from '@fw/shared';
+import { api, useApi } from '@/lib/client';
+import { Button, Card, Field, Notice, Select, Toggle } from '../ui';
+
+interface AutoData {
+  unlocked: boolean;
+  screen: PartyScreen;
+  label: string;
+  settings: { gameEvery: number; include: 'all' | 'categories' | 'questions'; leaderboardAfterGame: boolean };
+}
+
+/**
+ * Modo automático: abrir la fiesta y avanzar con un solo botón (o con la barra espaciadora,
+ * la flecha → o el control de presentaciones). La app elige premios al azar e intercala juegos.
+ */
+export function AutoPilot({ onChanged }: { onChanged: () => void }) {
+  const { data, reload } = useApi<AutoData>('/api/admin/auto', { loginPath: '/admin/login', refresh: 2500 });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const busyRef = useRef(false);
+
+  async function run(action: 'start' | 'next') {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api<{ needsAi: boolean }>('/api/admin/auto', { body: { action } });
+      if (r.needsAi) {
+        setMsg({ text: 'Fiesta abierta. Claude está preparando las sorpresas en segundo plano…', ok: true });
+        void api<{ count: number }>('/api/admin/ai/generate', { body: { party: true } })
+          .then((x) => setMsg({ text: `${x.count} sorpresas de Claude listas.`, ok: true }))
+          .catch((e) => setMsg({ text: `No se pudieron generar las sorpresas: ${(e as Error).message}`, ok: false }));
+      }
+    } catch (e) {
+      setMsg({ text: (e as Error).message, ok: false });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      await reload();
+      onChanged();
+    }
+  }
+
+  // Atajos: espacio, flecha derecha o "página siguiente" (lo que mandan los controles de presentaciones).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (!data?.unlocked) return;
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        void run('next');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.unlocked]);
+
+  async function save(patch: Partial<AutoData['settings']>) {
+    await api('/api/admin/auto', { method: 'PUT', body: patch }).catch((e) => setMsg({ text: (e as Error).message, ok: false }));
+    await reload();
+  }
+
+  if (!data) return null;
+  const finished = data.screen.type === 'final';
+
+  return (
+    <Card className="space-y-4 ring-2 ring-[#1ED760]/60">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#1ED760]">Modo automático</p>
+          <p className="text-sm text-white/60">
+            {data.unlocked
+              ? 'Solo toca Siguiente (o la barra espaciadora / flecha →). Premios al azar con juegos intercalados.'
+              : 'Abre la fiesta: los celulares entran a la sala de espera y la tele la muestra.'}
+          </p>
+        </div>
+        <button type="button" className="text-xs font-bold text-white/50 underline" onClick={() => setShowSettings((x) => !x)}>
+          {showSettings ? 'Ocultar ajustes' : 'Ajustes'}
+        </button>
+      </div>
+
+      {data.unlocked ? (
+        <Button size="lg" className="w-full py-6 text-xl" disabled={busy || finished} onClick={() => run('next')}>
+          {busy ? 'Avanzando…' : finished ? 'La fiesta terminó' : `Siguiente ▶  ${data.label}`}
+        </Button>
+      ) : (
+        <Button
+          size="lg"
+          className="w-full py-6 text-xl"
+          disabled={busy}
+          onClick={() => {
+            if (confirm('¿Abrir la fiesta? Se cierran votos, nominaciones, apuestas y respuestas, y todos entran a la sala.')) void run('start');
+          }}
+        >
+          {busy ? 'Abriendo…' : '🎉 Abrir la fiesta'}
+        </Button>
+      )}
+
+      {msg && <Notice tone={msg.ok ? 'green' : 'red'}>{msg.text}</Notice>}
+
+      {showSettings && (
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="Un juego cada…">
+            <Select value={data.settings.gameEvery} onChange={(e) => save({ gameEvery: Number(e.target.value) })}>
+              <option value={0}>Sin juegos</option>
+              {[2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} premios
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Qué se revela">
+            <Select value={data.settings.include} onChange={(e) => save({ include: e.target.value as AutoData['settings']['include'] })}>
+              <option value="all">Categorías y Mis números</option>
+              <option value="categories">Solo categorías</option>
+              <option value="questions">Solo Mis números</option>
+            </Select>
+          </Field>
+          <Toggle
+            checked={data.settings.leaderboardAfterGame}
+            onChange={(x) => save({ leaderboardAfterGame: x })}
+            label="Tabla de puntos después de cada juego"
+          />
+        </div>
+      )}
+    </Card>
+  );
+}

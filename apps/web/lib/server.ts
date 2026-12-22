@@ -408,9 +408,9 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
 }
 
 /** Elige al azar la siguiente categoría y la anima en la tele (ruleta o tragamonedas). */
-export async function startPicker(style: PickerStyle, include: 'all' | 'categories' | 'questions' = 'all') {
-  // Cada 3-4 categorías, en vez de girar aparece una sorpresa de Claude.
-  if (await surpriseDue()) {
+export async function startPicker(style: PickerStyle, include: 'all' | 'categories' | 'questions' = 'all', opts: { surprises?: boolean } = {}) {
+  // Cada 3-4 categorías, en vez de girar aparece una sorpresa de Claude (el modo automático las maneja aparte).
+  if (opts.surprises !== false && (await surpriseDue())) {
     const round = await launchSurprise();
     if (round) return { chosen: null, surprise: round.prompt };
   }
