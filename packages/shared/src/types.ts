@@ -134,6 +134,8 @@ export interface Category {
   createdAt: string;
   /** evento de PRUEBA (se borra después; los integrantes no lo ven) */
   isDemo?: boolean;
+  /** cuándo se reveló en la fiesta */
+  revealedAt?: string | null;
 }
 
 export type CategoryInput = Omit<Category, 'id' | 'createdAt'>;
@@ -351,6 +353,8 @@ export type PartyPhoneData =
       revealed: { id: number; title: string; emoji: string }[];
       final: FinalRow | null;
       game: PhoneGame | null;
+      /** logro que conseguí justo ahora (con lo que está en pantalla) */
+      achievement: AchievementView | null;
     };
 
 export type ScreenView =
@@ -364,8 +368,17 @@ export type ScreenView =
       voters: number;
       comments: CommentItem[];
       reveal: RevealInfo | null;
+      /** logros que se consiguieron justo con esta revelación */
+      achievements: AchievementView[];
     }
-  | { type: 'question'; step: 'intro' | 'results'; question: ProfileQuestion; rows: QuestionRow[]; reveal: RevealInfo | null }
+  | {
+      type: 'question';
+      step: 'intro' | 'results';
+      question: ProfileQuestion;
+      rows: QuestionRow[];
+      reveal: RevealInfo | null;
+      achievements: AchievementView[];
+    }
   | { type: 'lobby'; participants: Participant[] }
   | { type: 'final'; rows: FinalRow[]; awards: FinalAward[] }
   | { type: 'preparing'; aiName: string }
@@ -421,6 +434,8 @@ export interface FinalRow {
   surprises: number;
   /** cosas que nominó (en categorías de cosas) */
   nominations: number;
+  /** votos que recibió como candidato (en lo revelado) */
+  votesReceived: number;
   total: number;
   rank: number;
 }
@@ -470,6 +485,7 @@ export interface ProfileQuestion {
   inParty: boolean;
   /** pregunta de PRUEBA (se borra después; los integrantes no la ven) */
   isDemo?: boolean;
+  revealedAt?: string | null;
   createdAt: string;
 }
 
@@ -679,3 +695,13 @@ export interface GuessWhoPhone {
 export type GameTvView = GuessWhoTv;
 export type PhoneGame = GuessWhoPhone;
 
+
+// ───────────────────────── Logros ─────────────────────────
+
+export interface AchievementView {
+  key: string;
+  icon: string;
+  title: string;
+  description: string;
+  members: Member[];
+}

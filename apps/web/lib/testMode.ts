@@ -1,4 +1,4 @@
-import { db, game, party, partyGames, settings, state } from '@fw/db';
+import { achievements, db, game, party, partyGames, settings, state } from '@fw/db';
 
 /**
  * Modo prueba: la fiesta se abre SOLO para algunos integrantes (los "testers").
@@ -67,6 +67,7 @@ export async function endTest() {
   if (!(await state.get()).partyUnlocked) {
     await db()`update categories set phase = 'voting' where phase = 'revealed'`;
     await db()`update profile_questions set phase = 'open' where phase = 'revealed'`;
+    await achievements.clear();
   }
   for (const id of t.roundIds) await game.requeue(id);
   for (const id of t.gameIds) await partyGames.remove(id);

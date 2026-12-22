@@ -1,5 +1,6 @@
 // Lógica de negocio del servidor que combina varias consultas.
 import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { achievementsAt, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
 import { FINAL_SHOW_SECONDS } from './finalShow';
@@ -32,6 +33,7 @@ import {
   type FinalRow,
   type ScreenView,
   type VoteRow,
+  type AchievementView,
 } from '@fw/shared';
 import type { z } from 'zod';
 import { getAiSettings, getNextAt, revealedCount, scheduleNext, surpriseDue } from './ai';
@@ -168,7 +170,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     partyGames.winners(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0 });
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
   const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
     const row = st.get(id);
@@ -187,6 +189,11 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     for (const b of catBets) add(b.memberId, topIds.has(b.choice) ? 'betsWon' : 'betsLost');
     for (const n of noms) if (topIds.has(n.optionId)) add(n.memberId, 'nominationsWon');
     for (const v of vs) if (topIds.has(v.optionId) && votedForWinner(c.mode, v.value)) add(v.memberId, 'votesWithWinner');
+    // Votos recibidos como candidato (para la mención "El más votado")
+    for (const v of vs) {
+      const opt = opts.find((o) => o.id === v.optionId);
+      if (opt?.memberId && votedForWinner(c.mode, v.value)) add(opt.memberId, 'votesReceived');
+    }
   }
 
   for (const q of questions.filter((x) => x.phase === 'revealed' && x.kind === 'number')) {
@@ -470,14 +477,20 @@ export async function applyScreen(screen: PartyScreen) {
     const c = await categories.get(screen.categoryId);
     if (!c) throw new ApiError(404, 'Categoría no encontrada');
     if (screen.step === 'results') {
-      if (c.phase !== 'revealed') await categories.setPhase(c.id, 'revealed');
+      if (c.phase !== 'revealed') {
+        await categories.setPhase(c.id, 'revealed');
+        await evaluateAchievements({ kind: 'category', id: c.id });
+      }
       await game.revealPredictionsFor(c.id);
     }
   }
   if (screen.type === 'question') {
     const q = await profile.getQuestion(screen.questionId);
     if (!q) throw new ApiError(404, 'Pregunta no encontrada');
-    if (screen.step === 'results' && q.phase !== 'revealed') await profile.setPhase(q.id, 'revealed');
+    if (screen.step === 'results' && q.phase !== 'revealed') {
+      await profile.setPhase(q.id, 'revealed');
+      await evaluateAchievements({ kind: 'question', id: q.id });
+    }
   }
   if (screen.type === 'round' && !(await game.get(screen.roundId))) throw new ApiError(404, 'Ronda no encontrada');
   if (screen.type === 'game' && !(await partyGames.get(screen.gameId))) throw new ApiError(404, 'Juego no encontrado');
@@ -505,11 +518,13 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const r = await categoryResults(c);
       const cm = await comments.list(c.id, 12);
       let reveal: RevealInfo | null = null;
+      let earned: AchievementView[] = [];
       if (screen.step === 'results') {
         const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
         reveal = revealFor(c, r.results, r.voters, await bets.listForTarget('category', c.id), people);
+        earned = await achievementsAt({ kind: 'category', id: c.id }, people);
       }
-      return { type: 'category', step: screen.step, category: c, ...r, comments: cm, reveal };
+      return { type: 'category', step: screen.step, category: c, ...r, comments: cm, reveal, achievements: earned };
     }
     case 'question': {
       const q = await profile.getQuestion(screen.questionId);
@@ -517,7 +532,8 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
       const rows = questionRowsFrom(q, await profile.answersFor(q.id), people);
       const reveal = screen.step === 'results' ? questionReveal(q, rows, await bets.listForTarget('question', q.id), people) : null;
-      return { type: 'question', step: screen.step, question: q, rows, reveal };
+      const earned = screen.step === 'results' ? await achievementsAt({ kind: 'question', id: q.id }, people) : [];
+      return { type: 'question', step: screen.step, question: q, rows, reveal, achievements: earned };
     }
     case 'round': {
       const round = await game.get(screen.roundId);
@@ -581,6 +597,13 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
   let topResults: Extract<PartyPhoneData, { unlocked: true }>['topResults'] = null;
   let phoneGame: Extract<PartyPhoneData, { unlocked: true }>['game'] = null;
+  let achievement: AchievementView | null = null;
+  // ¿Conseguí un logro justo con este resultado?
+  if ((screen.type === 'category' || screen.type === 'question') && screen.step === 'results') {
+    const ref = screen.type === 'category' ? { kind: 'category' as const, id: screen.categoryId } : { kind: 'question' as const, id: screen.questionId };
+    const mineNow = await achievementsAt(ref, new Map([[me.id, me]]));
+    achievement = mineNow.find((a) => a.members.length > 0) ?? null;
+  }
 
   if (screen.type === 'round') {
     const [r, myAnswer] = await Promise.all([game.get(screen.roundId), game.myAnswer(screen.roundId, me.id)]);
@@ -650,6 +673,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     // En el celular, el resultado final aparece recién cuando termina el show de la tele (no adelantamos al ganador).
     final: screen.type === 'final' && Date.now() - Date.parse(s.updatedAt) > FINAL_SHOW_SECONDS * 1000 ? mine : null,
     game: phoneGame,
+    achievement,
   };
 }
 

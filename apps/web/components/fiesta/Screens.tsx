@@ -18,6 +18,7 @@ import {
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
+import { AchievementToast } from './AchievementToast';
 import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
 import { cn } from '../ui';
@@ -373,6 +374,7 @@ function Results({ view }: { view: CategoryView }) {
         {style === 'podium' && <PodiumReveal results={view.results} />}
       </div>
       {done && view.reveal && <RevealPanel reveal={view.reveal} />}
+      <AchievementToast list={view.achievements ?? []} t={t} from={REVEAL_DURATION[style] + 4} />
     </Stage>
   );
 }
@@ -638,6 +640,7 @@ function QuestionResults({ view }: { view: QuestionView }) {
         />
       </div>
       {t > 6 && view.reveal && <RevealPanel reveal={view.reveal} />}
+      <AchievementToast list={view.achievements ?? []} t={t} from={10} />
     </Stage>
   );
 }

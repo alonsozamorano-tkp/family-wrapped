@@ -198,6 +198,59 @@ function Oscars({ rows, t }: { rows: FinalRow[]; t: number }) {
   );
 }
 
+// ───────────────────────── Menciones honoríficas ─────────────────────────
+
+/** Ícono de premio (medalla con cinta). */
+function AwardIcon({ className = 'h-7 w-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path d="M8 2h3l1.2 5H9.4L8 2Zm8 0h-3l-1.2 5h2.8L16 2Z" fill="#F037A5" />
+      <circle cx="12" cy="14.5" r="6.5" fill="#F5C542" />
+      <circle cx="12" cy="14.5" r="4.3" fill="none" stroke="#7A5A10" strokeWidth="1.2" />
+      <path d="m12 11.8.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3.9-1.8Z" fill="#7A5A10" />
+    </svg>
+  );
+}
+
+const MENTIONS: { key: keyof FinalRow; title: string; unit: string }[] = [
+  { key: 'betsWon', title: 'Rey de las apuestas', unit: 'apuestas ganadas' },
+  { key: 'votesReceived', title: 'La persona más votada', unit: 'votos recibidos' },
+  { key: 'surprises', title: 'Mente brillante', unit: 'sorpresas acertadas' },
+  { key: 'nominationsWon', title: 'Ojo de águila', unit: 'nominaciones ganadoras' },
+];
+
+function HonorableMentions({ rows, from, t }: { rows: FinalRow[]; from: number; t: number }) {
+  if (t < from) return null;
+  const list = MENTIONS.flatMap((m) => {
+    const max = Math.max(0, ...rows.map((r) => Number(r[m.key])));
+    if (max <= 0) return [];
+    return [{ ...m, max, people: rows.filter((r) => Number(r[m.key]) === max) }];
+  });
+  if (!list.length) return null;
+  return (
+    <div className="z-10 w-full max-w-6xl">
+      <p className="mb-3 text-sm font-extrabold uppercase tracking-[0.3em] text-white/50">Menciones honoríficas</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {list.map((m, i) => (
+          <div key={m.key} className="anim-rise flex items-center gap-3 rounded-[16px] border border-[#F5C542]/30 bg-white/[0.05] px-4 py-2.5 text-left" style={{ animationDelay: `${i * 0.35}s` }}>
+            <AwardIcon />
+            <div>
+              <p className="text-sm font-black text-[#F5C542]">{m.title}</p>
+              <p className="flex items-center gap-1.5 text-base font-bold">
+                {m.people.slice(0, 3).map((p) => (
+                  <Avatar key={p.id} emoji={p.emoji} color={p.color} photo={p.photoUrl} size={24} />
+                ))}
+                <span className="truncate">{m.people.map((p) => p.name.split(' ')[0]).join(', ')}</span>
+                <span className="text-xs font-semibold text-white/50">· {m.max} {m.unit}</span>
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ───────────────────────── 3) El ganador con sus puntos ─────────────────────────
 
 function CountUp({ value, t, from = 0.8, dur = 2.2 }: { value: number; t: number; from?: number; dur?: number }) {
@@ -225,12 +278,12 @@ function Winner({ rows, t }: { rows: FinalRow[]; t: number }) {
       <div className="anim-pop z-10 flex items-center gap-8">
         {winners.map((x) => (
           <div key={x.id} className="flex flex-col items-center gap-4">
-            <Avatar emoji={x.emoji} color={x.color} photo={x.photoUrl} size={winners.length > 1 ? 200 : 280} className="anim-glow" />
+            <Avatar emoji={x.emoji} color={x.color} photo={x.photoUrl} size={winners.length > 1 ? 170 : 220} className="anim-glow" />
             <p className="text-6xl font-black">{x.name}</p>
           </div>
         ))}
       </div>
-      <p className="z-10 text-9xl font-black tabular-nums text-[#1ED760]">
+      <p className="z-10 text-8xl font-black tabular-nums text-[#1ED760]">
         <CountUp value={best} t={t} />
         <span className="ml-3 text-4xl text-white/70">puntos</span>
       </p>
@@ -245,6 +298,7 @@ function Winner({ rows, t }: { rows: FinalRow[]; t: number }) {
             ))}
         </div>
       )}
+      <HonorableMentions rows={rows} t={t} from={4.5} />
     </div>
   );
 }

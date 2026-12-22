@@ -103,6 +103,19 @@ export default function PlayPage() {
         </span>
       </div>
 
+      {data.achievement && (
+        <div className="anim-pop fw-anim-border-todo rounded-[22px] p-[3px]">
+          <div className="flex items-center gap-3 rounded-[19px] bg-black p-4">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#F5C542] text-3xl font-black text-black">{data.achievement.icon}</span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#CDF564]">¡Logro desbloqueado!</p>
+              <p className="text-xl font-black leading-tight">{data.achievement.title}</p>
+              <p className="text-sm text-white/60">{data.achievement.description}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {data.final ? (
         <FinalCard row={data.final} total={data.me.total} />
       ) : data.game ? (

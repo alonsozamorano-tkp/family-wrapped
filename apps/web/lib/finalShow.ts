@@ -5,7 +5,7 @@ export const FINAL_TIMES = {
   /** carrera + "¡Quedan 3!" */
   race: 22,
   oscars: 17,
-  winner: 11,
+  winner: 14,
 } as const;
 
 export const FINAL_SHOW_SECONDS = FINAL_TIMES.race + FINAL_TIMES.oscars + FINAL_TIMES.winner;
