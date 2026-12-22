@@ -5,11 +5,33 @@ import { canVoteFor, type OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { OptionVisual } from '../Avatar';
 import { Button, cn, Notice } from '../ui';
+import { BetStrip, useCategoryBet } from '../BetStrip';
 import type { ModeProps } from './types';
 
 const THRESHOLD = 90;
 
-export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModeProps) {
+export function SwipeMode({
+  category,
+  options,
+  myVotes,
+  meId,
+  onSaved,
+  myBet = null,
+  betsOpen = false,
+}: ModeProps & { myBet?: number | null; betsOpen?: boolean }) {
+  const { bet, placeBet, busy: betBusy, error: betError } = useCategoryBet(category.id, myBet);
+  const betOption = options.find((o) => o.id === bet);
+  const betBar = <BetStrip option={betOption} betsOpen={betsOpen} busy={betBusy} onClear={() => placeBet(null)} hint="Toca “Apostar a que gana” en un candidato. Si aciertas, +1 punto." />;
+  /** Botón explícito: apuesta por ESTE candidato (no es un voto). */
+  const betButton = (o: OptionItem, small = false) =>
+    betsOpen &&
+    (bet === o.id ? (
+      <span className={cn('rounded-lg bg-[#F037A5] px-2.5 py-1 font-extrabold text-black', small ? 'text-[11px]' : 'text-xs')}>Tu apuesta</span>
+    ) : (
+      <Button size="sm" variant="secondary" disabled={betBusy} onClick={() => placeBet(o.id)}>
+        {small ? 'Apostar' : `Apostar a que gana ${o.label}`}
+      </Button>
+    ));
   const eligible = useMemo(() => options.filter((o) => canVoteFor(category, o, meId)), [options, category, meId]);
   const [decided, setDecided] = useState<Map<number, number>>(() => new Map(myVotes.map((v) => [v.optionId, v.value])));
   const [dx, setDx] = useState(0);
@@ -70,6 +92,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
     const likes = eligible.filter((o) => decided.get(o.id) === 1);
     return (
       <div className="space-y-4">
+        {betBar}
         <Notice>
           ¡Listo! Te gustaron {likes.length} de {eligible.length}. Toca una opción para cambiar tu decisión.
         </Notice>
@@ -77,17 +100,18 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
           {eligible.map((o) => {
             const liked = decided.get(o.id) === 1;
             return (
-              <li key={o.id}>
-                <button onClick={() => flip(o.id)} className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.06] p-3 text-left">
+              <li key={o.id} className="flex items-center gap-2 rounded-[14px] bg-white/[0.06] p-2.5">
+                <button onClick={() => flip(o.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <OptionVisual option={o} size={44} />
                   <span className="flex-1 truncate font-bold">{o.label}</span>
                   <span className="text-2xl">{liked ? '❤️' : '✖️'}</span>
                 </button>
+                {betButton(o, true)}
               </li>
             );
           })}
         </ul>
-        {error && <Notice tone="red">{error}</Notice>}
+        {(error || betError) && <Notice tone="red">{error ?? betError}</Notice>}
         <Button variant="secondary" className="w-full" onClick={restart}>
           Volver a empezar
         </Button>
@@ -102,6 +126,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
 
   return (
     <div className="space-y-5">
+      {betBar}
       <p className="text-center text-sm text-white/50">
         {eligible.length - queue.length + 1} de {eligible.length}
       </p>
@@ -170,7 +195,8 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
           ❤️
         </button>
       </div>
-      {error && <Notice tone="red">{error}</Notice>}
+      {betsOpen && <div className="flex justify-center">{betButton(current)}</div>}
+      {(error || betError) && <Notice tone="red">{error ?? betError}</Notice>}
     </div>
   );
 }

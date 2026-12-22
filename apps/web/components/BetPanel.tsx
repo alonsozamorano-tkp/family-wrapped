@@ -108,24 +108,25 @@ export function BetPanel({
 
       {open && !locked && (
         <div className="mt-3 space-y-3">
-          <div className="grid grid-cols-4 gap-2">
+          <p className="text-xs text-white/55">Elige quién crees que gana (esto no es tu voto):</p>
+          <div className="grid grid-cols-2 gap-2">
             {candidates.map((c) => (
               <button
                 key={c.id}
                 disabled={busy}
                 onClick={() => choose(c.id)}
                 className={cn(
-                  'flex flex-col items-center gap-1 rounded-xl p-2 text-[11px] font-semibold transition active:scale-95',
+                  'flex items-center gap-2 rounded-[14px] p-2 text-left text-sm font-bold transition active:scale-95',
                   bet === c.id ? 'fw-b-selected' : 'fw-b-secondary',
                 )}
               >
                 {c.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.imageUrl} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                  <img src={c.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
                 ) : (
-                  <Avatar emoji={c.emoji} color={c.color} photo={c.photo} name={c.label} size={36} />
+                  <Avatar emoji={c.emoji} color={c.color} photo={c.photo} name={c.label} size={40} />
                 )}
-                <span className="line-clamp-2 leading-tight">{c.label}</span>
+                <span className="line-clamp-2 min-w-0 leading-tight">{c.label}</span>
               </button>
             ))}
           </div>

@@ -74,6 +74,10 @@ export default function CategoryPage() {
                 onSaved={reload}
               />
             </div>
+          ) : category.mode === 'swipe' && open ? (
+            <div className="mt-4">
+              <SwipeMode key={`swipe-${data.myBet}`} {...modeProps} myBet={data.myBet} betsOpen={!data.betsLocked} />
+            </div>
           ) : (
             <div className="mt-4 space-y-6">
               <BetPanel
@@ -85,7 +89,6 @@ export default function CategoryPage() {
                 candidates={options.map((o) => ({ id: o.id, label: o.label, emoji: o.memberEmoji, color: o.memberColor, photo: o.memberPhoto, imageUrl: o.imageUrl }))}
               />
               {open && category.mode === 'ranking' && <RankingMode key={`ranking-${options.length}`} {...modeProps} />}
-              {open && category.mode === 'swipe' && <SwipeMode key="swipe" {...modeProps} />}
               {open && category.mode === 'rating' && <RatingMode key="rating" {...modeProps} />}
             </div>
           )}

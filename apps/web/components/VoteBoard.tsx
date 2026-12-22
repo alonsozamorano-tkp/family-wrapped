@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { canVoteFor, type Category, type OptionItem, type VoteRow } from '@fw/shared';
 import { api } from '@/lib/client';
-import { Avatar } from './Avatar';
+import { BetStrip, useCategoryBet } from './BetStrip';
 import { CandidateCard } from './CandidateCard';
 import { Badge, Button, cn, Notice } from './ui';
 
@@ -35,9 +35,12 @@ export function VoteBoard({
   onSaved: () => void;
 }) {
   const [voted, setVoted] = useState<number[]>(() => myVotes.map((v) => v.optionId));
-  const [bet, setBet] = useState<number | null>(myBet);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const betState = useCategoryBet(category.id, myBet);
+  const { bet, placeBet } = betState;
+  const [voteBusy, setBusy] = useState(false);
+  const [voteError, setError] = useState<string | null>(null);
+  const busy = voteBusy || betState.busy;
+  const error = voteError ?? betState.error;
   const max = category.maxVotes;
 
   const byId = new Map(options.map((o) => [o.id, o]));
@@ -69,22 +72,6 @@ export function VoteBoard({
       return;
     }
     return saveVotes([...voted, id]);
-  }
-
-  async function placeBet(id: number | null) {
-    setBusy(true);
-    setError(null);
-    const previous = bet;
-    setBet(id);
-    try {
-      if (id === null) await api('/api/bets', { method: 'DELETE', body: { targetKind: 'category', targetId: category.id } });
-      else await api('/api/bets', { body: { targetKind: 'category', targetId: category.id, choice: id } });
-    } catch (e) {
-      setBet(previous);
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
   }
 
   const betBadge = (o: OptionItem) => bet === o.id && <Badge tone="red">Tu apuesta</Badge>;
@@ -126,34 +113,7 @@ export function VoteBoard({
       </section>
 
       {/* Tu apuesta */}
-      <section className="flex items-center gap-3 rounded-[20px] bg-[#121212] p-3.5">
-        {betOption ? (
-          betOption.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={betOption.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-[12px] object-cover" />
-          ) : (
-            <Avatar emoji={betOption.memberEmoji} color={betOption.memberColor} photo={betOption.memberPhoto} name={betOption.label} size={48} />
-          )
-        ) : (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border-2 border-dashed border-[#F037A5]/50 text-xl font-black text-[#F037A5]">
-            ?
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-[#F037A5]">Tu apuesta</p>
-          <p className="truncate text-sm font-bold">
-            {betOption ? `Crees que gana ${betOption.label}` : betsOpen ? '¿Quién crees que gana?' : 'No apostaste'}
-          </p>
-          <p className="text-xs text-white/50">
-            {betsOpen ? 'Toca “Apostar” en un candidato. Si aciertas, +1 punto en la fiesta.' : 'Las apuestas se cerraron.'}
-          </p>
-        </div>
-        {betsOpen && betOption && (
-          <button type="button" disabled={busy} onClick={() => placeBet(null)} className="shrink-0 text-xs text-white/50 underline">
-            Quitar
-          </button>
-        )}
-      </section>
+      <BetStrip option={betOption} betsOpen={betsOpen} busy={busy} onClear={() => placeBet(null)} />
 
       {error && <Notice tone="red">{error}</Notice>}
 
