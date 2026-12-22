@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { MODE_INFO, PHASE_INFO, SECTION_INFO, type CategoryDetail } from '@fw/shared';
+import { canNominate, MODE_INFO, SECTION_INFO, STAGE_INFO, stageOf, type CategoryDetail } from '@fw/shared';
 import { BetPanel } from '@/components/BetPanel';
 import { Comments } from '@/components/Comments';
 import { RankingMode } from '@/components/modes/RankingMode';
@@ -22,27 +22,26 @@ export default function CategoryPage() {
 
   const { category, options, myVotes, myNominations, me } = data;
   const mode = MODE_INFO[category.mode];
+  const revealed = category.phase === 'revealed';
+  const stage = stageOf(data.betsLocked);
+  const open = stage === 'pre' && !revealed;
+  const nominable = canNominate(category);
   const modeProps = { category, options, myVotes, meId: me.id, onSaved: reload };
 
   return (
     <main>
       <BackLink href={category.section === 'family' ? '/mas-probable' : '/inicio'} />
       <header className="mb-6 mt-4">
-        <span className="text-6xl">{category.emoji}</span>
         <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight">{category.title}</h1>
         {category.description && <p className="mt-2 text-white/60">{category.description}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{SECTION_INFO[category.section].emoji} {SECTION_INFO[category.section].label}</Badge>
-          <Badge tone="blue">{PHASE_INFO[category.phase].label}</Badge>
-          {category.phase === 'voting' && (
-            <Badge>
-              {mode.emoji} {mode.label} · {mode.help}
-            </Badge>
-          )}
+          <Badge>{SECTION_INFO[category.section].label}</Badge>
+          <Badge tone={revealed ? 'blue' : open ? 'green' : 'default'}>{revealed ? 'Revelada' : STAGE_INFO[stage].label}</Badge>
+          {open && <Badge>{mode.label} · {mode.help}</Badge>}
         </div>
       </header>
 
-      {category.phase !== 'revealed' && (
+      {!revealed && (
         <div className="mb-6">
           <BetPanel
             key={`${category.id}-${data.myBet}`}
@@ -55,28 +54,42 @@ export default function CategoryPage() {
         </div>
       )}
 
-      {category.phase === 'nominating' && (
-        <NominatePanel category={category} options={options} myNominations={myNominations} onChange={reload} />
+      {open && (
+        <div className="space-y-8">
+          {nominable && (
+            <section className="space-y-3">
+              <h2 className="text-xl font-black">Nomina</h2>
+              <NominatePanel category={category} options={options} myNominations={myNominations} onChange={reload} />
+            </section>
+          )}
+          <section className="space-y-3">
+            {nominable && <h2 className="text-xl font-black">Vota</h2>}
+            {nominable && options.length > 0 && (
+              <p className="text-sm text-white/55">Pueden seguir llegando nominaciones: vuelve antes de la fiesta para ver las nuevas.</p>
+            )}
+            {options.length === 0 ? (
+              <Notice>Todavía no hay nominaciones. ¡Sé el primero en nominar!</Notice>
+            ) : (
+              <>
+                {/* key: si el admin cambia el modo, el componente se reinicia */}
+                {category.mode === 'vote' && <VoteMode key="vote" {...modeProps} />}
+                {category.mode === 'ranking' && <RankingMode key={`ranking-${options.length}`} {...modeProps} />}
+                {category.mode === 'swipe' && <SwipeMode key="swipe" {...modeProps} />}
+                {category.mode === 'rating' && <RatingMode key="rating" {...modeProps} />}
+              </>
+            )}
+          </section>
+        </div>
       )}
 
-      {category.phase === 'voting' && (
-        <>
-          {/* key: si el admin cambia el modo, el componente se reinicia */}
-          {category.mode === 'vote' && <VoteMode key="vote" {...modeProps} />}
-          {category.mode === 'ranking' && <RankingMode key="ranking" {...modeProps} />}
-          {category.mode === 'swipe' && <SwipeMode key="swipe" {...modeProps} />}
-          {category.mode === 'rating' && <RatingMode key="rating" {...modeProps} />}
-        </>
-      )}
-
-      {category.phase === 'closed' && (
+      {!open && !revealed && (
         <Notice>
-          🔒 La votación está cerrada. {myVotes.length > 0 ? 'Tus votos quedaron guardados. ' : ''}Los resultados se revelan en
-          la fiesta.
+          Empezó la fiesta: esta categoría está cerrada. {myVotes.length > 0 ? 'Tus votos quedaron guardados. ' : ''}Los resultados
+          se revelan en la pantalla de la fiesta.
         </Notice>
       )}
 
-      {category.phase === 'revealed' && data.results && <ResultsList results={data.results} voters={data.voters} />}
+      {revealed && data.results && <ResultsList results={data.results} voters={data.voters} />}
 
       {category.allowComments && <Comments categoryId={category.id} meId={me.id} options={options} />}
     </main>

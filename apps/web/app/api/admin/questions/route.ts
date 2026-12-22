@@ -10,5 +10,5 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req) => {
   await requireAdmin();
-  return profile.createQuestion(await readBody(req, questionInputSchema));
+  return profile.createQuestion({ ...(await readBody(req, questionInputSchema)), phase: 'open' });
 });

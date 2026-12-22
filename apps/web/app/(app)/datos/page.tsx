@@ -38,7 +38,7 @@ export default function MyDataPage() {
     setDraft((d) => ({ ...d, [id]: { ...(d[id] ?? { num: '', text: '' }), ...patch } }));
   };
   const changed = data.questions.filter(
-    (q) => q.phase === 'open' && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
+    (q) => !data.betsLocked && q.phase !== 'revealed' && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
   );
   const answered = data.questions.filter((q) => (saved[q.id]?.num ?? '') !== '' || (saved[q.id]?.text ?? '').trim() !== '').length;
 
@@ -92,7 +92,7 @@ export default function MyDataPage() {
 
       {data.questions.map((q) => {
         const d = draft[q.id] ?? { num: '', text: '' };
-        const open = q.phase === 'open';
+        const open = !data.betsLocked && q.phase !== 'revealed';
         return (
           <section key={q.id} className="space-y-3 rounded-2xl bg-white/[0.06] p-4">
             <div className="flex items-start justify-between gap-2">

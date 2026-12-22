@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { QUESTION_PHASE_INFO, type AdminMemberDetail, type MemberPhotoItem } from '@fw/shared';
+import { type AdminMemberDetail, type MemberPhotoItem } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { ImageUpload } from '@/components/ImageUpload';
 import { PhotoGallery } from '@/components/PhotoGallery';
@@ -164,7 +164,7 @@ export default function AdminMemberPage() {
             <div key={q.id} className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-white/85">{q.prompt}</span>
-                <Badge>{QUESTION_PHASE_INFO[q.phase]?.label ?? q.phase}</Badge>
+                {q.phase === 'revealed' && <Badge tone="blue">Revelada</Badge>}
               </div>
               {q.kind === 'number' && (
                 <div className="flex items-center gap-2">

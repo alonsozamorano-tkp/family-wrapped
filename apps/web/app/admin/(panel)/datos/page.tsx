@@ -4,14 +4,11 @@ import { useState } from 'react';
 import {
   QUESTION_KIND_INFO,
   QUESTION_KINDS,
-  QUESTION_PHASE_INFO,
-  QUESTION_PHASES,
   type AdminQuestion,
   type MemberPublic,
   type ProfileAnswer,
   type ProfileQuestionInput,
   type QuestionKind,
-  type QuestionPhase,
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select } from '@/components/ui';
@@ -99,15 +96,6 @@ function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQu
             <Input value={choicesText} onChange={(e) => setChoicesText(e.target.value)} placeholder="Sí, No, Tal vez" />
           </Field>
         )}
-        <Field label="Estado">
-          <Select value={v.phase} onChange={(e) => setV({ ...v, phase: e.target.value as QuestionPhase })}>
-            {QUESTION_PHASES.map((p) => (
-              <option key={p} value={p}>
-                {QUESTION_PHASE_INFO[p].label}
-              </option>
-            ))}
-          </Select>
-        </Field>
         <Field label="Orden">
           <Input type="number" value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: Number(e.target.value) || 0 })} />
         </Field>
@@ -168,7 +156,7 @@ export default function AdminData() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 font-bold">{q.prompt}</span>
               <Badge>{QUESTION_KIND_INFO[q.kind].label}</Badge>
-              <Badge tone={q.phase === 'open' ? 'green' : q.phase === 'revealed' ? 'blue' : 'default'}>{QUESTION_PHASE_INFO[q.phase].label}</Badge>
+              {q.phase === 'revealed' && <Badge tone="blue">Revelada</Badge>}
               <span className="text-sm text-white/60">
                 {q.answerCount} resp.{q.kind === 'number' ? ` · 🎰 ${q.betCount}` : ''}
               </span>

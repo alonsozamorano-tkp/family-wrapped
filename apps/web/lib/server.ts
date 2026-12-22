@@ -44,15 +44,30 @@ const toMember = (m: MemberPublic | Member): Member => ({ id: m.id, name: m.name
 
 // ───────────── Categorías ─────────────
 
-/** Las categorías "Más probable que" siempre son: integrantes, sin nominaciones, un voto por persona. */
+/**
+ * Reglas fijas:
+ * - Categorías de integrantes: toda la familia es candidata, nadie nomina.
+ * - Categorías de cosas: la familia nomina.
+ * - "Más probable que": integrantes, un voto por persona.
+ * - La fase no se elige: queda activa ('voting') hasta revelarse en la fiesta.
+ */
 export function normalizeCategory<T extends Partial<CategoryInput>>(input: T, current?: Category): T {
   const section = input.section ?? current?.section;
-  if (section !== 'family') return input;
-  return { ...input, optionKind: 'member', membersCanNominate: false, mode: 'vote', maxVotes: 1 };
+  const out: T = section === 'family' ? { ...input, optionKind: 'member', mode: 'vote', maxVotes: 1 } : { ...input };
+  const kind = out.optionKind ?? current?.optionKind;
+  if (kind) out.membersCanNominate = kind === 'text';
+  if (out.phase !== undefined && out.phase !== 'revealed') out.phase = 'voting';
+  return out;
 }
 
+/** En las categorías de integrantes, todos quedan como candidatos. */
 export async function ensureFamilyOptions(category: Category) {
-  if (category.section === 'family') await options.addAllMembers(category.id);
+  if (category.optionKind === 'member') await options.addAllMembers(category.id);
+}
+
+/** Antes de la fiesta todo está abierto; al liberarla, se cierra solo. */
+export async function assertPreParty(what: string) {
+  if ((await state.get()).partyUnlocked) throw new ApiError(400, `${what} se cerraron: ya empezó la fiesta`);
 }
 
 // ───────────── Resultados ─────────────
@@ -244,7 +259,8 @@ export function finalAwards(rows: FinalRow[]): FinalAward[] {
 // ───────────── Votos ─────────────
 
 export async function submitVotes(category: Category, me: Member, raw: unknown) {
-  if (category.phase !== 'voting') throw new ApiError(400, 'Esta categoría no está abierta para votar');
+  if (category.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
+  await assertPreParty('Las votaciones');
   const opts = await options.list(category.id);
   const eligible = new Set(opts.filter((o) => canVoteFor(category, o, me.id)).map((o) => o.id));
 
@@ -283,13 +299,13 @@ export async function placeBet(me: Member, kind: 'category' | 'question', target
   if (await betsLocked()) throw new ApiError(400, 'Las apuestas se cerraron: ya empezó la fiesta 🎉');
   if (kind === 'category') {
     const c = await categories.get(targetId);
-    if (!c || c.phase === 'draft') throw new ApiError(404, 'Categoría no encontrada');
+    if (!c) throw new ApiError(404, 'Categoría no encontrada');
     if (c.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
     const opts = await options.list(c.id);
     if (!opts.some((o) => o.id === choice)) throw new ApiError(400, 'Ese candidato no existe en esta categoría');
   } else {
     const q = await profile.getQuestion(targetId);
-    if (!q || q.phase === 'draft') throw new ApiError(404, 'Pregunta no encontrada');
+    if (!q) throw new ApiError(404, 'Pregunta no encontrada');
     if (q.kind !== 'number') throw new ApiError(400, 'En esta pregunta no se apuesta');
     if (q.phase === 'revealed') throw new ApiError(400, 'Esta pregunta ya se reveló');
     if (!(await members.get(choice))) throw new ApiError(400, 'Esa persona no existe');
@@ -374,7 +390,7 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
   const items: PickItem[] = [];
   if (include !== 'questions') {
     for (const c of await categories.listAll()) {
-      if (c.phase === 'draft' || c.phase === 'revealed') continue;
+      if (c.phase === 'revealed') continue;
       items.push({ kind: 'category', id: c.id, title: c.title, emoji: c.emoji });
     }
   }

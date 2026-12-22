@@ -3,24 +3,24 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
-import { MODE_INFO, type CategoryWithStatus, type HomeData } from '@fw/shared';
+import { canNominate, MODE_INFO, type CategoryWithStatus, type HomeData } from '@fw/shared';
 import { CategoryCard, TitleLabel } from '@/components/CategoryCard';
 import { Countdown } from '@/components/Countdown';
 import { Badge, cn, ErrorBox, Loading, SectionTitle } from '@/components/ui';
 import { useApi } from '@/lib/client';
 import { formatDate } from '@/lib/format';
 
+/** Listo = ya votó (y, si es de cosas, también nominó). */
 function isDone(c: CategoryWithStatus) {
-  if (c.phase === 'nominating') return c.myNominations > 0 || !c.membersCanNominate;
-  if (c.phase === 'voting') {
-    if (c.mode === 'swipe' || c.mode === 'rating') return c.eligibleCount > 0 && c.myVotes >= c.eligibleCount;
-    return c.myVotes > 0;
-  }
-  return false;
+  if (c.phase === 'revealed') return false;
+  if (canNominate(c) && c.myNominations === 0) return false;
+  if (c.mode === 'swipe' || c.mode === 'rating') return c.eligibleCount > 0 && c.myVotes >= c.eligibleCount;
+  return c.myVotes > 0;
 }
 
 function Tile({ c, betsLocked }: { c: CategoryWithStatus; betsLocked: boolean }) {
-  const done = isDone(c);
+  const open = !betsLocked && c.phase !== 'revealed';
+  const done = open && isDone(c);
   const mode = MODE_INFO[c.mode];
   return (
     <CategoryCard
@@ -31,11 +31,11 @@ function Tile({ c, betsLocked }: { c: CategoryWithStatus; betsLocked: boolean })
       dimmed={done}
       topLeft={
         <>
-          {c.phase === 'nominating' && <Badge tone="amber">Para nominar</Badge>}
-          {c.phase === 'voting' && <Badge tone="amber">{mode.label}</Badge>}
-          {c.phase === 'closed' && <Badge>Cerrada</Badge>}
+          {open && canNominate(c) && c.myNominations === 0 && <Badge tone="amber">Nomina y vota</Badge>}
+          {open && !done && !(canNominate(c) && c.myNominations === 0) && <Badge tone="amber">{mode.label}</Badge>}
+          {!open && c.phase !== 'revealed' && <Badge>Cerrada</Badge>}
           {done && <Badge tone="green">Listo</Badge>}
-          {c.phase !== 'revealed' && !betsLocked && c.myBet && <Badge tone="red">Apostaste</Badge>}
+          {open && c.myBet && <Badge tone="red">Apostaste</Badge>}
         </>
       }
     />
@@ -95,16 +95,17 @@ export default function HomePage() {
 
   const awards = data.categories.filter((c) => c.section === 'awards');
   const family = data.categories.filter((c) => c.section === 'family');
-  const familyOpen = family.filter((c) => c.phase === 'voting');
+  const preParty = !data.party.unlocked;
+  const familyOpen = preParty ? family.filter((c) => c.phase !== 'revealed') : [];
   const familyDone = familyOpen.filter((c) => c.myVotes > 0).length;
 
-  const by = (phase: CategoryWithStatus['phase']) => awards.filter((c) => c.phase === phase);
-  const nominating = by('nominating');
-  const voting = by('voting');
-  const closed = by('closed');
+  // Pre-fiesta: todo abierto. Post-fiesta: cerradas hasta que se revelan en la tele.
+  const active = awards.filter((c) => c.phase !== 'revealed');
+  const open = preParty ? active : [];
+  const closed = preParty ? [] : active;
   const revealed = data.categories.filter((c) => c.phase === 'revealed');
 
-  const pendingAwards = [...nominating, ...voting].filter((c) => !isDone(c)).length;
+  const pendingAwards = open.filter((c) => !isDone(c)).length;
   const pending =
     pendingAwards + (familyOpen.length - familyDone) + (data.data.total - data.data.done) + (data.musicDone ? 0 : 1);
   const bettable = data.categories.filter((c) => c.phase !== 'revealed' && c.optionCount > 0);
@@ -165,20 +166,10 @@ export default function HomePage() {
         />
       </div>
 
-      {nominating.length > 0 && (
-        <Group title="Premios · para nominar">
+      {open.length > 0 && (
+        <Group title="Premios">
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-1">
-            {nominating.map((c) => (
-              <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
-            ))}
-          </div>
-        </Group>
-      )}
-
-      {voting.length > 0 && (
-        <Group title="Premios · para votar">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-1">
-            {voting.map((c) => (
+            {open.map((c) => (
               <Tile key={c.id} c={c} betsLocked={data.betsLocked} />
             ))}
           </div>

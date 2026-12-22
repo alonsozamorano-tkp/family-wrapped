@@ -45,7 +45,7 @@ export async function addMemberToFamilyCategories(memberId: number) {
   await db()`
     insert into options (category_id, label, member_id)
     select c.id, m.name, m.id from categories c, members m
-    where c.section = 'family' and m.id = ${memberId}
+    where c.option_kind = 'member' and m.id = ${memberId}
     on conflict (category_id, member_id) do nothing`;
 }
 

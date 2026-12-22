@@ -61,9 +61,6 @@ export async function setPhase(id: number, phase: CategoryPhase) {
 }
 
 /** Cierra todo lo que esté en nominación o votación (se usa al liberar la fiesta). */
-export async function closeAllOpen() {
-  await db()`update categories set phase = 'closed' where phase in ('nominating', 'voting')`;
-}
 
 export async function remove(id: number) {
   await db()`delete from bets where target_kind = 'category' and target_id = ${id}`;

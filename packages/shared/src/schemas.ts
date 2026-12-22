@@ -81,7 +81,7 @@ export const categoryInputSchema = z.object({
   emoji: z.string().trim().min(1).max(16),
   section: z.enum(CATEGORY_SECTIONS),
   mode: z.enum(CATEGORY_MODES),
-  phase: z.enum(CATEGORY_PHASES),
+  phase: z.enum(CATEGORY_PHASES).default('voting'),
   optionKind: z.enum(OPTION_KINDS),
   membersCanNominate: z.boolean(),
   maxNominations: z.number().int().min(1).max(20),
@@ -90,7 +90,8 @@ export const categoryInputSchema = z.object({
   allowComments: z.boolean(),
   sortOrder: z.number().int(),
 });
-export const categoryPatchSchema = categoryInputSchema.partial();
+// La fase ya no se edita a mano (cambia sola con la fiesta).
+export const categoryPatchSchema = categoryInputSchema.omit({ phase: true }).partial();
 
 export const optionInputSchema = z.union([
   z.object({ allMembers: z.literal(true) }),
@@ -140,7 +141,6 @@ export const answerSchema = z.object({ roundId: id, choice: z.number().int().min
 export const categoryBulkSchema = z.object({
   section: z.enum(CATEGORY_SECTIONS),
   titles: z.array(z.string().trim().min(1).max(80)).min(1).max(100),
-  phase: z.enum(CATEGORY_PHASES),
 });
 
 export const betSchema = z.object({
@@ -171,10 +171,10 @@ export const questionInputSchema = z.object({
   kind: z.enum(QUESTION_KINDS),
   unit: text(30),
   choices: z.array(z.string().trim().min(1).max(60)).max(12),
-  phase: z.enum(QUESTION_PHASES),
+  phase: z.enum(QUESTION_PHASES).default('open'),
   sortOrder: z.number().int(),
 });
-export const questionPatchSchema = questionInputSchema.partial();
+export const questionPatchSchema = questionInputSchema.omit({ phase: true }).partial();
 
 export const pickerSchema = z.object({
   style: z.enum(['wheel', 'slot']),

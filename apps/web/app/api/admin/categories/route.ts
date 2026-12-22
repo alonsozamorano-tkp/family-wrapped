@@ -11,7 +11,7 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req) => {
   await requireAdmin();
-  const c = await categories.create(normalizeCategory(await readBody(req, categoryInputSchema)));
+  const c = await categories.create(normalizeCategory({ ...(await readBody(req, categoryInputSchema)), phase: 'voting' }));
   await ensureFamilyOptions(c);
   return c;
 });

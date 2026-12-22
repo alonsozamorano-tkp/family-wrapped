@@ -7,7 +7,7 @@ import { ensureFamilyOptions, normalizeCategory } from '@/lib/server';
 /** Crea varias categorías de una vez (una por línea). Pensado para "¿Quién es más probable que…?". */
 export const POST = handler(async (req) => {
   await requireAdmin();
-  const { section, titles, phase } = await readBody(req, categoryBulkSchema);
+  const { section, titles } = await readBody(req, categoryBulkSchema);
   let order = await categories.nextSortOrder();
   const created = [];
   for (const raw of titles) {
@@ -19,9 +19,9 @@ export const POST = handler(async (req) => {
       emoji: section === 'family' ? '🤔' : '🏆',
       section,
       mode: 'vote',
-      phase,
+      phase: 'voting',
       optionKind: 'member',
-      membersCanNominate: section !== 'family',
+      membersCanNominate: false,
       maxNominations: 3,
       maxVotes: 1,
       allowSelfVote: section === 'family',

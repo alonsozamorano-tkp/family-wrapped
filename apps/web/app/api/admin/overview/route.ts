@@ -35,8 +35,9 @@ export const GET = handler(async (): Promise<AdminOverview> => {
         optionCount: part.optionCounts.find((o) => o.categoryId === c.id)?.n ?? 0,
         voters: voters.size,
         nominators: nominators.size,
-        missingVoters: c.phase === 'voting' ? missing(voters) : [],
-        missingNominators: c.phase === 'nominating' ? missing(nominators) : [],
+        optionKind: c.optionKind,
+        missingVoters: !s.partyUnlocked && c.phase !== 'revealed' ? missing(voters) : [],
+        missingNominators: !s.partyUnlocked && c.phase !== 'revealed' && c.optionKind === 'text' ? missing(nominators) : [],
       };
     }),
     music: {

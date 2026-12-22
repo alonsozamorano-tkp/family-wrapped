@@ -8,7 +8,7 @@ export const GET = handler(async (_req, ctx: IdCtx): Promise<CategoryDetail> => 
   const me = await requireMember();
   const id = await idParam(ctx);
   const category = await categories.get(id);
-  if (!category || category.phase === 'draft') notFound('Categoría no encontrada');
+  if (!category) notFound('Categoría no encontrada');
 
   const [myVotes, myNominations, myBet, s] = await Promise.all([
     votes.mine(id, me.id),

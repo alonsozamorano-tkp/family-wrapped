@@ -396,6 +396,15 @@ export default function PartyControl() {
         >
           Vaciar sala de espera
         </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (confirm('¿Dejar todas las categorías y preguntas sin revelar otra vez? (después del ensayo; no borra votos ni apuestas)'))
+              void run(() => api('/api/admin/reveals-reset', { method: 'POST' }));
+          }}
+        >
+          Deshacer revelaciones del ensayo
+        </Button>
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CATEGORY_MODES, CATEGORY_PHASES, CATEGORY_SECTIONS, MODE_INFO, PHASE_INFO, SECTION_INFO, type CategoryInput } from '@fw/shared';
+import { CATEGORY_MODES, CATEGORY_SECTIONS, MODE_INFO, SECTION_INFO, type CategoryInput } from '@fw/shared';
 import { Button, cn, Field, Input, Notice, Select, Textarea, Toggle } from '../ui';
 
 export const EMPTY_CATEGORY: CategoryInput = {
@@ -10,9 +10,9 @@ export const EMPTY_CATEGORY: CategoryInput = {
   emoji: '🏆',
   section: 'awards',
   mode: 'vote',
-  phase: 'draft',
+  phase: 'voting',
   optionKind: 'member',
-  membersCanNominate: true,
+  membersCanNominate: false,
   maxNominations: 3,
   maxVotes: 1,
   allowSelfVote: false,
@@ -120,32 +120,29 @@ export function CategoryForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Fase" hint={PHASE_INFO[v.phase].help}>
-          <Select value={v.phase} onChange={(e) => set('phase', e.target.value as CategoryInput['phase'])}>
-            {CATEGORY_PHASES.map((p) => (
-              <option key={p} value={p}>
-                {PHASE_INFO[p].label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={family ? 'Candidatos' : '¿Qué se nomina?'}>
-          <Select disabled={family} value={v.optionKind} onChange={(e) => set('optionKind', e.target.value as CategoryInput['optionKind'])}>
+        <Field
+          label="Candidatos"
+          hint={
+            v.optionKind === 'member'
+              ? 'Toda la familia queda como candidata automáticamente (sin nominaciones).'
+              : 'La familia nomina las cosas antes de la fiesta; tú también puedes agregar opciones.'
+          }
+        >
+          <Select
+            disabled={family}
+            value={v.optionKind}
+            onChange={(e) => {
+              const kind = e.target.value as CategoryInput['optionKind'];
+              setV((x) => ({ ...x, optionKind: kind, membersCanNominate: kind === 'text' }));
+            }}
+          >
             <option value="member">Integrantes de la familia</option>
-            <option value="text">Cosas (texto libre, con foto opcional)</option>
+            <option value="text">Cosas que nomina la familia (texto, con foto opcional)</option>
           </Select>
         </Field>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        {!family && (
-        <Toggle
-          checked={v.membersCanNominate}
-          onChange={(x) => set('membersCanNominate', x)}
-          label="La familia puede nominar"
-          hint="Si no, solo tú agregas las opciones"
-        />
-        )}
         <Toggle checked={v.allowComments} onChange={(x) => set('allowComments', x)} label="Permitir comentarios" />
         {v.optionKind === 'member' && (
           <Toggle
@@ -157,7 +154,7 @@ export function CategoryForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        {v.membersCanNominate && !family && (
+        {v.optionKind === 'text' && !family && (
           <Field label="Nominaciones por persona">
             <Input type="number" min={1} max={20} value={v.maxNominations} onChange={(e) => set('maxNominations', Number(e.target.value) || 1)} />
           </Field>

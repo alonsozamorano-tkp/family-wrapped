@@ -2,15 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { MODE_INFO, PHASE_INFO, type AdminOverview } from '@fw/shared';
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, SectionTitle, Toggle } from '@/components/ui';
+import { MODE_INFO, STAGE_INFO, stageOf, type AdminOverview } from '@fw/shared';
+import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, SectionTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 import { formatDate, toLocalInput } from '@/lib/format';
 
 export default function AdminHome() {
   const { data, error, reload } = useApi<AdminOverview>('/api/admin/overview', { refresh: 10000, loginPath: '/admin/login' });
   const [partyAt, setPartyAt] = useState('');
-  const [closeVoting, setCloseVoting] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,7 +53,7 @@ export default function AdminHome() {
               size="lg"
               onClick={async () => {
                 if (!confirm('¿Liberar el modo fiesta para todos?')) return;
-                await patchState({ partyUnlocked: true, closeVoting }, '¡Fiesta liberada! 🎉');
+                await patchState({ partyUnlocked: true }, '¡Fiesta liberada! 🎉');
                 if (data.ai.enabled && data.ai.hasKey) {
                   setMsg('✨ Preparando la fiesta: Claude está generando las preguntas sorpresa (puede tardar hasta un minuto)…');
                   try {
@@ -73,12 +72,9 @@ export default function AdminHome() {
         </div>
         {!unlocked && (
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <Toggle
-              checked={closeVoting}
-              onChange={setCloseVoting}
-              label="Cerrar votaciones al liberar"
-              hint="Pasa a 'Cerrada' todo lo que esté en nominación o votación"
-            />
+            <p className="text-sm text-white/60">
+              Al liberar la fiesta todo pasa solo a <b>Post-fiesta</b>: se cierran nominaciones, votos, apuestas y respuestas.
+            </p>
             <div className="flex items-end gap-2">
               <Field label="Fecha y hora de la fiesta">
                 <Input type="datetime-local" value={partyAt} onChange={(e) => setPartyAt(e.target.value)} />
@@ -120,10 +116,11 @@ export default function AdminHome() {
           {data.music.missing.length > 0 && <p className="mt-1 text-xs text-amber-300">Faltan: {data.music.missing.join(', ')}</p>}
         </Card>
         <Card>
-          <p className="text-sm text-white/50">Categorías activas</p>
+          <p className="text-sm text-white/50">Categorías · {STAGE_INFO[stageOf(unlocked)].label}</p>
           <p className="text-3xl font-black">
-            {data.categories.filter((c) => c.phase === 'nominating' || c.phase === 'voting').length}
+            {unlocked ? `${data.categories.filter((c) => c.phase === 'revealed').length}/${data.categories.length}` : data.categories.length}
           </p>
+          {unlocked && <p className="text-xs text-white/40">reveladas en la fiesta</p>}
           <Link href="/admin/categorias" className="text-xs text-[#1ED760]">
             Administrar →
           </Link>
@@ -133,27 +130,29 @@ export default function AdminHome() {
       <SectionTitle>Participación</SectionTitle>
       <div className="space-y-2">
         {data.categories.map((c) => {
-          const count = c.phase === 'nominating' ? c.nominators : c.voters;
-          const missing = c.phase === 'nominating' ? c.missingNominators : c.missingVoters;
           return (
             <Card key={c.id} className="flex flex-wrap items-center gap-3">
               <span className="text-2xl">{c.emoji}</span>
               <Link href={`/admin/categorias/${c.id}`} className="min-w-0 flex-1 font-bold hover:underline">
                 {c.title}
               </Link>
-              <Badge tone={c.phase === 'voting' ? 'green' : c.phase === 'nominating' ? 'blue' : 'default'}>
-                {PHASE_INFO[c.phase].label}
+              <Badge tone={c.phase === 'revealed' ? 'blue' : unlocked ? 'default' : 'green'}>
+                {c.phase === 'revealed' ? 'Revelada' : STAGE_INFO[stageOf(unlocked)].label}
               </Badge>
               <Badge>
                 {MODE_INFO[c.mode].emoji} {MODE_INFO[c.mode].label}
               </Badge>
               <span className="text-sm text-white/60">{c.optionCount} opciones</span>
-              {(c.phase === 'nominating' || c.phase === 'voting') && (
+              {c.optionKind === 'text' && (
                 <span className="text-sm font-bold">
-                  {count}/{data.memberCount} {c.phase === 'nominating' ? 'nominaron' : 'votaron'}
+                  {c.nominators}/{data.memberCount} nominaron
                 </span>
               )}
-              {missing.length > 0 && <p className="w-full text-xs text-amber-300/80">Faltan: {missing.join(', ')}</p>}
+              <span className="text-sm font-bold">
+                {c.voters}/{data.memberCount} votaron
+              </span>
+              {c.missingNominators.length > 0 && <p className="w-full text-xs text-amber-300/80">Faltan por nominar: {c.missingNominators.join(', ')}</p>}
+              {c.missingVoters.length > 0 && <p className="w-full text-xs text-amber-300/80">Faltan por votar: {c.missingVoters.join(', ')}</p>}
             </Card>
           );
         })}

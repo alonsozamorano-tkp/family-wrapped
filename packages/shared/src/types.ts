@@ -49,13 +49,20 @@ export const MODE_INFO: Record<CategoryMode, { label: string; emoji: string; hel
   rating: { label: 'Estrellas', emoji: '⭐', help: 'Ponle de 1 a 5 estrellas a cada opción.' },
 };
 
-export const PHASE_INFO: Record<CategoryPhase, { label: string; help: string }> = {
-  draft: { label: 'Borrador', help: 'Solo la ve el admin.' },
-  nominating: { label: 'Nominaciones', help: 'La familia propone candidatos.' },
-  voting: { label: 'Votación', help: 'La familia vota.' },
-  closed: { label: 'Cerrada', help: 'Votos guardados; resultados en la fiesta.' },
-  revealed: { label: 'Revelada', help: 'Resultados visibles para todos.' },
+/**
+ * Solo hay dos etapas y cambian solas al liberar la fiesta:
+ * - Pre-fiesta: se nomina (en categorías de cosas), se vota y se apuesta en todo.
+ * - Post-fiesta: todo cerrado; los resultados se van revelando en la pantalla de la fiesta.
+ * (En la BD, phase = 'revealed' marca lo que ya se mostró en la fiesta.)
+ */
+export type Stage = 'pre' | 'post';
+export const stageOf = (partyUnlocked: boolean): Stage => (partyUnlocked ? 'post' : 'pre');
+export const STAGE_INFO: Record<Stage, { label: string; help: string }> = {
+  pre: { label: 'Pre-fiesta', help: 'Abierta: se puede nominar, votar y apostar.' },
+  post: { label: 'Post-fiesta', help: 'Cerrada: los resultados se revelan en la fiesta.' },
 };
+/** En las categorías de integrantes toda la familia es candidata; solo se nomina en las de cosas. */
+export const canNominate = (c: { optionKind: OptionKind }) => c.optionKind === 'text';
 
 // ───────────────────────── Entidades ─────────────────────────
 
@@ -485,6 +492,7 @@ export interface AdminCategorySummary {
   emoji: string;
   mode: CategoryMode;
   phase: CategoryPhase;
+  optionKind: OptionKind;
   optionCount: number;
   voters: number;
   nominators: number;

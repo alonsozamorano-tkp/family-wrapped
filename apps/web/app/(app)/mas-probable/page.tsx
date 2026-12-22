@@ -19,7 +19,7 @@ export default function FamilyDeckPage() {
   // Al cargar, partimos en la primera pregunta sin responder.
   useEffect(() => {
     if (!data || index !== null) return;
-    const first = data.items.findIndex((it) => it.category.phase === 'voting' && it.myVote === null);
+    const first = data.items.findIndex((it) => !data.betsLocked && it.category.phase !== 'revealed' && it.myVote === null);
     setIndex(first === -1 ? 0 : first);
   }, [data, index]);
 
@@ -38,6 +38,7 @@ export default function FamilyDeckPage() {
 
   const item: FamilyDeckItem = items[Math.min(index, items.length - 1)]!;
   const c = item.category;
+  const open = !data.betsLocked && c.phase !== 'revealed';
   const myVote = votes[c.id] !== undefined ? votes[c.id]! : item.myVote;
   const answered = items.filter((it) => (votes[it.category.id] !== undefined ? votes[it.category.id] : it.myVote) !== null).length;
   const memberOf = (optionId: number | null) =>
@@ -48,7 +49,7 @@ export default function FamilyDeckPage() {
 
   async function vote(memberId: number) {
     const optionId = item.optionByMember[memberId];
-    if (!optionId || c.phase !== 'voting') return;
+    if (!optionId || !open) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -89,8 +90,8 @@ export default function FamilyDeckPage() {
         </h1>
         {c.description && <p className="mt-1 text-sm text-white/60">{c.description}</p>}
 
-        {c.phase !== 'voting' && (
-          <p className="mt-3 text-sm text-white/60">{c.phase === 'revealed' ? '🏆 Resultado revelado' : '🔒 Votación cerrada'}</p>
+        {!open && (
+          <p className="mt-3 text-sm text-white/60">{c.phase === 'revealed' ? 'Resultado revelado' : 'Empezó la fiesta: votación cerrada'}</p>
         )}
 
         <div className="mt-4 grid grid-cols-4 gap-2">
@@ -99,12 +100,12 @@ export default function FamilyDeckPage() {
             return (
               <button
                 key={m.id}
-                disabled={busy || c.phase !== 'voting' || !item.optionByMember[m.id]}
+                disabled={busy || !open || !item.optionByMember[m.id]}
                 onClick={() => vote(m.id)}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-xl p-2 text-[11px] font-semibold transition active:scale-95',
                   active ? 'bg-fuchsia-400 text-black' : 'bg-white/5',
-                  c.phase !== 'voting' && !active && 'opacity-40',
+                  !open && !active && 'opacity-40',
                 )}
               >
                 <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={42} />
@@ -113,7 +114,7 @@ export default function FamilyDeckPage() {
             );
           })}
         </div>
-        {votedMember && c.phase === 'voting' && <p className="mt-3 text-center text-xs text-white/50">Voto guardado. Toca otra persona para cambiarlo.</p>}
+        {votedMember && open && <p className="mt-3 text-center text-xs text-white/50">Voto guardado. Toca otra persona para cambiarlo.</p>}
       </div>
 
       <BetPanel

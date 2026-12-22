@@ -46,9 +46,6 @@ export async function setPhase(id: number, phase: QuestionPhase) {
   await db()`update profile_questions set phase = ${phase} where id = ${id}`;
 }
 
-export async function closeAllOpen() {
-  await db()`update profile_questions set phase = 'closed' where phase = 'open'`;
-}
 
 export async function removeQuestion(id: number) {
   await db()`delete from bets where target_kind = 'question' and target_id = ${id}`;

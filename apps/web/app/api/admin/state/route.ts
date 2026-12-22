@@ -1,4 +1,4 @@
-import { categories, profile, state } from '@fw/db';
+import { state } from '@fw/db';
 import { statePatchSchema } from '@fw/shared';
 import { scheduleNext } from '@/lib/ai';
 import { ApiError, handler, readBody } from '@/lib/api';
@@ -14,10 +14,6 @@ export const PATCH = handler(async (req) => {
     await state.setPartyAt(body.partyAt);
   }
   if (body.partyUnlocked !== undefined) {
-    if (body.partyUnlocked && body.closeVoting) {
-      await categories.closeAllOpen();
-      await profile.closeAllOpen();
-    }
     await state.setUnlocked(body.partyUnlocked);
     if (body.partyUnlocked) await scheduleNext();
   }

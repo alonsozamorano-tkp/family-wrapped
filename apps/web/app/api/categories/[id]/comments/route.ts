@@ -6,7 +6,7 @@ import { requireMember } from '@/lib/auth';
 async function loadCategory(ctx: IdCtx) {
   const id = await idParam(ctx);
   const category = await categories.get(id);
-  if (!category || category.phase === 'draft') notFound('Categoría no encontrada');
+  if (!category) notFound('Categoría no encontrada');
   return category;
 }
 

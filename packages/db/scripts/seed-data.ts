@@ -27,7 +27,7 @@ export const PARTY_AT = '2026-12-24T21:00:00-03:00';
 
 const base: Omit<CategoryInput, 'title' | 'description' | 'emoji' | 'mode' | 'optionKind' | 'sortOrder'> = {
   section: 'awards',
-  phase: 'draft',
+  phase: 'voting',
   membersCanNominate: true,
   maxNominations: 3,
   maxVotes: 1,

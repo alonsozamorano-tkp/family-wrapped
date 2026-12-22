@@ -3,18 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import {
-  CATEGORY_PHASES,
-  CATEGORY_SECTIONS,
-  MODE_INFO,
-  PHASE_INFO,
-  SECTION_INFO,
-  type Category,
-  type CategoryPhase,
-  type CategorySection,
-} from '@fw/shared';
+import { CATEGORY_SECTIONS, MODE_INFO, SECTION_INFO, type Category, type CategorySection } from '@fw/shared';
 import { CategoryForm, EMPTY_CATEGORY } from '@/components/admin/CategoryForm';
-import { Button, Card, ErrorBox, Field, Loading, Notice, SectionTitle, Select, Textarea } from '@/components/ui';
+import { Badge, Button, Card, ErrorBox, Field, Loading, Notice, SectionTitle, Textarea } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
 const FAMILY_EXAMPLES = `Se quedaría dormido en su propio matrimonio
@@ -29,18 +20,12 @@ export default function AdminCategories() {
   const { data, error, reload } = useApi<Category[]>('/api/admin/categories', { loginPath: '/admin/login' });
   const [creating, setCreating] = useState<CategorySection | null>(null);
   const [bulk, setBulk] = useState('');
-  const [bulkPhase, setBulkPhase] = useState<CategoryPhase>('voting');
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-
-  async function setPhase(id: number, phase: CategoryPhase) {
-    await api(`/api/admin/categories/${id}`, { method: 'PATCH', body: { phase } }).catch((e) => alert((e as Error).message));
-    await reload();
-  }
 
   async function createBulk() {
     const titles = bulk.split('\n').map((t) => t.trim()).filter(Boolean);
     try {
-      const r = await api<{ created: number }>('/api/admin/categories/bulk', { body: { section: 'family', titles, phase: bulkPhase } });
+      const r = await api<{ created: number }>('/api/admin/categories/bulk', { body: { section: 'family', titles } });
       setBulk('');
       setMsg({ text: `Se crearon ${r.created} preguntas`, ok: true });
       await reload();
@@ -56,8 +41,9 @@ export default function AdminCategories() {
     <main className="space-y-6">
       <h1 className="text-3xl font-black">Categorías</h1>
       <p className="text-sm text-white/50">
-        Flujo: Borrador → Nominaciones → Votación → Cerrada → Revelada (lo último ocurre al mostrar los resultados en la fiesta). En
-        cada categoría la familia puede apostar quién gana hasta que liberes la fiesta.
+        Todas las categorías están en <b>Pre-fiesta</b> hasta que liberes la fiesta: se vota y se apuesta en todas, y en las
+        de cosas además se nomina. En las de integrantes toda la familia es candidata. Al liberar la fiesta pasan solas a{' '}
+        <b>Post-fiesta</b> (cerradas) y se marcan como reveladas cuando muestras sus resultados en la tele.
       </p>
       {msg && <Notice tone={msg.ok ? 'green' : 'red'}>{msg.text}</Notice>}
 
@@ -84,7 +70,7 @@ export default function AdminCategories() {
                     section,
                     sortOrder: data.length + 1,
                     ...(section === 'family'
-                      ? { emoji: '🤔', optionKind: 'member' as const, membersCanNominate: false, allowSelfVote: true, phase: 'voting' as const }
+                      ? { emoji: '🤔', optionKind: 'member' as const, membersCanNominate: false, allowSelfVote: true }
                       : {}),
                   }}
                   submitLabel="Crear"
@@ -102,12 +88,6 @@ export default function AdminCategories() {
                   <Textarea value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={FAMILY_EXAMPLES} className="min-h-32" />
                 </Field>
                 <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Crear en fase">
-                    <Select value={bulkPhase} onChange={(e) => setBulkPhase(e.target.value as CategoryPhase)} className="w-44">
-                      <option value="voting">Votación (abiertas)</option>
-                      <option value="draft">Borrador (ocultas)</option>
-                    </Select>
-                  </Field>
                   <Button disabled={!bulk.trim()} onClick={createBulk}>
                     Crear preguntas
                   </Button>
@@ -128,17 +108,11 @@ export default function AdminCategories() {
                     </Link>
                     {section === 'awards' && (
                       <p className="text-xs text-white/50">
-                        {MODE_INFO[c.mode].emoji} {MODE_INFO[c.mode].label} · {c.optionKind === 'member' ? 'Personas' : 'Contenido'}
+                        {MODE_INFO[c.mode].emoji} {MODE_INFO[c.mode].label} · {c.optionKind === 'member' ? 'Toda la familia es candidata' : 'Se nominan cosas'}
                       </p>
                     )}
                   </div>
-                  <Select value={c.phase} onChange={(e) => setPhase(c.id, e.target.value as CategoryPhase)} className="w-40 py-2 text-sm">
-                    {CATEGORY_PHASES.filter((p) => section === 'awards' || p !== 'nominating').map((p) => (
-                      <option key={p} value={p}>
-                        {PHASE_INFO[p].label}
-                      </option>
-                    ))}
-                  </Select>
+                  {c.phase === 'revealed' && <Badge tone="blue">Revelada</Badge>}
                   <Link href={`/admin/categorias/${c.id}`} className="text-sm font-bold text-[#1ED760]">
                     Editar →
                   </Link>
