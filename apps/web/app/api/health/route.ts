@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { connect } from 'node:net';
 import { createProbeClient, db, resetDb, stats } from '@fw/db';
+import { keyKind, storageKey } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -25,7 +26,13 @@ export async function GET(req: Request) {
         ? 'ok'
         : 'formato raro (debería ser https://xxxx.supabase.co)'
       : 'FALTA (fotos desactivadas)',
-    SUPABASE_SECRET_KEY: (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY) ? 'ok' : 'FALTA (fotos desactivadas)',
+    SUPABASE_SECRET_KEY: (() => {
+      const kind = keyKind(storageKey());
+      if (kind === 'secret' || kind === 'service_role') return `ok (${kind})`;
+      if (kind === 'falta') return 'FALTA (fotos desactivadas)';
+      if (kind === 'publishable' || kind === 'anon') return `ERROR: es la clave pública (${kind}); usa la secreta (sb_secret_…)`;
+      return 'formato desconocido: debería empezar con sb_secret_';
+    })(),
   };
   const network = await probeNetwork(process.env.DATABASE_URL);
   const started = Date.now();

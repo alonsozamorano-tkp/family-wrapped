@@ -5,10 +5,38 @@ export const BUCKET = 'images';
 const MAX_BYTES = 2 * 1024 * 1024;
 const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** Qué tipo de clave de Supabase es (sin mostrarla). Solo la secreta / service_role puede subir. */
+export function keyKind(key: string | undefined): 'secret' | 'publishable' | 'service_role' | 'anon' | 'desconocida' | 'falta' {
+  if (!key) return 'falta';
+  if (key.startsWith('sb_secret_')) return 'secret';
+  if (key.startsWith('sb_publishable_')) return 'publishable';
+  if (key.startsWith('eyJ')) {
+    try {
+      const payload = JSON.parse(Buffer.from(key.split('.')[1] ?? '', 'base64url').toString('utf8')) as { role?: string };
+      if (payload.role === 'service_role') return 'service_role';
+      if (payload.role === 'anon') return 'anon';
+    } catch {
+      /* no es un JWT válido */
+    }
+  }
+  return 'desconocida';
+}
+
+export function storageKey() {
+  return (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+}
+
 function config() {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const key = (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+  const key = storageKey();
   if (!url || !key) throw new ApiError(500, 'Faltan SUPABASE_URL y SUPABASE_SECRET_KEY en las variables de Vercel');
+  const kind = keyKind(key);
+  if (kind === 'publishable' || kind === 'anon') {
+    throw new ApiError(
+      500,
+      'SUPABASE_SECRET_KEY tiene la clave pública (publishable/anon). Pon la clave secreta: Supabase → Project Settings → API Keys → Secret keys (empieza con sb_secret_).',
+    );
+  }
   return { url, key };
 }
 
