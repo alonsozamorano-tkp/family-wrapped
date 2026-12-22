@@ -2,13 +2,16 @@ import { bets, categories, options, state, votes } from '@fw/db';
 import type { CategoryDetail } from '@fw/shared';
 import { handler, idParam, notFound, type IdCtx } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
+import { canSeeReveals, hideReveals } from '@/lib/testMode';
 import { categoryResults } from '@/lib/server';
 
 export const GET = handler(async (_req, ctx: IdCtx): Promise<CategoryDetail> => {
   const me = await requireMember();
   const id = await idParam(ctx);
-  const category = await categories.get(id);
-  if (!category) notFound('Categoría no encontrada');
+  const found = await categories.get(id);
+  if (!found) notFound('Categoría no encontrada');
+  // Durante una prueba, solo los testers ven lo revelado.
+  const category = hideReveals([found!], await canSeeReveals(me.id), 'voting')[0]!;
 
   const [myVotes, myNominations, myBet, s] = await Promise.all([
     votes.mine(id, me.id),

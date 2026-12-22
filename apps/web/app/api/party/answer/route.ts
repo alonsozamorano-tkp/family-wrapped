@@ -2,12 +2,13 @@ import { game, state } from '@fw/db';
 import { answerSchema } from '@fw/shared';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
+import { isTester } from '@/lib/testMode';
 
 export const POST = handler(async (req) => {
   const me = await requireMember();
   const { roundId, choice } = await readBody(req, answerSchema);
   const s = await state.get();
-  if (!s.partyUnlocked) throw new ApiError(400, 'La fiesta todavía no empieza');
+  if (!s.partyUnlocked && !(await isTester(me.id))) throw new ApiError(400, 'La fiesta todavía no empieza');
   const round = await game.get(roundId);
   if (!round) throw new ApiError(404, 'Ronda no encontrada');
   if (round.status !== 'open') throw new ApiError(400, 'Las respuestas ya se cerraron');

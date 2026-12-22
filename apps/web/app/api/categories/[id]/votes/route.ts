@@ -1,5 +1,5 @@
 import { categories, votes } from '@fw/db';
-import { ApiError, handler, idParam, notFound, type IdCtx } from '@/lib/api';
+import { handler, idParam, notFound, type IdCtx } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
 import { assertPreParty, submitVotes } from '@/lib/server';
 
@@ -24,7 +24,6 @@ export const DELETE = handler(async (_req, ctx: IdCtx) => {
   const id = await idParam(ctx);
   const category = await categories.get(id);
   if (!category) notFound('Categoría no encontrada');
-  if (category.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
   await assertPreParty('Las votaciones');
   await votes.clearMine(id, me.id);
   return { ok: true };

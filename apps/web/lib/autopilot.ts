@@ -4,6 +4,7 @@ import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
 import { gameAction, gameControl, listGames, startGame } from './games';
 import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
+import { getTest, startTest } from './testMode';
 
 /**
  * Modo automático de la fiesta: el admin solo toca "Siguiente".
@@ -117,7 +118,7 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
 /** Avanza un paso. */
 export async function advance() {
   const s = await state.get();
-  if (!s.partyUnlocked) throw new ApiError(400, 'Primero abre la fiesta');
+  if (!s.partyUnlocked && !(await getTest()).active) throw new ApiError(400, 'Primero abre la fiesta (o empieza una prueba)');
   const screen = s.screen;
 
   switch (screen.type) {
@@ -169,4 +170,11 @@ export async function startParty() {
   // Si hay API key de Claude, el panel genera las sorpresas en segundo plano.
   const ai = await getAiSettings();
   return { needsAi: ai.enabled && hasApiKey() };
+}
+
+/** Prueba: la fiesta se abre solo para estos integrantes (el resto sigue en pre-fiesta). */
+export async function startTestParty(memberIds: number[]) {
+  if ((await state.get()).partyUnlocked) throw new ApiError(400, 'La fiesta ya está abierta para todos');
+  await startTest(memberIds);
+  await applyScreen({ type: 'lobby' });
 }

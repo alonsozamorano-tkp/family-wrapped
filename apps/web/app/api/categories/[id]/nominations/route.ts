@@ -10,7 +10,6 @@ export const POST = handler(async (req, ctx: IdCtx) => {
   const category = await categories.get(id);
   if (!category) notFound('Categoría no encontrada');
   await assertPreParty('Las nominaciones');
-  if (category.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
   if (category.optionKind === 'member') throw new ApiError(400, 'En esta categoría toda la familia ya es candidata');
 
   // Solo nombre y foto. Si el nombre ya estaba nominado, se suma tu nominación a esa opción.

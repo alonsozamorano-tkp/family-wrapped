@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { PartyScreen } from '@fw/shared';
+import type { MemberPublic, PartyScreen } from '@fw/shared';
 import { api, useApi } from '@/lib/client';
 import { Button, Card, Field, Notice, Select, Toggle } from '../ui';
 
 interface AutoData {
   unlocked: boolean;
+  test: { active: boolean; memberIds: number[] };
   screen: PartyScreen;
   label: string;
   settings: { gameEvery: number; include: 'all' | 'categories' | 'questions'; leaderboardAfterGame: boolean };
@@ -21,15 +22,19 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const people = useApi<MemberPublic[]>('/api/members');
+  const [tester, setTester] = useState<number | null>(null);
   const busyRef = useRef(false);
 
-  async function run(action: 'start' | 'next') {
+  async function run(action: 'start' | 'next' | 'test' | 'endTest') {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api<{ needsAi: boolean }>('/api/admin/auto', { body: { action } });
+      const r = await api<{ needsAi: boolean }>('/api/admin/auto', { body: { action, memberIds: tester ? [tester] : [] } });
+      if (action === 'test') setMsg({ text: 'Prueba iniciada: entra a la app con tu usuario y ve a la sala (el inicio te lleva solo).', ok: true });
+      if (action === 'endTest') setMsg({ text: 'Prueba terminada: se deshicieron revelaciones, juegos y sorpresas usadas.', ok: true });
       if (r.needsAi) {
         setMsg({ text: 'Fiesta abierta. Claude está preparando las sorpresas en segundo plano…', ok: true });
         void api<{ count: number }>('/api/admin/ai/generate', { body: { party: true } })
@@ -51,7 +56,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
-      if (!data?.unlocked) return;
+      if (!data?.unlocked && !data?.test.active) return;
       if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         void run('next');
@@ -60,7 +65,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.unlocked]);
+  }, [data?.unlocked, data?.test.active]);
 
   async function save(patch: Partial<AutoData['settings']>) {
     await api('/api/admin/auto', { method: 'PUT', body: patch }).catch((e) => setMsg({ text: (e as Error).message, ok: false }));
@@ -69,6 +74,8 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
 
   if (!data) return null;
   const finished = data.screen.type === 'final';
+  const running = data.unlocked || data.test.active;
+  const testNames = (people.data ?? []).filter((p) => data.test.memberIds.includes(p.id)).map((p) => p.name).join(', ');
 
   return (
     <Card className="space-y-4 ring-2 ring-[#1ED760]/60">
@@ -86,11 +93,30 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
         </button>
       </div>
 
-      {data.unlocked ? (
+      {data.test.active && !data.unlocked && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[14px] border-2 border-dashed border-[#CDF564]/60 p-3">
+          <span className="min-w-0 flex-1 text-sm">
+            <b className="text-[#CDF564]">Modo prueba</b> · solo para {testNames || '…'}. El resto sigue en pre-fiesta y no ve nada.
+          </span>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={busy}
+            onClick={() => {
+              if (confirm('¿Terminar la prueba? Se deshacen las revelaciones, los juegos y las sorpresas usadas.')) void run('endTest');
+            }}
+          >
+            Terminar prueba
+          </Button>
+        </div>
+      )}
+
+      {running ? (
         <Button size="lg" className="w-full py-6 text-xl" disabled={busy || finished} onClick={() => run('next')}>
           {busy ? 'Avanzando…' : finished ? 'La fiesta terminó' : `Siguiente ▶  ${data.label}`}
         </Button>
       ) : (
+        <div className="space-y-3">
         <Button
           size="lg"
           className="w-full py-6 text-xl"
@@ -101,6 +127,25 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
         >
           {busy ? 'Abriendo…' : '🎉 Abrir la fiesta'}
         </Button>
+          <div className="flex flex-wrap items-end gap-2 rounded-[14px] bg-white/[0.04] p-3">
+            <Field label="Probar solo con">
+              <Select value={tester ?? ''} onChange={(e) => setTester(Number(e.target.value) || null)} className="w-56">
+                <option value="">Elige tu usuario…</option>
+                {(people.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button variant="secondary" disabled={busy || !tester} onClick={() => run('test')}>
+              🧪 Empezar prueba
+            </Button>
+            <p className="w-full text-xs text-white/45">
+              La fiesta se abre solo en ese celular. Los demás siguen votando y apostando sin ver nada. Al terminar se deshace todo.
+            </p>
+          </div>
+        </div>
       )}
 
       {msg && <Notice tone={msg.ok ? 'green' : 'red'}>{msg.text}</Notice>}

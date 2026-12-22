@@ -113,3 +113,9 @@ export async function revealedSurprises(): Promise<{ round: GameRound; answers: 
     join game_rounds r on r.id = a.round_id where r.kind = 'ai' and r.status = 'revealed'`;
   return rounds.map((round) => ({ round, answers: answers.filter((a) => a.roundId === round.id) }));
 }
+
+/** Devuelve una sorpresa a la cola (y borra sus respuestas). Se usa al terminar una prueba. */
+export async function requeue(id: number) {
+  await db()`delete from game_answers where round_id = ${id}`;
+  await db()`update game_rounds set status = 'queued' where id = ${id} and kind = 'ai'`;
+}

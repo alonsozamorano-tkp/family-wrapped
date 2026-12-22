@@ -1,6 +1,7 @@
 import { partyGames, profile, type GameGuess, type PartyGame } from '@fw/db';
 import type { GuessWhoPhone, GuessWhoTv, Member } from '@fw/shared';
 import { ApiError } from '../api';
+import { getTest } from '../testMode';
 import type { GameContext, GameDefinition } from './types';
 
 /** Condiciones: al menos MIN_PLAYERS personas con MIN_FACTS datos "sobre mí" completos. */
@@ -15,6 +16,8 @@ interface State {
   shown: number;
   /** en qué pista se adivinó (para mostrarlo al final) */
   winnerClue: number | null;
+  /** partida de prueba: el tester puede adivinar aunque sea sobre él */
+  testMode?: boolean;
 }
 
 const shuffle = <T,>(a: T[]) => {
@@ -51,6 +54,8 @@ export const guessWho: GameDefinition<State> = {
 
   async availability() {
     const ok = (await qualifying()).length;
+    // En modo prueba basta 1 persona con datos suficientes.
+    if ((await getTest()).active && ok >= 1) return { available: true, reason: `Modo prueba: ${ok} persona(s) con ${MIN_FACTS}+ datos` };
     if (ok >= MIN_PLAYERS) return { available: true, reason: `${ok} personas tienen ${MIN_FACTS}+ datos con pista (Yo y Mis números)` };
     return {
       available: false,
@@ -60,7 +65,7 @@ export const guessWho: GameDefinition<State> = {
 
   async start() {
     const pool = await qualifying();
-    if (pool.length < MIN_PLAYERS) throw new ApiError(400, (await this.availability()).reason);
+    if (!(await this.availability()).available) throw new ApiError(400, (await this.availability()).reason);
     // Preferimos a alguien que todavía no haya salido en otra partida.
     const used = new Set(
       (await partyGames.list())
@@ -78,7 +83,7 @@ export const guessWho: GameDefinition<State> = {
       })
       .filter((c): c is string => !!c)
       .slice(0, MAX_CLUES);
-    return { targetId, clues, shown: 1, winnerClue: null };
+    return { targetId, clues, shown: 1, winnerClue: null, testMode: (await getTest()).active };
   },
 
   title: () => 'Adivina quién es',
@@ -119,7 +124,8 @@ export const guessWho: GameDefinition<State> = {
   async guess(game, memberId, choice, guesses) {
     const s = game.state;
     if (game.status !== 'playing') throw new ApiError(400, 'El juego ya terminó');
-    if (memberId === s.targetId) throw new ApiError(400, 'Las pistas son sobre ti: no puedes adivinar 🤫');
+    // En prueba, el tester puede adivinar aunque las pistas sean sobre él (si no, no podría probar solo).
+    if (memberId === s.targetId && !(await getTest()).active) throw new ApiError(400, 'Las pistas son sobre ti: no puedes adivinar 🤫');
     if (guesses.some((g) => g.memberId === memberId)) throw new ApiError(400, 'Ya usaste tu intento');
     const correct = choice === s.targetId;
     const saved = await partyGames.addGuess(game.id, memberId, choice, correct);
@@ -158,7 +164,7 @@ export const guessWho: GameDefinition<State> = {
       status: game.status,
       clues: s.clues.slice(0, s.shown),
       totalClues: s.clues.length,
-      isTarget: memberId === s.targetId,
+      isTarget: memberId === s.targetId && !s.testMode,
       myGuess: mine?.choice ?? null,
       myGuessCorrect: mine ? mine.correct : null,
       candidates: ctx.members.filter((m) => m.id !== memberId),

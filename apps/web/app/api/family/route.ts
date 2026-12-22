@@ -2,6 +2,7 @@ import { bets, categories, members, options, state, votes } from '@fw/db';
 import type { FamilyDeckData } from '@fw/shared';
 import { handler } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
+import { canSeeReveals, hideReveals } from '@/lib/testMode';
 
 /** Mazo "¿Quién es más probable que…?": todas las preguntas con mi voto y mi apuesta. */
 export const GET = handler(async (): Promise<FamilyDeckData> => {
@@ -18,7 +19,7 @@ export const GET = handler(async (): Promise<FamilyDeckData> => {
     me,
     members: people,
     betsLocked: s.partyUnlocked,
-    items: cats
+    items: hideReveals(cats, await canSeeReveals(me.id), 'voting')
       .filter((c) => c.phase !== 'draft')
       .map((c) => {
         const optionByMember: Record<string, number> = {};

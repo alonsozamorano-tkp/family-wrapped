@@ -1,6 +1,7 @@
 import { members, party, partyGames, state, type PartyGame } from '@fw/db';
 import type { GameControl, GameInfo, GameKind, GameSummary, GameTvView, Member, PhoneGame } from '@fw/shared';
 import { ApiError } from '../api';
+import { recordTestGame } from '../testMode';
 import { guessWho } from './guessWho';
 import type { GameContext, GameDefinition } from './types';
 
@@ -60,6 +61,7 @@ export async function startGame(kind: GameKind): Promise<PartyGame> {
   if (!avail.available) throw new ApiError(400, avail.reason);
   const initial = await def.start(await context());
   const game = await partyGames.create(kind, initial, def.points);
+  await recordTestGame(game.id); // si es una prueba, se borra al terminarla
   await state.setScreen({ type: 'game', gameId: game.id });
   return game;
 }

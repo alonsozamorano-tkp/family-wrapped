@@ -1,6 +1,7 @@
 // Lógica de negocio del servidor que combina varias consultas.
 import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { gamePhone, gameTv } from './games';
+import { isTester, recordTestRound } from './testMode';
 import {
   canVoteFor,
   computeResults,
@@ -262,7 +263,6 @@ export function finalAwards(rows: FinalRow[]): FinalAward[] {
 // ───────────── Votos ─────────────
 
 export async function submitVotes(category: Category, me: Member, raw: unknown) {
-  if (category.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
   await assertPreParty('Las votaciones');
   const opts = await options.list(category.id);
   const eligible = new Set(opts.filter((o) => canVoteFor(category, o, me.id)).map((o) => o.id));
@@ -303,14 +303,12 @@ export async function placeBet(me: Member, kind: 'category' | 'question', target
   if (kind === 'category') {
     const c = await categories.get(targetId);
     if (!c) throw new ApiError(404, 'Categoría no encontrada');
-    if (c.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
     const opts = await options.list(c.id);
     if (!opts.some((o) => o.id === choice)) throw new ApiError(400, 'Ese candidato no existe en esta categoría');
   } else {
     const q = await profile.getQuestion(targetId);
     if (!q) throw new ApiError(404, 'Pregunta no encontrada');
     if (q.kind !== 'number') throw new ApiError(400, 'En esta pregunta no se apuesta');
-    if (q.phase === 'revealed') throw new ApiError(400, 'Esta pregunta ya se reveló');
     if (!(await members.get(choice))) throw new ApiError(400, 'Esa persona no existe');
   }
   await bets.place(me.id, kind, targetId, choice);
@@ -439,6 +437,7 @@ export async function startPicker(style: PickerStyle, include: 'all' | 'categori
 export async function launchSurprise() {
   const round = await game.openNextQueued();
   if (!round) return null;
+  await recordTestRound(round.id); // si es una prueba, vuelve a la cola al terminarla
   await state.setScreen({ type: 'round', roundId: round.id });
   await scheduleNext();
   statsCache = null;
@@ -560,7 +559,7 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
 
 export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   const s = await state.get();
-  if (!s.partyUnlocked) return { unlocked: false, partyAt: s.partyAt };
+  if (!s.partyUnlocked && !(await isTester(me.id))) return { unlocked: false, partyAt: s.partyAt };
 
   // En paralelo: entrar a la sala, tabla de puntajes y categorías reveladas.
   const extras = Promise.all([party.join(me.id), computeStats(), categories.listAll()]);

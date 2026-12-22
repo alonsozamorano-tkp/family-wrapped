@@ -14,7 +14,6 @@ export async function saveAnswers(memberId: number, answers: AnswerIn[], opts: {
   for (const a of answers) {
     const q = questions.get(a.questionId);
     if (!q) throw new ApiError(400, 'Una de las preguntas no existe');
-    if (!opts.anyPhase && q.phase === 'revealed') throw new ApiError(400, `"${q.prompt}" ya se reveló`);
     if (q.kind === 'choice' && a.valueText && !q.choices.includes(a.valueText)) {
       throw new ApiError(400, `Opción inválida en "${q.prompt}"`);
     }
