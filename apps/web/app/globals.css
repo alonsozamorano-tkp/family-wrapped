@@ -114,3 +114,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-bgmove, .fw-anim-border { animation: none; }
 }
+
+/* ───── Mis números del 2026 ───── */
+/* Sin responder: borde de colores en movimiento */
+.fw-anim-border-todo { background-image: linear-gradient(90deg, #F037A5, #FF6437, #CDF564, #7B2FD0, #F037A5); background-size: 200% 100%; animation: fwShift 3s linear infinite; }
+/* Respondida: borde verde en movimiento (más calmo) */
+.fw-anim-border-done { background-image: linear-gradient(90deg, #0B4D25, #1ED760, #CDF564, #1ED760, #0B4D25); background-size: 200% 100%; animation: fwShift 6s linear infinite; }
+/* Texto de la respuesta con brillo de colores */
+@keyframes fwShine { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.fw-answer { background-image: linear-gradient(90deg, #CDF564, #1ED760, #FFFFFF, #1ED760, #CDF564); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fwShine 4s linear infinite; }
+@keyframes fwAnswerIn { 0% { opacity: 0; transform: translateY(10px) scale(0.85); filter: blur(4px); } 60% { opacity: 1; transform: translateY(-2px) scale(1.06); filter: blur(0); } 100% { transform: none; } }
+.fw-answer-in { animation: fwAnswerIn 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+@keyframes fwPulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.12); opacity: 1; } }
+.fw-pulse { animation: fwPulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fw-anim-border-todo, .fw-anim-border-done, .fw-answer, .fw-answer-in, .fw-pulse { animation: none; }
+}

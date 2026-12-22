@@ -144,7 +144,7 @@ export default function AdminData() {
   return (
     <main className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-black">Yo del 2026</h1>
+        <h1 className="text-3xl font-black">Yo y Mis números</h1>
         <Button onClick={() => setCreating((x) => !x)} variant={creating ? 'secondary' : 'primary'}>
           {creating ? 'Cancelar' : '+ Nueva pregunta'}
         </Button>

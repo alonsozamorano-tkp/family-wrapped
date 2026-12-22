@@ -7,7 +7,7 @@ import { api, useApi } from '@/lib/client';
 
 const five = (list: string[] = []) => Array.from({ length: 5 }, (_, i) => list[i] ?? '');
 
-/** Formulario de "Mi año en música" (va dentro de Yo del 2026). */
+/** Formulario de "Mi año en música" (va dentro de "Yo"). */
 export function MusicForm() {
   const { data, error, reload } = useApi<{ entry: MusicEntry | null }>('/api/music');
   const [minutes, setMinutes] = useState('');

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { QUESTION_SECTION_INFO, QUESTION_SECTIONS, type MemberPhotoItem, type ProfileData, type ProfileItem, type QuestionSection } from '@fw/shared';
+import { QUESTION_SECTION_INFO, type MemberPhotoItem, type ProfileData, type ProfileItem, type QuestionSection } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { BetPanel } from '@/components/BetPanel';
 import { TitleLabel } from '@/components/CategoryCard';
@@ -61,7 +61,7 @@ export default function YoPage() {
   };
   const editable = (q: ProfileItem) => !data.betsLocked && q.phase !== 'revealed';
   const changed = data.questions.filter(
-    (q) => editable(q) && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
+    (q) => q.section === 'basic' && editable(q) && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
   );
   const candidates = data.members.map((m) => ({ id: m.id, label: m.name, emoji: m.emoji, color: m.color, photo: m.photoUrl }));
 
@@ -155,7 +155,7 @@ export default function YoPage() {
       <header className="flex items-center gap-4">
         <Avatar emoji={data.me.emoji} color={data.me.color} photo={first} name={data.me.name} size={84} />
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#1ED760]">Yo del 2026</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#1ED760]">Yo</p>
           <h1 className="text-3xl font-black leading-tight">{data.me.name}</h1>
         </div>
       </header>
@@ -170,21 +170,15 @@ export default function YoPage() {
         )}
       </Block>
 
-      {QUESTION_SECTIONS.map((s) => {
-        const list = bySection(s);
-        if (!list.length && s !== 'year') return null;
-        return (
-          <Block key={s} title={QUESTION_SECTION_INFO[s].label} help={QUESTION_SECTION_INFO[s].help}>
-            {s === 'year' && (
-              <div id="musica" className="scroll-mt-4 space-y-3 rounded-[20px] bg-[#121212] p-4">
-                <p className="font-extrabold">Mi año en música</p>
-                <MusicForm />
-              </div>
-            )}
-            {list.map(question)}
-          </Block>
-        );
-      })}
+      <Block title="Sobre mí" help={QUESTION_SECTION_INFO.basic.help}>
+        {bySection('basic').map(question)}
+      </Block>
+
+      <Block id="musica" title="Mi música del 2026">
+        <div className="rounded-[20px] bg-[#121212] p-4">
+          <MusicForm />
+        </div>
+      </Block>
 
       {message && <Notice tone={message.ok ? 'green' : 'red'}>{message.text}</Notice>}
 

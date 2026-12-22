@@ -146,7 +146,8 @@ export default function HomePage() {
 
       <div className="mt-6 space-y-4">
         <SectionCard href="/premios" title="Premios" subtitle="Vota, nomina y apuesta" progress={null} gradient="fw-g4" cover={familyCover} />
-        <SectionCard href="/yo" title="Yo del 2026" subtitle="Tus datos, tu año y tu música" progress={null} gradient="fw-g2" cover={myCover} />
+        <SectionCard href="/yo" title="Yo" subtitle="Tus datos, tu música y tus fotos" progress={null} gradient="fw-g2" cover={myCover} />
+        <SectionCard href="/numeros" title="Mis números del 2026" subtitle="Fiestas, viajes, éxitos y desastres del año" progress={null} gradient="fw-g3" />
         {!data.party.unlocked && <RecommendationCard />}
       </div>
     </main>

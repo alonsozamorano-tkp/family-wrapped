@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-/** Todo el perfil ahora vive en "Yo del 2026". */
+/** El perfil ahora es "Yo". */
 export default function Page() {
   redirect('/yo');
 }

@@ -51,10 +51,10 @@ export const guessWho: GameDefinition<State> = {
 
   async availability() {
     const ok = (await qualifying()).length;
-    if (ok >= MIN_PLAYERS) return { available: true, reason: `${ok} personas tienen ${MIN_FACTS}+ datos con pista en “Yo del 2026”` };
+    if (ok >= MIN_PLAYERS) return { available: true, reason: `${ok} personas tienen ${MIN_FACTS}+ datos con pista (Yo y Mis números)` };
     return {
       available: false,
-      reason: `Faltan ${MIN_PLAYERS - ok} persona(s) con al menos ${MIN_FACTS} datos de “Yo del 2026” (hay ${ok} de ${MIN_PLAYERS}).`,
+      reason: `Faltan ${MIN_PLAYERS - ok} persona(s) con al menos ${MIN_FACTS} datos con pista en Yo y Mis números (hay ${ok} de ${MIN_PLAYERS}).`,
     };
   },
 

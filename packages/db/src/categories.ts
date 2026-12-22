@@ -18,9 +18,7 @@ export async function listForMember(memberId: number): Promise<CategoryWithStatu
       (select b.choice from bets b where b.member_id = ${memberId} and b.target_kind = 'category'
         and b.target_id = c.id) as my_bet,
       -- Portada: una foto de algún candidato, elegida al azar pero estable (no delata al ganador)
-      (select coalesce(o.image_url, member_photo(o.member_id, c.id::text)) from options o
-        where o.category_id = c.id and coalesce(o.image_url, member_photo(o.member_id, c.id::text)) is not null
-        order by md5(o.id::text || '-' || c.id::text) limit 1) as cover_url
+      category_cover(c.id) as cover_url
     from categories c
     where c.phase <> 'draft'
     order by c.sort_order, c.id`;

@@ -13,9 +13,7 @@ export interface PendingRow {
 export async function forMember(memberId: number): Promise<PendingRow[]> {
   return db()<PendingRow[]>`
     select 'vote' as kind, c.id, c.title, c.option_kind as extra,
-      (select coalesce(o.image_url, member_photo(o.member_id, c.id::text)) from options o
-        where o.category_id = c.id and coalesce(o.image_url, member_photo(o.member_id, c.id::text)) is not null
-        order by md5(o.id::text || '-' || c.id::text) limit 1) as cover
+      category_cover(c.id) as cover
     from categories c
     where c.phase <> 'revealed'
       and exists (select 1 from options o where o.category_id = c.id)

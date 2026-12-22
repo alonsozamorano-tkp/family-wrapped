@@ -15,7 +15,9 @@ function toItem(r: PendingRow): Recommendation {
     case 'vote':
       return { kind: 'vote', title: r.title, subtitle: 'Vota en esta categoría', href: `/c/${r.id}`, categoryId: r.id, coverUrl: r.cover };
     case 'question':
-      return { kind: 'question', title: r.title, subtitle: 'Te falta este dato en “Yo del 2026”', href: `/yo#q-${r.id}` };
+      return r.extra === 'basic'
+        ? { kind: 'question', title: r.title, subtitle: 'Te falta este dato en “Yo”', href: `/yo#q-${r.id}` }
+        : { kind: 'question', title: r.title, subtitle: 'Te falta en “Mis números del 2026”', href: `/numeros?q=${r.id}` };
     case 'music':
       return { kind: 'music', title: 'Carga tu música del año', subtitle: 'Tu top de artistas y canciones', href: '/yo#musica' };
     case 'photo':

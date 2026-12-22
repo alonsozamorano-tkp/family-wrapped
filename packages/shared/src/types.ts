@@ -31,9 +31,9 @@ export const QUESTION_KIND_INFO: Record<QuestionKind, { label: string; help: str
 export const QUESTION_SECTIONS = ['basic', 'year', 'fun'] as const;
 export type QuestionSection = (typeof QUESTION_SECTIONS)[number];
 export const QUESTION_SECTION_INFO: Record<QuestionSection, { label: string; help: string }> = {
-  basic: { label: 'Lo básico', help: 'Datos tuyos: sirven de pistas para “Adivina quién es”.' },
-  year: { label: 'Mi 2026', help: 'Lo que marcó tu año.' },
-  fun: { label: 'Lo entretenido', help: 'Números, éxitos y cosas no tan lindas del año.' },
+  basic: { label: 'Yo', help: 'Datos tuyos (dónde naciste, cumpleaños…). Sirven de pistas para “Adivina quién es”.' },
+  year: { label: 'Mis números · mi año', help: 'Lo que marcó tu 2026. Se muestra en “Mis números del 2026”.' },
+  fun: { label: 'Mis números · entretenido', help: 'Cuántas fiestas, éxitos y cosas no tan lindas. Se muestra en “Mis números del 2026”.' },
 };
 
 export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
