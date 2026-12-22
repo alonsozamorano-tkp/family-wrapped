@@ -55,7 +55,7 @@ export function VoteMode({ category, options, myVotes, meId, onSaved }: ModeProp
               onClick={() => toggle(o.id)}
               className={cn(
                 'relative flex flex-col items-center gap-2 rounded-2xl p-4 text-center transition active:scale-95',
-                active ? 'bg-[#1db954] text-black' : 'bg-white/[0.06] hover:bg-white/10',
+                active ? 'fw-b-selected' : 'fw-b-secondary',
                 !allowed && 'opacity-30',
               )}
             >

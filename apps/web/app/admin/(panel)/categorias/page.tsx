@@ -139,7 +139,7 @@ export default function AdminCategories() {
                       </option>
                     ))}
                   </Select>
-                  <Link href={`/admin/categorias/${c.id}`} className="text-sm font-bold text-[#1ed760]">
+                  <Link href={`/admin/categorias/${c.id}`} className="text-sm font-bold text-[#1ED760]">
                     Editar →
                   </Link>
                 </Card>

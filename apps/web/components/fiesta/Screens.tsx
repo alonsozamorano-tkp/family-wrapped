@@ -94,7 +94,7 @@ function Welcome({ members }: { members: MemberPublic[] }) {
         ))}
       </div>
       <p className="anim-rise text-3xl text-white/70" style={delay(2)}>
-        Entra desde tu celular: <span className="font-black text-[#1ed760]">{host}</span>
+        Entra desde tu celular: <span className="font-black text-[#1ED760]">{host}</span>
       </p>
     </Stage>
   );
@@ -108,7 +108,7 @@ function Lobby({ members, participants }: { members: MemberPublic[]; participant
     <Stage className="gap-10">
       <h1 className="anim-pop text-7xl font-black">🎉 Sala de espera</h1>
       <p className="text-3xl text-white/70">
-        Entra a <span className="font-black text-[#1ed760]">{host}</span> y toca <b>Modo Fiesta</b>
+        Entra a <span className="font-black text-[#1ED760]">{host}</span> y toca <b>Modo Fiesta</b>
       </p>
       <div className="flex max-w-6xl flex-wrap justify-center gap-6">
         {members.map((m) => {
@@ -135,7 +135,7 @@ function Lobby({ members, participants }: { members: MemberPublic[]; participant
 
 // ───────────── Selector de la siguiente categoría ─────────────
 
-const WHEEL_COLORS = ['#1db954', '#e8115b', '#509bf5', '#f59b23', '#af2896', '#ff6437', '#27856a', '#8d67ab', '#dc148c', '#0d73ec', '#d84000', '#477d95'];
+const WHEEL_COLORS = ['#1ED760', '#e8115b', '#509bf5', '#f59b23', '#af2896', '#ff6437', '#27856a', '#8d67ab', '#dc148c', '#0d73ec', '#d84000', '#477d95'];
 
 function Picker({ screen }: { screen: Extract<ScreenView, { type: 'picker' }>['screen'] }) {
   // Si la pantalla se abre tarde, no repetimos la animación.
@@ -245,11 +245,11 @@ function Slot({ items, chosen, late }: { items: PickItem[]; chosen: number; late
   return (
     <Stage>
       <h1 className="mb-10 text-5xl font-black">🎰 ¿Qué viene ahora?</h1>
-      <div className="w-full max-w-4xl overflow-hidden rounded-3xl border-4 border-[#1db954] bg-white/[0.04] py-6">
+      <div className="w-full max-w-4xl overflow-hidden rounded-3xl border-4 border-[#1ED760] bg-white/[0.04] py-6">
         <p className="truncate text-3xl text-white/30">
           {at(-1).emoji} {at(-1).title}
         </p>
-        <p className={cn('my-4 truncate text-6xl font-black', done && 'text-[#1ed760]')}>
+        <p className={cn('my-4 truncate text-6xl font-black', done && 'text-[#1ED760]')}>
           {at(0).emoji} {at(0).title}
         </p>
         <p className="truncate text-3xl text-white/30">
@@ -268,7 +268,7 @@ type CategoryView = Extract<ScreenView, { type: 'category' }>;
 function CategoryIntro({ view }: { view: CategoryView }) {
   const c = view.category;
   return (
-    <Stage className="bg-gradient-to-b from-[#1db954]/20 to-transparent">
+    <Stage className="bg-gradient-to-b from-[#1ED760]/20 to-transparent">
       <span className="anim-pop text-[12rem] leading-none">{c.emoji}</span>
       <h1 className="anim-rise mt-8 max-w-6xl text-6xl font-black leading-tight md:text-8xl" style={delay(0.4)}>
         {c.title}
@@ -388,7 +388,7 @@ function BarsReveal({ rows, tie, t, title }: { rows: BarRow[]; tie: boolean; t: 
         <div key={r.key} className="anim-rise flex items-center gap-4" style={delay(i * 0.08)}>
           <div className={cn('flex w-72 shrink-0 items-center gap-3 text-left', showWinner && r.winner && 'anim-pop')}>
             {r.visual}
-            <span className={cn('truncate text-2xl font-bold', showWinner && r.winner && 'text-[#1ed760]')}>
+            <span className={cn('truncate text-2xl font-bold', showWinner && r.winner && 'text-[#1ED760]')}>
               {showWinner && r.winner ? '👑 ' : ''}
               {r.label}
             </span>
@@ -416,7 +416,7 @@ function SuspenseReveal({ results, t }: { results: ResultRow[]; t: number }) {
   ];
   return (
     <div className="flex flex-col items-center gap-10">
-      <p className={cn('text-4xl font-black', t < 9 ? 'text-white/80' : 'text-[#1ed760]')}>
+      <p className={cn('text-4xl font-black', t < 9 ? 'text-white/80' : 'text-[#1ED760]')}>
         {t < 6.5 ? 'Esto estuvo reñido… 😬' : t < 9 ? '🥁 Y el ganador es…' : `🎉 ¡${first?.option.label}! 🎉`}
       </p>
       <div className="flex items-end justify-center gap-10">
@@ -485,7 +485,7 @@ function RevealPanel({ reveal, title = '🎰 Acertaron la apuesta' }: { reveal: 
         <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={64} />
         <span className="text-base font-bold">{m.name}</span>
         {points > 0 && (
-          <span className="anim-points absolute -right-3 -top-4 rounded-full bg-[#1db954] px-2 py-0.5 text-lg font-black text-black" style={delay(at + 0.4 + i * 0.15)}>
+          <span className="anim-points absolute -right-3 -top-4 rounded-full bg-[#1ED760] px-2 py-0.5 text-lg font-black text-black" style={delay(at + 0.4 + i * 0.15)}>
             +{points}
           </span>
         )}
@@ -662,7 +662,7 @@ function Round({ view, members }: { view: RoundView; members: MemberPublic[] }) 
       <h1 className="anim-rise max-w-6xl text-6xl font-black leading-tight">{round.prompt}</h1>
 
       {round.kind === 'music' && (
-        <div className="anim-rise grid w-full max-w-5xl grid-cols-2 gap-8 rounded-3xl bg-gradient-to-br from-[#1db954]/30 to-purple-700/20 p-10 text-left" style={delay(0.4)}>
+        <div className="anim-rise grid w-full max-w-5xl grid-cols-2 gap-8 rounded-3xl bg-gradient-to-br from-[#1ED760]/30 to-purple-700/20 p-10 text-left" style={delay(0.4)}>
           <div>
             <p className="text-xl font-bold uppercase tracking-widest text-white/50">Top artistas</p>
             <ol className="mt-3 space-y-1 text-3xl font-bold">
@@ -731,7 +731,7 @@ function Round({ view, members }: { view: RoundView; members: MemberPublic[] }) 
               ) : (
                 <Avatar emoji={correct.emoji} color={correct.color} size={170} className="anim-glow" />
               )}
-              <p className="text-6xl font-black text-[#1ed760]">{correct.label}</p>
+              <p className="text-6xl font-black text-[#1ED760]">{correct.label}</p>
               <p className="text-2xl text-white/60">
                 {counts[correct.id] ?? 0} de {answeredMemberIds.length} acertaron
               </p>
@@ -745,7 +745,7 @@ function Round({ view, members }: { view: RoundView; members: MemberPublic[] }) 
                   <span className="w-40 truncate text-xl font-bold">{c.label}</span>
                   <div className="h-8 flex-1 overflow-hidden rounded-full bg-white/10">
                     <div
-                      className={cn('h-full rounded-full', c.id === round.correctChoice ? 'bg-[#1db954]' : 'bg-white/40')}
+                      className={cn('h-full rounded-full', c.id === round.correctChoice ? 'bg-[#1ED760]' : 'bg-white/40')}
                       style={{ width: `${(n / maxN) * 100}%` }}
                     />
                   </div>
@@ -782,7 +782,7 @@ function MusicCard({ view }: { view: Extract<ScreenView, { type: 'music' }> }) {
       </div>
       {e.minutes != null && (
         <p className="anim-rise text-5xl" style={delay(0.6)}>
-          <span className="font-black text-[#1ed760]">{formatNumber(e.minutes)}</span> minutos escuchados
+          <span className="font-black text-[#1ED760]">{formatNumber(e.minutes)}</span> minutos escuchados
         </p>
       )}
       <div className="grid w-full max-w-5xl grid-cols-2 gap-10 text-left">
@@ -809,7 +809,7 @@ function MusicCard({ view }: { view: Extract<ScreenView, { type: 'music' }> }) {
       </div>
       {e.topGenre && (
         <p className="anim-rise text-3xl" style={delay(2.4)}>
-          Género del año: <b className="text-[#1ed760]">{e.topGenre}</b>
+          Género del año: <b className="text-[#1ED760]">{e.topGenre}</b>
         </p>
       )}
       {e.note && (
@@ -867,7 +867,7 @@ function Family({ view }: { view: Extract<ScreenView, { type: 'family' }> }) {
       </div>
       {s.topArtists.length > 0 && (
         <p className="anim-rise text-3xl" style={delay(3.6)}>
-          Artistas de la familia: <b className="text-[#1ed760]">{s.topArtists.map((a) => a.label).join(' · ')}</b>
+          Artistas de la familia: <b className="text-[#1ED760]">{s.topArtists.map((a) => a.label).join(' · ')}</b>
         </p>
       )}
     </Stage>
@@ -954,7 +954,7 @@ function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'fina
               {c.label}
             </span>
           ))}
-          <span className={cn('text-center text-lg font-black transition', t > totalAt ? 'text-[#1ed760]' : 'text-white/20')}>Total</span>
+          <span className={cn('text-center text-lg font-black transition', t > totalAt ? 'text-[#1ED760]' : 'text-white/20')}>Total</span>
         </div>
         {rows.map((r, ri) => (
           <div
@@ -987,7 +987,7 @@ function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'fina
         ))}
       </div>
       {t > ranksAt && winners.length > 0 && (
-        <p className="anim-pop text-5xl font-black text-[#1ed760]">
+        <p className="anim-pop text-5xl font-black text-[#1ED760]">
           🎉 {winners.length > 1 ? '¡Empate! ' : '¡Ganó '}
           {winners.map((w) => w.name).join(' y ')}
           {winners.length > 1 ? '' : '!'} 🎉
@@ -1030,7 +1030,7 @@ function FinalAwards({ awards, winners, byId }: { awards: FinalAward[]; winners:
             {winners.map((w) => (
               <div key={w.id} className="flex flex-col items-center gap-2">
                 <Avatar emoji={w.emoji} color={w.color} photo={w.photoUrl} size={150} className="anim-glow" />
-                <p className="text-5xl font-black text-[#1ed760]">{w.name}</p>
+                <p className="text-5xl font-black text-[#1ED760]">{w.name}</p>
                 <p className="text-2xl text-white/60">{w.total} pts</p>
               </div>
             ))}
@@ -1117,7 +1117,7 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
           {isNumber ? (
             <div className="anim-pop text-center">
               <p className="text-2xl uppercase tracking-widest text-white/50">Respuesta</p>
-              <p className="text-[9rem] font-black leading-none text-[#1ed760]">
+              <p className="text-[9rem] font-black leading-none text-[#1ED760]">
                 {formatNumber(surprise.correctNumber ?? 0)}
                 {surprise.unit && <span className="ml-4 text-5xl text-white/60">{surprise.unit}</span>}
               </p>
@@ -1126,7 +1126,7 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
             correct && (
               <div className="anim-pop flex flex-col items-center gap-3">
                 <Avatar emoji={correct.emoji} color={correct.color} photo={correct.imageUrl} size={170} className="anim-glow" />
-                <p className="text-6xl font-black text-[#1ed760]">{correct.label}</p>
+                <p className="text-6xl font-black text-[#1ED760]">{correct.label}</p>
                 <p className="text-2xl text-white/60">
                   {counts[correct.id] ?? 0} de {answeredMemberIds.length} acertaron
                 </p>
@@ -1143,7 +1143,7 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
               {surprise.guesses.slice(0, 16).map((g) => {
                 const win = surprise.winners.some((w) => w.id === g.member.id);
                 return (
-                  <span key={g.member.id} className={cn('flex items-center gap-2 rounded-full px-4 py-2 text-xl font-bold', win ? 'bg-[#1db954] text-black' : 'bg-white/10')}>
+                  <span key={g.member.id} className={cn('flex items-center gap-2 rounded-full px-4 py-2 text-xl font-bold', win ? 'fw-b-selected' : 'fw-b-secondary')}>
                     <Avatar emoji={g.member.emoji} color={g.member.color} photo={g.member.photoUrl} size={32} />
                     {g.member.name.split(' ')[0]}: {formatNumber(g.value)}
                   </span>

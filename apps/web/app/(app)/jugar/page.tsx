@@ -82,7 +82,7 @@ export default function PlayPage() {
         <p className="mt-10 text-7xl">🔒</p>
         <h1 className="text-3xl font-black">Todavía no empieza la fiesta</h1>
         <p className="capitalize text-white/60">{formatDate(data.partyAt)}</p>
-        <Countdown to={data.partyAt} className="block text-3xl font-black text-[#1ed760]" />
+        <Countdown to={data.partyAt} className="block text-3xl font-black text-[#1ED760]" />
         <p className="text-sm text-white/40">Deja esta pantalla abierta: entrarás solo cuando empiece.</p>
       </main>
     );
@@ -96,8 +96,8 @@ export default function PlayPage() {
         <Link href="/inicio" onClick={() => sessionStorage.setItem('fw_left_party', '1')} className="text-sm font-semibold text-white/60">
           ← Inicio
         </Link>
-        <span className="flex items-center gap-2 rounded-full bg-[#1db954]/20 px-3 py-1 text-sm font-bold text-[#1ed760]">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#1ed760]" />
+        <span className="flex items-center gap-2 rounded-full bg-[#1ED760]/20 px-3 py-1 text-sm font-bold text-[#1ED760]">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#1ED760]" />
           {data.me.points} pts · #{data.me.position}
         </span>
       </div>
@@ -261,12 +261,12 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
             disabled={busy || round.status !== 'open' || round.excluded}
             onChange={(e) => setNumText(e.target.value)}
             placeholder="Tu respuesta"
-            className="w-full rounded-xl bg-white/10 px-4 py-4 text-center text-3xl font-black text-white outline-none ring-[#1db954] focus:ring-2"
+            className="w-full rounded-xl bg-white/10 px-4 py-4 text-center text-3xl font-black text-white outline-none ring-[#1ED760] focus:ring-2"
           />
           <button
             type="submit"
             disabled={busy || round.status !== 'open' || round.excluded || numText.trim() === ''}
-            className="rounded-xl bg-[#1db954] px-5 font-black text-black disabled:opacity-40"
+            className="rounded-xl bg-[#1ED760] px-5 font-black text-black disabled:opacity-40"
           >
             {round.myChoice !== null ? 'Cambiar' : 'Enviar'}
           </button>
@@ -285,7 +285,7 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
               onClick={() => answer(c.id)}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-xs font-bold transition active:scale-95',
-                correct ? 'bg-[#1db954] text-black' : mine ? 'bg-white text-black' : 'bg-white/[0.07]',
+                correct ? 'bg-[#1ED760] text-black' : mine ? 'bg-white text-black' : 'bg-white/[0.07]',
                 revealed && !correct && 'opacity-40',
               )}
             >

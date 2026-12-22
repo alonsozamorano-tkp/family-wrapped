@@ -13,7 +13,7 @@ export function ResultsList({ results, voters }: { results: ResultRow[]; voters:
           key={r.option.id}
           className={cn(
             'flex items-center gap-3 rounded-2xl p-3',
-            r.rank === 1 ? 'bg-gradient-to-r from-amber-400/30 to-[#1db954]/20' : 'bg-white/[0.06]',
+            r.rank === 1 ? 'bg-gradient-to-r from-amber-400/30 to-[#1ED760]/20' : 'bg-white/[0.06]',
           )}
         >
           <span className="w-9 text-center text-2xl font-black">{medal(r.rank)}</span>

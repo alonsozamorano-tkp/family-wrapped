@@ -24,7 +24,7 @@ export default function AdminMusic() {
                 <p className="font-bold">{e.name}</p>
                 <p className="text-xs text-white/50">Actualizado {timeAgo(e.updatedAt)}</p>
               </div>
-              <p className="text-right font-black text-[#1ed760]">{e.minutes != null ? `${formatNumber(e.minutes)} min` : '—'}</p>
+              <p className="text-right font-black text-[#1ED760]">{e.minutes != null ? `${formatNumber(e.minutes)} min` : '—'}</p>
             </div>
             <p className="text-sm">
               <span className="text-white/50">Artistas:</span> {e.topArtists.join(', ') || '—'}

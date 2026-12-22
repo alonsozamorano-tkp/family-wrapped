@@ -139,7 +139,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
           }}
         >
           <span
-            className="absolute left-5 top-6 -rotate-12 rounded-lg border-4 border-[#1db954] px-3 py-1 text-2xl font-black text-[#1db954]"
+            className="absolute left-5 top-6 -rotate-12 rounded-lg border-4 border-[#1ED760] px-3 py-1 text-2xl font-black text-[#1ED760]"
             style={{ opacity: likeOpacity }}
           >
             ME GUSTA
@@ -165,7 +165,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved }: ModePro
         <button
           aria-label="Me gusta"
           onClick={() => decide(true)}
-          className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1db954] text-4xl transition active:scale-90"
+          className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1ED760] text-4xl transition active:scale-90"
         >
           ❤️
         </button>

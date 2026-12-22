@@ -82,7 +82,7 @@ export default function MyDataPage() {
         </div>
       </header>
 
-      <Link href="/musica" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#1db954]/30 to-transparent p-4">
+      <Link href="/musica" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#1ED760]/30 to-transparent p-4">
         <span>
           <span className="block font-extrabold">🎧 Mi año en música</span>
           <span className="text-sm text-white/60">Top artistas y canciones de tu Wrapped</span>
@@ -126,7 +126,7 @@ export default function MyDataPage() {
                     key={c}
                     disabled={!open}
                     onClick={() => set(q.id, { text: d.text === c ? '' : c })}
-                    className={cn('rounded-full px-4 py-2 text-sm font-semibold transition', d.text === c ? 'bg-sky-400 text-black' : 'bg-white/10')}
+                    className={cn('rounded-[14px] px-4 py-2 text-sm font-bold transition', d.text === c ? 'fw-b-selected' : 'fw-b-secondary')}
                   >
                     {c}
                   </button>

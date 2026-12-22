@@ -350,7 +350,7 @@ export default function PartyControl() {
         {rounds.data?.map((r) => {
           const s: PartyScreen = { type: 'round', roundId: r.id };
           return (
-            <Card key={r.id} className={cn('flex flex-wrap items-center gap-2', isCurrent(s) && 'ring-2 ring-[#1db954]')}>
+            <Card key={r.id} className={cn('flex flex-wrap items-center gap-2', isCurrent(s) && 'ring-2 ring-[#1ED760]')}>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">
                   {r.kind === 'ai' && '✨ '}

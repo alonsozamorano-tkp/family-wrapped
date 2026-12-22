@@ -116,7 +116,7 @@ export function BetPanel({
                 onClick={() => choose(c.id)}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-xl p-2 text-[11px] font-semibold transition active:scale-95',
-                  bet === c.id ? 'bg-amber-300 text-black' : 'bg-white/5',
+                  bet === c.id ? 'fw-b-selected' : 'fw-b-secondary',
                 )}
               >
                 {c.imageUrl ? (

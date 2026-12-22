@@ -73,7 +73,7 @@ export function ImageUpload({
           type="button"
           disabled={disabled || busy}
           onClick={() => input.current?.click()}
-          className="rounded-full bg-white/10 px-4 py-2 text-sm font-bold transition hover:bg-white/20 disabled:opacity-40"
+          className="fw-b-secondary rounded-[14px] px-4 py-2 text-sm font-bold transition disabled:opacity-40"
         >
           {busy ? 'Subiendo…' : value ? 'Cambiar foto' : label}
         </button>

@@ -20,12 +20,12 @@ function QueuedItem({ r, onDelete }: { r: GameRound; onDelete: () => void }) {
       </div>
       {d.answerType === 'number' ? (
         <p className="text-sm">
-          Respuesta: <b className="text-[#1ed760]">{r.correctChoice}</b> {d.unit}
+          Respuesta: <b className="text-[#1ED760]">{r.correctChoice}</b> {d.unit}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {r.choices.map((c) => (
-            <span key={c.id} className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs ${c.id === correct?.id ? 'bg-[#1db954] text-black' : 'bg-white/10'}`}>
+            <span key={c.id} className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs ${c.id === correct?.id ? 'fw-b-selected' : 'fw-b-secondary'}`}>
               <Avatar emoji={c.emoji} color={c.color} photo={c.imageUrl} size={18} /> {c.label}
             </span>
           ))}

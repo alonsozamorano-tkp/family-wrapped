@@ -124,7 +124,7 @@ export default function AdminHome() {
           <p className="text-3xl font-black">
             {data.categories.filter((c) => c.phase === 'nominating' || c.phase === 'voting').length}
           </p>
-          <Link href="/admin/categorias" className="text-xs text-[#1ed760]">
+          <Link href="/admin/categorias" className="text-xs text-[#1ED760]">
             Administrar →
           </Link>
         </Card>

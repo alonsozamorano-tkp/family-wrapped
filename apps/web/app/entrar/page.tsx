@@ -41,7 +41,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-md px-5 py-10">
       <h1 className="text-center text-3xl font-black tracking-tight">
-        <span className="text-[#1ed760]">{APP_NAME}</span>
+        <span className="text-[#1ED760]">{APP_NAME}</span>
       </h1>
 
       {!selected ? (

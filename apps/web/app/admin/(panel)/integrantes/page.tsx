@@ -67,7 +67,7 @@ export default function AdminMembers() {
   const { data, error, reload } = useApi<MemberAdmin[]>('/api/admin/members', { loginPath: '/admin/login' });
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🙂');
-  const [color, setColor] = useState('#1db954');
+  const [color, setColor] = useState('#1ED760');
   const [msg, setMsg] = useState<string | null>(null);
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;

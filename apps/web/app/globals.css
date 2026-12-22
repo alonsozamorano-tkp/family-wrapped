@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 html,
 body {
-  background: #0b0b0b;
+  background: #000;
   color: #fff;
   -webkit-tap-highlight-color: transparent;
 }
@@ -40,7 +40,7 @@ body {
 .anim-glow { animation: glow 2.5s ease-in-out infinite; }
 .anim-float { animation: float 3s ease-in-out infinite; }
 .bg-party {
-  background: linear-gradient(120deg, #1db954, #8d67ab, #e8115b, #f59b23, #1db954);
+  background: linear-gradient(120deg, #1ED760, #8d67ab, #e8115b, #f59b23, #1ED760);
   background-size: 400% 400%;
   animation: gradient-shift 12s ease infinite;
 }
@@ -80,3 +80,35 @@ body {
 .anim-flip { animation: flip-in 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .anim-shake { animation: shake 0.25s ease-in-out infinite; }
 .anim-points { animation: points-pop 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+/* ───── Estilo Familia Wrapped (botones A, campos, tarjetas) ───── */
+
+/* Borde degradado con un solo elemento: fondo en padding-box + degradado en border-box */
+.fw-b-primary { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, linear-gradient(135deg, #1ED760, #0B4D25) border-box; color: #fff; }
+.fw-b-secondary { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, linear-gradient(135deg, #535353, #1A1A1A) border-box; color: #B3B3B3; }
+.fw-b-selected { border: 2px solid transparent; background: linear-gradient(#0D2416, #0D2416) padding-box, linear-gradient(135deg, #CDF564, #1ED760) border-box; color: #CDF564; }
+.fw-b-danger { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, linear-gradient(135deg, #FF5A5A, #5A1010) border-box; color: #FF9A9A; }
+.fw-b-primary:hover, .fw-b-secondary:hover, .fw-b-selected:hover, .fw-b-danger:hover { filter: brightness(1.15); }
+
+/* Campos: borde gris que se vuelve degradado verde al tocarlos */
+.fw-input { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, linear-gradient(#2A2A2A, #2A2A2A) border-box; }
+.fw-input:focus { outline: none; background: linear-gradient(#000, #000) padding-box, linear-gradient(90deg, #1ED760, #0B4D25) border-box; }
+
+/* Etiqueta del título (negra con borde de botón) */
+.fw-label { display: inline-flex; max-width: 100%; border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, linear-gradient(135deg, #1ED760, #0B4D25) border-box; color: #fff; font-weight: 900; line-height: 1.15; }
+
+/* Fondos de tarjeta: tonos opacos con movimiento suave */
+@keyframes fwBg { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.fw-bgmove { background-size: 160% 160%; animation: fwBg 12s ease-in-out infinite; }
+.fw-g0 { background-image: linear-gradient(150deg, #F037A5, #7A2496, #5B1A8C, #C52D9C); }
+.fw-g1 { background-image: linear-gradient(150deg, #1ED760, #118A43, #0B4D25, #17B352); }
+.fw-g2 { background-image: linear-gradient(150deg, #7B2FD0, #3D127A, #14051F, #5A20A8); }
+.fw-g3 { background-image: linear-gradient(150deg, #FF6437, #E0365A, #C2186B, #F04B48); }
+
+/* Borde animado (cuadro de la fiesta) */
+@keyframes fwShift { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+.fw-anim-border { background-image: linear-gradient(90deg, #0B4D25, #1ED760, #CDF564, #F037A5, #1ED760, #0B4D25); background-size: 200% 100%; animation: fwShift 4s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-bgmove, .fw-anim-border { animation: none; }
+}

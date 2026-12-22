@@ -88,7 +88,7 @@ export function NominatePanel({
                       onClick={() => setTarget(p.id)}
                       className={cn(
                         'flex flex-col items-center gap-1 rounded-xl p-2 text-[11px] font-semibold transition',
-                        target === p.id ? 'bg-[#1db954] text-black' : 'bg-white/5',
+                        target === p.id ? 'fw-b-selected' : 'fw-b-secondary',
                       )}
                     >
                       <Avatar emoji={p.emoji} color={p.color} photo={p.photoUrl} size={40} />

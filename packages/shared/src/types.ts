@@ -102,6 +102,8 @@ export interface CategoryWithStatus extends Category {
   optionCount: number;
   eligibleCount: number;
   myBet: number | null;
+  /** Foto de un candidato para la portada de la tarjeta (null si nadie tiene foto). */
+  coverUrl: string | null;
 }
 
 export interface OptionItem {

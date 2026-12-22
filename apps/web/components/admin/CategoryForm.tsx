@@ -69,7 +69,7 @@ export function CategoryForm({
                     : {}),
                 }))
               }
-              className={cn('rounded-xl p-3 text-left transition', v.section === sec ? 'bg-[#1db954] text-black' : 'bg-white/5 hover:bg-white/10')}
+              className={cn('rounded-xl p-3 text-left transition', v.section === sec ? 'fw-b-selected' : 'fw-b-secondary')}
             >
               <span className="block font-bold">
                 {SECTION_INFO[sec].emoji} {SECTION_INFO[sec].label}
@@ -108,7 +108,7 @@ export function CategoryForm({
               onClick={() => set('mode', m)}
               className={cn(
                 'rounded-xl p-3 text-left transition',
-                v.mode === m ? 'bg-[#1db954] text-black' : 'bg-white/5 hover:bg-white/10',
+                v.mode === m ? 'fw-b-selected' : 'fw-b-secondary',
               )}
             >
               <span className="text-2xl">{MODE_INFO[m].emoji}</span>

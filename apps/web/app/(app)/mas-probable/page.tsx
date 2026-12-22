@@ -139,7 +139,7 @@ export default function FamilyDeckPage() {
             Siguiente →
           </Button>
         ) : (
-          <Link href="/inicio" className="flex flex-1 items-center justify-center rounded-full bg-[#1db954] px-5 py-3 text-sm font-bold text-black">
+          <Link href="/inicio" className="flex flex-1 items-center justify-center fw-b-primary rounded-[14px] px-5 py-3 text-sm font-extrabold">
             Terminar ✓
           </Link>
         )}

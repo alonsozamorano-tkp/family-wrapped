@@ -26,7 +26,7 @@ export function AdminNav() {
   return (
     <nav className="sticky top-0 z-20 border-b border-white/10 bg-black/80 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto px-4 py-3 md:px-8">
-        <span className="mr-3 shrink-0 font-black text-[#1ed760]">Admin</span>
+        <span className="mr-3 shrink-0 font-black text-[#1ED760]">Admin</span>
         {LINKS.map((l) => {
           const active = l.href === '/admin' ? path === '/admin' : path.startsWith(l.href);
           return (
@@ -34,7 +34,7 @@ export function AdminNav() {
               key={l.href}
               href={l.href}
               className={cn(
-                'shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold',
+                'shrink-0 rounded-[10px] px-3 py-1.5 text-sm font-semibold',
                 active ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10',
               )}
             >
@@ -42,7 +42,7 @@ export function AdminNav() {
             </Link>
           );
         })}
-        <a href="/fiesta" target="_blank" className="ml-auto shrink-0 rounded-full bg-[#1db954] px-3 py-1.5 text-sm font-bold text-black">
+        <a href="/fiesta" target="_blank" className="fw-b-primary ml-auto shrink-0 rounded-[10px] px-3 py-1.5 text-sm font-extrabold">
           Abrir pantalla ↗
         </a>
         <button onClick={logout} className="shrink-0 px-2 text-sm text-white/50 hover:text-white">
