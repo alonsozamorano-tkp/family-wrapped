@@ -146,9 +146,6 @@ export default function FamilyDeckPage() {
         )}
       </div>
 
-      <Link href={`/c/${c.id}`} className="block text-center text-xs text-white/40 underline">
-        Ver comentarios de esta pregunta
-      </Link>
     </main>
   );
 }

@@ -2,16 +2,15 @@
 
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { canNominate, MODE_INFO, SECTION_INFO, STAGE_INFO, stageOf, type CategoryDetail } from '@fw/shared';
+import { canNominate, MODE_INFO, stageOf, type CategoryDetail } from '@fw/shared';
 import { BetPanel } from '@/components/BetPanel';
 import { TitleLabel } from '@/components/CategoryCard';
-import { Comments } from '@/components/Comments';
 import { RankingMode } from '@/components/modes/RankingMode';
 import { RatingMode } from '@/components/modes/RatingMode';
 import { SwipeMode } from '@/components/modes/SwipeMode';
 import { NominateFab, NominateSheet } from '@/components/NominateSheet';
 import { ResultsList } from '@/components/ResultsList';
-import { BackLink, Badge, ErrorBox, Loading, Notice } from '@/components/ui';
+import { BackLink, ErrorBox, Loading, Notice } from '@/components/ui';
 import { VoteBoard } from '@/components/VoteBoard';
 import { useApi } from '@/lib/client';
 
@@ -40,12 +39,7 @@ export default function CategoryPage() {
         <span className="-ml-1 flex">
           <TitleLabel size="lg">{category.title}</TitleLabel>
         </span>
-        {category.description && <p className="mt-3 text-white/60">{category.description}</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Badge>{SECTION_INFO[category.section].label}</Badge>
-          <Badge tone={revealed ? 'blue' : open ? 'green' : 'default'}>{revealed ? 'Revelada' : STAGE_INFO[stage].label}</Badge>
-          {open && category.mode !== 'vote' && <Badge>{mode.label} · {mode.help}</Badge>}
-        </div>
+        {open && category.mode !== 'vote' && <p className="mt-3 text-sm text-white/55">{mode.help}</p>}
       </header>
 
       {revealed ? (
@@ -96,12 +90,6 @@ export default function CategoryPage() {
             </div>
           )}
         </>
-      )}
-
-      {category.allowComments && (
-        <div className="mt-10">
-          <Comments categoryId={category.id} meId={me.id} options={options} />
-        </div>
       )}
 
       {nominable && <NominateFab onClick={() => setNominating(true)} />}

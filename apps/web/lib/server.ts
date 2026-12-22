@@ -151,7 +151,7 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, commentCounts, surprises] = await Promise.all([
+  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -161,11 +161,10 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     profile.allAnswers(),
     game.leaderboard(),
     options.nominationsAll(),
-    comments.countByMember(),
     game.revealedSurprises(),
   ]);
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, comments: 0, surprises: 0 });
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
   const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
     const row = st.get(id);
@@ -196,7 +195,8 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
 
   for (const g of rounds) add(g.id, 'games', g.points);
   for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
-  for (const c of commentCounts) add(c.memberId, 'comments', c.n);
+  // Quién nominó cada cosa: cuenta cuántas nominó cada uno.
+  for (const n of noms) add(n.memberId, 'nominations');
 
   const rows: FinalRow[] = people
     .map((p) => {
@@ -246,7 +246,7 @@ export function finalAwards(rows: FinalRow[]): FinalAward[] {
     { key: 'wins', emoji: '🏆', title: 'El más premiado', description: 'Más categorías ganadas' },
     { key: 'nominationsWon', emoji: '🦅', title: 'Ojo de águila', description: 'Más nominaciones que terminaron ganando' },
     { key: 'votesWithWinner', emoji: '🐑', title: 'Sigue a la manada', description: 'Más votos por el ganador' },
-    { key: 'comments', emoji: '💬', title: 'El más conversador', description: 'Más comentarios' },
+    { key: 'nominations', emoji: '📣', title: 'El gran nominador', description: 'Más cosas nominadas' },
     { key: 'betsLost', emoji: '😅', title: 'Mala suerte', description: 'Más apuestas perdidas' },
   ];
   return defs.flatMap((d) => {

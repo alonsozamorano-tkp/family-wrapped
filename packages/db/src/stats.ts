@@ -19,7 +19,7 @@ export async function family(): Promise<FamilyStats> {
     select
       (select count(*)::int from votes) as votes,
       (select count(*)::int from nominations) as nominations,
-      (select count(*)::int from comments) as comments,
+      (select count(*)::int from bets) as comments,
       (select coalesce(sum(minutes), 0)::int from music_entries) as minutes,
       (select count(*)::int from music_entries where minutes is not null) as music_count`;
 
@@ -29,9 +29,10 @@ export async function family(): Promise<FamilyStats> {
     where e.minutes is not null
     order by e.minutes desc limit 3`;
 
+  // (Se llama topCommenters por compatibilidad; ahora son los que más nominaron.)
   const topCommenters = await sql<FamilyStats['topCommenters']>`
     select m.id, m.name, m.emoji, m.color, member_photo(m.id) as photo_url, count(*)::int as n
-    from comments c join members m on m.id = c.member_id
+    from nominations c join members m on m.id = c.member_id
     group by m.id order by n desc, m.name limit 3`;
 
   const topVoters = await sql<FamilyStats['topVoters']>`

@@ -265,6 +265,7 @@ export interface LeaderboardRow {
 }
 
 export interface FamilyStats {
+  /** comments = total de apuestas (el nombre quedó por compatibilidad) */
   totals: { votes: number; nominations: number; comments: number; minutes: number; musicCount: number };
   topListeners: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; minutes: number }[];
   topCommenters: { id: number; name: string; emoji: string; color: string; photoUrl: string | null; n: number }[];
@@ -391,7 +392,8 @@ export interface FinalRow {
   games: number;
   /** sorpresas de Claude acertadas */
   surprises: number;
-  comments: number;
+  /** cosas que nominó (en categorías de cosas) */
+  nominations: number;
   total: number;
   rank: number;
 }

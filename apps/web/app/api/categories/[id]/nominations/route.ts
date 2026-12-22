@@ -13,23 +13,19 @@ export const POST = handler(async (req, ctx: IdCtx) => {
   if (category.phase === 'revealed') throw new ApiError(400, 'Esta categoría ya se reveló');
   if (category.optionKind === 'member') throw new ApiError(400, 'En esta categoría toda la familia ya es candidata');
 
+  // Solo nombre y foto. Si el nombre ya estaba nominado, se suma tu nominación a esa opción.
   const body = await readBody(req, nominateSchema);
-  if (!body.label) throw new ApiError(400, 'Escribe tu nominación');
-  const target: Parameters<typeof options.nominate>[0]['target'] = {
-    kind: 'text',
-    label: body.label,
-    description: body.description ?? '',
-    imageUrl: body.imageUrl || null,
-  };
-
+  const label = (body.label ?? '').replace(/\s+/g, ' ').trim();
+  if (!label) throw new ApiError(400, 'Escribe el nombre de lo que nominas');
+  if (!body.imageUrl) throw new ApiError(400, 'Falta la foto');
+  const before = new Set((await options.list(id)).map((o) => o.id));
   const optionId = await options.nominate({
     categoryId: id,
     memberId: me.id,
-    maxNominations: category.maxNominations,
-    target,
-    reason: body.reason ?? '',
+    target: { kind: 'text', label, description: '', imageUrl: body.imageUrl },
+    reason: '',
   });
-  return { ok: true, optionId };
+  return { ok: true, optionId, existed: before.has(optionId) };
 });
 
 export const DELETE = handler(async (req, ctx: IdCtx) => {

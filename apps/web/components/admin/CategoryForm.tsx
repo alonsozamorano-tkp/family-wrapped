@@ -16,7 +16,7 @@ export const EMPTY_CATEGORY: CategoryInput = {
   maxNominations: 3,
   maxVotes: 1,
   allowSelfVote: false,
-  allowComments: true,
+  allowComments: false,
   sortOrder: 0,
 };
 
@@ -125,7 +125,7 @@ export function CategoryForm({
           hint={
             v.optionKind === 'member'
               ? 'Toda la familia queda como candidata automáticamente (sin nominaciones).'
-              : 'La familia nomina las cosas antes de la fiesta; tú también puedes agregar opciones.'
+              : 'La familia nomina cosas (nombre y foto, sin límite) antes de la fiesta; tú también puedes agregar opciones.'
           }
         >
           <Select
@@ -143,7 +143,6 @@ export function CategoryForm({
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <Toggle checked={v.allowComments} onChange={(x) => set('allowComments', x)} label="Permitir comentarios" />
         {v.optionKind === 'member' && (
           <Toggle
             checked={v.allowSelfVote}
@@ -154,11 +153,6 @@ export function CategoryForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        {v.optionKind === 'text' && !family && (
-          <Field label="Nominaciones por persona">
-            <Input type="number" min={1} max={20} value={v.maxNominations} onChange={(e) => set('maxNominations', Number(e.target.value) || 1)} />
-          </Field>
-        )}
         {v.mode === 'vote' && !family && (
           <Field label="Votos por persona" hint="1 = elige solo un favorito">
             <Input type="number" min={1} max={20} value={v.maxVotes} onChange={(e) => set('maxVotes', Number(e.target.value) || 1)} />

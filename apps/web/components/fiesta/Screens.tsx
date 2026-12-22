@@ -858,11 +858,11 @@ function Family({ view }: { view: Extract<ScreenView, { type: 'family' }> }) {
         <StatCard label="Minutos de música" value={formatNumber(s.totals.minutes)} at={0.3} />
         <StatCard label="Votos" value={formatNumber(s.totals.votes)} at={0.6} />
         <StatCard label="Nominaciones" value={formatNumber(s.totals.nominations)} at={0.9} />
-        <StatCard label="Comentarios" value={formatNumber(s.totals.comments)} at={1.2} />
+        <StatCard label="Apuestas" value={formatNumber(s.totals.comments)} at={1.2} />
       </div>
       <div className="grid w-full max-w-6xl grid-cols-3 gap-4">
         <PersonList title="Más melómanos" at={1.8} rows={s.topListeners.map((r) => ({ ...r, v: `${formatNumber(r.minutes)} min` }))} />
-        <PersonList title="Más comentaristas" at={2.4} rows={s.topCommenters.map((r) => ({ ...r, v: `${r.n}` }))} />
+        <PersonList title="Más nominadores" at={2.4} rows={s.topCommenters.map((r) => ({ ...r, v: `${r.n}` }))} />
         <PersonList title="Más votadores" at={3} rows={s.topVoters.map((r) => ({ ...r, v: `${r.n}` }))} />
       </div>
       {s.topArtists.length > 0 && (
@@ -911,11 +911,11 @@ const FINAL_COLUMNS: { key: keyof FinalRow; emoji: string; label: string }[] = [
   { key: 'wins', emoji: '🏆', label: 'Categorías ganadas' },
   { key: 'betsWon', emoji: '🎯', label: 'Apuestas ganadas' },
   { key: 'betsLost', emoji: '❌', label: 'Apuestas perdidas' },
+  { key: 'nominations', emoji: '📣', label: 'Nominaciones hechas' },
   { key: 'nominationsWon', emoji: '🦅', label: 'Nominaciones ganadoras' },
   { key: 'votesWithWinner', emoji: '🐑', label: 'Votos al ganador' },
   { key: 'surprises', emoji: '✨', label: 'Sorpresas' },
   { key: 'games', emoji: '🎮', label: 'Juegos' },
-  { key: 'comments', emoji: '💬', label: 'Comentarios' },
 ];
 
 function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'final' }>; members: MemberPublic[] }) {

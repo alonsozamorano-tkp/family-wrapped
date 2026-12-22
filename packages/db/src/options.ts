@@ -87,7 +87,6 @@ export async function remove(optionId: number) {
 export interface NominateInput {
   categoryId: number;
   memberId: number;
-  maxNominations: number;
   target: { kind: 'member'; memberId: number; name: string } | { kind: 'text'; label: string; description: string; imageUrl: string | null };
   reason: string;
 }
@@ -104,27 +103,22 @@ export async function nominate(input: NominateInput): Promise<number> {
         returning id`;
       optionId = o!.id;
     } else {
+      // Mismo nombre (sin importar mayúsculas ni espacios) = misma opción: se suma la nominación.
       const [existing] = await t<{ id: number }[]>`
         select id from options
-        where category_id = ${input.categoryId} and member_id is null and lower(label) = lower(${input.target.label})`;
+        where category_id = ${input.categoryId} and member_id is null
+          and lower(btrim(regexp_replace(label, '[[:space:]]+', ' ', 'g'))) = lower(btrim(regexp_replace(${input.target.label}, '[[:space:]]+', ' ', 'g')))`;
       if (existing) {
         optionId = existing.id;
+        if (input.target.imageUrl) {
+          await t`update options set image_url = ${input.target.imageUrl} where id = ${optionId} and image_url is null`;
+        }
       } else {
         const [o] = await t<{ id: number }[]>`
           insert into options (category_id, label, description, image_url, created_by)
           values (${input.categoryId}, ${input.target.label}, ${input.target.description}, ${input.target.imageUrl}, ${input.memberId})
           returning id`;
         optionId = o!.id;
-      }
-    }
-
-    const already = await t`select 1 from nominations where option_id = ${optionId} and member_id = ${input.memberId}`;
-    if (already.length === 0) {
-      const [row] = await t<{ n: number }[]>`
-        select count(*)::int as n from nominations n join options o on o.id = n.option_id
-        where o.category_id = ${input.categoryId} and n.member_id = ${input.memberId}`;
-      if ((row?.n ?? 0) >= input.maxNominations) {
-        throw new UserError(`Ya usaste tus ${input.maxNominations} nominaciones en esta categoría`);
       }
     }
 

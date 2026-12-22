@@ -5,7 +5,7 @@ import type { Category, OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { OptionVisual } from './Avatar';
 import { ImageUpload } from './ImageUpload';
-import { Badge, Button, Field, Input, Notice, Textarea } from './ui';
+import { Button, Field, Input, Notice } from './ui';
 
 /** Botón "+" flotante (abajo a la derecha) que abre el formulario para nominar. */
 export function NominateFab({ onClick }: { onClick: () => void }) {
@@ -37,25 +37,21 @@ export function NominateSheet({
   onChange: () => void;
 }) {
   const [label, setLabel] = useState('');
-  const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const left = category.maxNominations - myNominations.length;
   const mine = options.filter((o) => myNominations.includes(o.id));
 
   async function nominate() {
     setBusy(true);
     setMessage(null);
     try {
-      await api(`/api/categories/${category.id}/nominations`, { body: { label, description, imageUrl, reason } });
+      const r = await api<{ existed: boolean }>(`/api/categories/${category.id}/nominations`, { body: { label, imageUrl } });
       setLabel('');
-      setDescription('');
       setImageUrl('');
-      setReason('');
       onChange();
-      onClose();
+      if (r.existed) setMessage({ text: `“${label.trim()}” ya estaba nominado: se sumó tu nominación.`, ok: true });
+      else onClose();
     } catch (e) {
       setMessage({ text: (e as Error).message, ok: false });
     } finally {
@@ -81,35 +77,20 @@ export function NominateSheet({
         className="anim-rise max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border-t-2 border-[#1ED760]/50 bg-[#121212] p-5 pb-8"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-black">Nominar</h2>
-          <Badge tone={left > 0 ? 'green' : 'amber'}>
-            Te quedan {left} de {category.maxNominations}
-          </Badge>
-        </div>
-
-        {left > 0 ? (
-          <div className="space-y-4">
-            <Field label="¿Qué nominas?">
-              <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Ej: El asado de Año Nuevo" autoFocus />
-            </Field>
-            <Field label="Detalle (opcional)">
-              <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
-            </Field>
-            <div className="space-y-1.5">
-              <span className="text-sm font-semibold text-white/80">Foto (opcional, sale en la tarjeta)</span>
-              <ImageUpload value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} size={80} />
-            </div>
-            <Field label="¿Por qué? (opcional, se muestra sin tu nombre)">
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={280} placeholder="Cuéntanos…" />
-            </Field>
-            <Button className="w-full" size="lg" disabled={busy || !label.trim()} onClick={nominate}>
-              {busy ? 'Enviando…' : 'Nominar'}
-            </Button>
+        <h2 className="mb-4 text-2xl font-black">Nominar</h2>
+        <div className="space-y-4">
+          <Field label="Nombre">
+            <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Ej: El asado de Año Nuevo" autoFocus />
+          </Field>
+          <div className="space-y-1.5">
+            <span className="text-sm font-semibold text-white/80">Foto</span>
+            <ImageUpload value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} size={96} />
           </div>
-        ) : (
-          <Notice>Ya usaste todas tus nominaciones. Quita una para nominar otra cosa.</Notice>
-        )}
+          <Button className="w-full" size="lg" disabled={busy || !label.trim() || !imageUrl} onClick={nominate}>
+            {busy ? 'Enviando…' : 'Nominar'}
+          </Button>
+          <p className="text-xs text-white/45">Puedes nominar todas las cosas que quieras. Si alguien ya nominó lo mismo, se suma tu nominación.</p>
+        </div>
         {message && (
           <div className="mt-3">
             <Notice tone={message.ok ? 'green' : 'red'}>{message.text}</Notice>
