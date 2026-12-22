@@ -30,7 +30,8 @@ function createClient(): Sql {
     // Una consulta a la vez por conexión. Por defecto postgres.js "encadena" consultas en una
     // conexión ocupada (pipelining) y el Transaction pooler de Supabase (Supavisor) se queda
     // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
-    max_pipeline: 1,
+    // (max_pipeline existe en postgres.js pero no en sus tipos)
+    ...({ max_pipeline: 1 } as object),
     idle_timeout: 5,
     max_lifetime: 60 * 5,
     connect_timeout: 8,
@@ -84,7 +85,7 @@ export const toJson = (value: unknown) => JSON.stringify(value ?? null);
 /** Cliente aparte, de una sola conexión, para pruebas de diagnóstico (/api/health?deep). */
 export function createProbeClient(url: string, ssl: unknown, maxPipeline = 1) {
   return postgres(url, {
-    max_pipeline: maxPipeline,
+    ...({ max_pipeline: maxPipeline } as object),
     ssl: ssl as 'require',
     prepare: false,
     max: 1,
