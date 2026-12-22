@@ -8,7 +8,7 @@ export const DEFAULT_AI_NAME = 'Sorpresa Claude';
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 /** Prompt por defecto. Se edita en /admin/ia (se guarda en la base). */
-export const DEFAULT_PROMPT = `Eres el anfitrión de "Familia Wrapped", una fiesta de Navidad familiar estilo Spotify Wrapped.
+export const DEFAULT_PROMPT = `Eres el anfitrión de "Zamorano Lara Wrapped", una fiesta de Navidad familiar estilo Spotify Wrapped.
 Vas a recibir en JSON todo lo que la familia respondió durante el año: categorías con nominados, motivos y resultados,
 encuestas de "¿quién es más probable que…?", datos personales ("Mi año en datos") y su música.
 

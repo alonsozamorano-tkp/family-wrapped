@@ -19,3 +19,4 @@ export type { PartyGame, GameGuess } from './partyGames';
 export * as pending from './pending';
 export * as defaultPhotos from './defaultPhotos';
 export type { PendingRow } from './pending';
+export type { DefaultPhotoKind } from './defaultPhotos';

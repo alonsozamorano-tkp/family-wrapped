@@ -106,6 +106,7 @@ export default function HomePage() {
   const unlocked = data?.party.unlocked;
   const familyCover = useRandomPick(data?.covers.family);
   const myCover = useRandomPick(data?.covers.mine);
+  const numbersCover = useRandomPick(data?.covers.numbers);
 
   // Si empezó la fiesta, entramos solos a la sala (salvo que la persona haya salido a mirar el inicio).
   useEffect(() => {
@@ -147,7 +148,7 @@ export default function HomePage() {
       <div className="mt-6 space-y-4">
         <SectionCard href="/premios" title="Premios" subtitle="Vota, nomina y apuesta" progress={null} gradient="fw-g4" cover={familyCover} />
         <SectionCard href="/yo" title="Yo" subtitle="Tus datos, tu música y tus fotos" progress={null} gradient="fw-g2" cover={myCover} />
-        <SectionCard href="/numeros" title="Mis números del 2026" subtitle="Fiestas, viajes, éxitos y desastres del año" progress={null} gradient="fw-g3" />
+        <SectionCard href="/numeros" title="Mis números del 2026" subtitle="Fiestas, viajes, éxitos y desastres del año" progress={null} gradient="fw-g3" cover={numbersCover} />
         {!data.party.unlocked && <RecommendationCard />}
       </div>
     </main>

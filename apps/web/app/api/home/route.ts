@@ -6,10 +6,11 @@ import { requireMember } from '@/lib/auth';
 /** Inicio: liviano a propósito. La recomendación se pide aparte (/api/recommendation). */
 export const GET = handler(async (): Promise<HomeData> => {
   const me = await requireMember();
-  const [s, completion, family, mine] = await Promise.all([
+  const [s, completion, family, numbers, mine] = await Promise.all([
     state.get(),
     members.completion(me.id),
-    defaultPhotos.urls(),
+    defaultPhotos.urls('family'),
+    defaultPhotos.urls('numbers'),
     members.photoUrls(me.id),
   ]);
   return {
@@ -17,6 +18,6 @@ export const GET = handler(async (): Promise<HomeData> => {
     party: { unlocked: s.partyUnlocked, partyAt: s.partyAt },
     completion,
     betsLocked: s.partyUnlocked,
-    covers: { family, mine },
+    covers: { family, numbers, mine },
   };
 });

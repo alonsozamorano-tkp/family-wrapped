@@ -294,7 +294,7 @@ export interface HomeData {
   completion: number;
   betsLocked: boolean;
   /** fotos para las portadas del inicio (se elige una al azar en el celular) */
-  covers: { family: string[]; mine: string[] };
+  covers: { family: string[]; numbers: string[]; mine: string[] };
 }
 
 /** Una cosa pendiente, elegida al azar, para el inicio. */

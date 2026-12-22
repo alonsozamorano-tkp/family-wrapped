@@ -1,24 +1,32 @@
-import { defaultPhotos } from '@fw/db';
+import { defaultPhotos, type DefaultPhotoKind } from '@fw/db';
 import { addPhotoSchema } from '@fw/shared';
-import { handler, readBody } from '@/lib/api';
+import { ApiError, handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 import { photoIdParam } from '@/lib/photos';
 
-/** Fotos de la familia para las portadas (ej. tarjeta "Premios" del inicio). */
-export const GET = handler(async () => {
+/** Fotos predeterminadas: ?kind=family (Premios) o ?kind=numbers (Mis números del 2026). */
+function kindOf(req: Request): DefaultPhotoKind {
+  const k = new URL(req.url).searchParams.get('kind') ?? 'family';
+  if (k !== 'family' && k !== 'numbers') throw new ApiError(400, 'Tipo de foto inválido');
+  return k;
+}
+
+export const GET = handler(async (req) => {
   await requireAdmin();
-  return { photos: await defaultPhotos.list() };
+  return { photos: await defaultPhotos.list(kindOf(req)) };
 });
 
 export const POST = handler(async (req) => {
   await requireAdmin();
+  const kind = kindOf(req);
   const { url } = await readBody(req, addPhotoSchema);
-  await defaultPhotos.add(url);
-  return { photos: await defaultPhotos.list() };
+  await defaultPhotos.add(kind, url);
+  return { photos: await defaultPhotos.list(kind) };
 });
 
 export const DELETE = handler(async (req) => {
   await requireAdmin();
+  const kind = kindOf(req);
   await defaultPhotos.remove(photoIdParam(req));
-  return { photos: await defaultPhotos.list() };
+  return { photos: await defaultPhotos.list(kind) };
 });

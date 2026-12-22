@@ -46,7 +46,7 @@ export function SectionCard({
       )}
       <span className={cn('relative -ml-2.5 min-w-0', withCover ? 'max-w-[62%]' : 'flex-1')}>
         <TitleLabel size="lg">{title}</TitleLabel>
-        <span className="mt-2 block pl-2.5 text-sm font-semibold text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]">{subtitle}</span>
+        <span className="mt-2 block pl-5 text-sm font-semibold text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]">{subtitle}</span>
       </span>
       {progress && progress.total > 0 && (
         <span className={cn('absolute top-3', withCover ? 'left-3' : 'right-3')}>
