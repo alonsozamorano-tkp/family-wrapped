@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { canNominate, MODE_INFO, stageOf, type CategoryDetail, type OptionItem } from '@fw/shared';
+import { canNominate, MODE_INFO, POINTS, stageOf, type CategoryDetail, type OptionItem } from '@fw/shared';
 import { BetButton, BetStrip, useCategoryBet } from '@/components/BetStrip';
 import { TitleLabel } from '@/components/CategoryCard';
 import { RankingMode } from '@/components/modes/RankingMode';
@@ -33,7 +33,7 @@ function OtherModes({ data, open, onSaved }: { data: CategoryDetail; open: boole
         betsOpen={betsOpen}
         busy={busy}
         onClear={() => placeBet(null)}
-        hint="Toca “Apostar” en un candidato (no es tu voto). Si aciertas, +1 punto."
+        hint={`Toca “Apostar” en un candidato (no es tu voto). Si aciertas, +${POINTS.bet} puntos.`}
       />
       {error && <Notice tone="red">{error}</Notice>}
       {open ? (

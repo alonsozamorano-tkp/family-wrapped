@@ -130,3 +130,33 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-anim-border-todo, .fw-anim-border-done, .fw-answer, .fw-answer-in, .fw-pulse { animation: none; }
 }
+
+/* ───── Final: carrera al espacio + estilo Oscars ───── */
+@keyframes fwStarsFall { from { background-position: 0 0; } to { background-position: 0 800px; } }
+.fw-starfield {
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 140px 120px, #fff, transparent),
+    radial-gradient(2px 2px at 260px 60px, #CDF564, transparent),
+    radial-gradient(1px 1px at 330px 220px, #fff, transparent),
+    radial-gradient(2px 2px at 80px 300px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 210px 360px, #F037A5, transparent),
+    radial-gradient(1px 1px at 380px 420px, #fff, transparent),
+    radial-gradient(2px 2px at 40px 520px, #fff, transparent),
+    radial-gradient(1px 1px at 300px 640px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 170px 720px, #fff, transparent);
+  background-size: 400px 800px;
+  animation: fwStarsFall 1.6s linear infinite;
+}
+@keyframes fwCloudsFall { from { transform: translateY(-30%); } to { transform: translateY(130%); } }
+.fw-cloud { animation: fwCloudsFall 2.4s linear infinite; }
+@keyframes fwConfetti { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0.9; } }
+.fw-confetti { position: absolute; top: 0; width: 12px; height: 18px; border-radius: 3px; animation: fwConfetti 3.2s linear infinite; }
+@keyframes fwEnvelope { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(4deg) scale(1.06); } }
+.fw-envelope { animation: fwEnvelope 0.35s ease-in-out infinite; }
+@keyframes fwSpot { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.9; } }
+.fw-spot { animation: fwSpot 2.4s ease-in-out infinite; }
+.fw-gold { background-image: linear-gradient(90deg, #F5C542, #FFF3C4, #F5C542, #C9962B, #F5C542); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fwShine 3s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fw-starfield, .fw-cloud, .fw-confetti, .fw-envelope, .fw-spot, .fw-gold { animation: none; }
+}

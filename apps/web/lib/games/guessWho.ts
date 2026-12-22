@@ -1,5 +1,5 @@
 import { partyGames, profile, type GameGuess, type PartyGame } from '@fw/db';
-import type { GuessWhoPhone, GuessWhoTv, Member } from '@fw/shared';
+import { POINTS, type GuessWhoPhone, type GuessWhoTv, type Member } from '@fw/shared';
 import { ApiError } from '../api';
 import { getTest } from '../testMode';
 import type { GameContext, GameDefinition } from './types';
@@ -50,7 +50,7 @@ export const guessWho: GameDefinition<State> = {
   kind: 'guess_who',
   name: 'Adivina quién es',
   description: `Aparecen hasta ${MAX_CLUES} pistas sobre alguien de la familia, de a una. Cada uno tiene un solo intento desde su celular; el primero que acierta gana.`,
-  points: 1,
+  points: POINTS.guessWho,
 
   async availability() {
     const ok = (await qualifying()).length;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   MODE_INFO,
+  POINTS,
   type Member,
   type MemberPublic,
   type PickItem,
@@ -17,6 +18,7 @@ import {
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
+import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
 import { cn } from '../ui';
 
@@ -45,7 +47,8 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
     case 'lobby':
       return <Lobby members={members} participants={view.participants} />;
     case 'final':
-      return <FinalTable view={view} members={members} />;
+      // Primero el show (carrera al espacio, Oscars, ganador) y después la tabla completa.
+      return <FinalShow rows={view.rows} table={<FinalTable view={view} members={members} />} />;
     case 'preparing':
       return <Preparing aiName={view.aiName} />;
     case 'picker':
@@ -1157,7 +1160,7 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
             </div>
           )}
           <div className="anim-rise" style={delay(2.4)}>
-            <RevealPanel reveal={{ winners: [], correctBettors: surprise.winners, betCount: answeredMemberIds.length, points: { win: 0, bet: 1 } }} title={isNumber ? '✨ Los más cercanos' : '✨ Acertaron'} />
+            <RevealPanel reveal={{ winners: [], correctBettors: surprise.winners, betCount: answeredMemberIds.length, points: { win: 0, bet: POINTS.surprise } }} title={isNumber ? '✨ Los más cercanos' : '✨ Acertaron'} />
           </div>
         </div>
       )}

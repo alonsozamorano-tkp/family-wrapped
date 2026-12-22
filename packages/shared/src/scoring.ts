@@ -1,13 +1,27 @@
 import type { CategoryMode, OptionItem, ResultRow, VoteRow } from './types';
 
-/** Puntos de la tabla de la fiesta. */
+/**
+ * Puntos de la fiesta (equilibrados):
+ *  - Ganar una categoría vale lo máximo.
+ *  - Acertar una apuesta vale un poco menos que ganar.
+ *  - Juegos (Adivina quién es, sorpresas de Claude, rondas) en el medio.
+ *  - Nominar algo que ganó y votar por el ganador suman, pero muy poco.
+ */
 export const POINTS = {
-  /** por acertar la apuesta del ganador de una categoría o pregunta */
-  bet: 1,
   /** por ganar una categoría (Premios o "Más probable que") */
-  win: 1,
+  win: 10,
+  /** por acertar la apuesta del ganador de una categoría o pregunta de número */
+  bet: 8,
+  /** por ganar "Adivina quién es" */
+  guessWho: 7,
   /** por acertar una sorpresa de Claude (en números: la respuesta más cercana) */
-  surprise: 1,
+  surprise: 6,
+  /** por cada punto de una ronda de juego manual (música, personalizada, predicción) */
+  round: 5,
+  /** por haber nominado algo que terminó ganando */
+  nominationWon: 2,
+  /** por cada voto que fue para el ganador */
+  voteWithWinner: 1,
 } as const;
 
 export function plural(n: number, one: string, many: string) {

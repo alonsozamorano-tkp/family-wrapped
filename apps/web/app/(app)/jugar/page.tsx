@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type { FinalRow, PartyPhoneData, PhoneRound } from '@fw/shared';
+import { POINTS, type FinalRow, type PartyPhoneData, type PhoneRound } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
 import { GuessWhoPhone } from '@/components/games/GuessWhoPhone';
@@ -235,7 +235,7 @@ function RoundView({ round, onAnswered }: { round: PhoneRound; onAnswered: (choi
       {round.excluded && <Notice>🤫 Esta ronda es sobre ti. ¡No digas nada!</Notice>}
       {round.status === 'closed' && <Notice>⏱️ Respuestas cerradas. Mira la pantalla…</Notice>}
       {revealed && hasCorrect && round.myChoice !== null && !isNumber && (
-        <Notice tone={hit ? 'green' : 'red'}>{hit ? `¡Acertaste! +${round.points} pts 🎉` : 'Esta vez no… 😅'}</Notice>
+        <Notice tone={hit ? 'green' : 'red'}>{hit ? `¡Acertaste! +${round.kind === 'ai' ? POINTS.surprise : round.points * POINTS.round} pts 🎉` : 'Esta vez no… 😅'}</Notice>
       )}
       {revealed && isNumber && round.correctChoice !== null && (
         <Notice tone={hit ? 'green' : 'red'}>

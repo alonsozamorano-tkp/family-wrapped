@@ -2,6 +2,7 @@
 import { bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
+import { FINAL_SHOW_SECONDS } from './finalShow';
 import {
   canVoteFor,
   computeResults,
@@ -196,7 +197,8 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     }
   }
 
-  for (const g of rounds) add(g.id, 'games', g.points);
+  // "games" ya queda en puntos: rondas manuales × POINTS.round y juegos (Adivina quién es) con sus puntos.
+  for (const g of rounds) add(g.id, 'games', g.points * POINTS.round);
   for (const w of gameWinners) add(w.memberId, 'games', w.points);
   for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
   // Quién nominó cada cosa: cuenta cuántas nominó cada uno.
@@ -212,7 +214,13 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
         color: p.color,
         photoUrl: p.photoUrl,
         ...x,
-        total: x.betsWon * POINTS.bet + x.wins * POINTS.win + x.games + x.surprises * POINTS.surprise,
+        total:
+          x.wins * POINTS.win +
+          x.betsWon * POINTS.bet +
+          x.games +
+          x.surprises * POINTS.surprise +
+          x.nominationsWon * POINTS.nominationWon +
+          x.votesWithWinner * POINTS.voteWithWinner,
         rank: 0,
       };
     })
@@ -236,7 +244,7 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
     photoUrl: r.photoUrl,
     bets: r.betsWon * POINTS.bet,
     wins: r.wins * POINTS.win,
-    games: r.games,
+    games: r.games + r.nominationsWon * POINTS.nominationWon + r.votesWithWinner * POINTS.voteWithWinner,
     surprises: r.surprises * POINTS.surprise,
     total: r.total,
   }));
@@ -611,7 +619,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   } else if (screen.type === 'preparing') {
     title = '✨ Preparando la fiesta…';
   } else if (screen.type === 'final') {
-    title = '🏁 ¡Terminó la fiesta!';
+    title = '¡Mira la pantalla: se viene el gran ganador de la noche!';
   } else if (screen.type === 'game') {
     const g = await gamePhone(screen.gameId, me.id);
     if (g) {
@@ -639,7 +647,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     topResults,
     me: { points: myPoints, position, total: board.length },
     revealed,
-    final: screen.type === 'final' ? mine : null,
+    // En el celular, el resultado final aparece recién cuando termina el show de la tele (no adelantamos al ganador).
+    final: screen.type === 'final' && Date.now() - Date.parse(s.updatedAt) > FINAL_SHOW_SECONDS * 1000 ? mine : null,
     game: phoneGame,
   };
 }

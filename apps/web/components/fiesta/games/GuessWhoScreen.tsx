@@ -1,6 +1,6 @@
 'use client';
 
-import type { GuessWhoTv } from '@fw/shared';
+import { POINTS, type GuessWhoTv } from '@fw/shared';
 import { Avatar } from '../../Avatar';
 import { cn } from '../../ui';
 
@@ -56,7 +56,7 @@ export function GuessWhoScreen({ game }: { game: GuessWhoTv }) {
                   <Avatar emoji={game.winner.emoji} color={game.winner.color} photo={game.winner.photoUrl} size={64} />
                   <div className="text-left">
                     <p className="text-lg font-bold">¡Adivinó{game.winnerClue ? ` con ${game.winnerClue} pista${game.winnerClue === 1 ? '' : 's'}` : ''}!</p>
-                    <p className="text-3xl font-black">{game.winner.name} +1</p>
+                    <p className="text-3xl font-black">{game.winner.name} +{POINTS.guessWho}</p>
                   </div>
                 </div>
               ) : (

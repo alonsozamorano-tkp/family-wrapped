@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { ProfileData, ProfileItem } from '@fw/shared';
+import { POINTS, type ProfileData, type ProfileItem } from '@fw/shared';
 import { BetStrip, useBet } from '@/components/BetStrip';
 import { MemberBetGrid } from '@/components/MemberBetGrid';
 import { ImageUpload } from '@/components/ImageUpload';
@@ -96,7 +96,7 @@ function AnswerSheet({
               onClear={() => placeBet(null)}
               prefix="Crees que el número más alto es de"
               question="¿Quién tiene el número más alto?"
-              hint="Esto es una apuesta, no tu respuesta. Si aciertas, +1 punto."
+              hint={`Esto es una apuesta, no tu respuesta. Si aciertas, +${POINTS.bet} puntos.`}
             />
             {!data.betsLocked && <MemberBetGrid members={data.members} bet={bet} busy={betBusy} onBet={placeBet} />}
             {betError && <Notice tone="red">{betError}</Notice>}

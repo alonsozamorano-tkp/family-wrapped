@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { OptionItem } from '@fw/shared';
+import { POINTS, type OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { Avatar } from './Avatar';
 
@@ -64,7 +64,7 @@ export function BetStrip({
   betsOpen,
   busy,
   onClear,
-  hint = 'Toca “Apostar” en un candidato. Si aciertas, +1 punto en la fiesta.',
+  hint = `Toca “Apostar” en un candidato. Si aciertas, +${POINTS.bet} puntos en la fiesta.`,
   prefix = 'Crees que gana',
   question = '¿Quién crees que gana?',
 }: {

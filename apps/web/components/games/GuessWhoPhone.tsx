@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { GuessWhoPhone as GuessWhoPhoneData } from '@fw/shared';
+import { POINTS, type GuessWhoPhone as GuessWhoPhoneData } from '@fw/shared';
 import { api } from '@/lib/client';
 import { Avatar } from '../Avatar';
 import { Button, cn, Notice } from '../ui';
@@ -62,7 +62,7 @@ export function GuessWhoPhone({ game, onGuessed }: { game: GuessWhoPhoneData; on
             </div>
           )}
           {game.myGuessCorrect ? (
-            <Notice tone="green">¡Adivinaste! +1 punto</Notice>
+            <Notice tone="green">¡Adivinaste! +{POINTS.guessWho} puntos</Notice>
           ) : game.winner ? (
             <p className="text-white/70">Adivinó {game.winner.name}</p>
           ) : (

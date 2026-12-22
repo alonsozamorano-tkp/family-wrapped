@@ -1,5 +1,5 @@
 import { pending, state, type PendingRow } from '@fw/db';
-import type { Recommendation } from '@fw/shared';
+import { POINTS, type Recommendation } from '@fw/shared';
 import { handler } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
 
@@ -23,7 +23,7 @@ function toItem(r: PendingRow): Recommendation {
     case 'photo':
       return { kind: 'photo', title: 'Sube una foto tuya', subtitle: 'Sale en las categorías y en la fiesta', href: '/yo#fotos' };
     case 'bet':
-      return { kind: 'bet', title: r.title, subtitle: 'Apuesta quién gana (+1 punto si aciertas)', href: `/c/${r.id}`, categoryId: r.id, coverUrl: r.cover };
+      return { kind: 'bet', title: r.title, subtitle: `Apuesta quién gana (+${POINTS.bet} puntos si aciertas)`, href: `/c/${r.id}`, categoryId: r.id, coverUrl: r.cover };
   }
 }
 
