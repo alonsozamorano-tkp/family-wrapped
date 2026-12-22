@@ -4,17 +4,20 @@ import { useState } from 'react';
 import {
   QUESTION_KIND_INFO,
   QUESTION_KINDS,
+  QUESTION_SECTION_INFO,
+  QUESTION_SECTIONS,
   type AdminQuestion,
   type MemberPublic,
   type ProfileAnswer,
   type ProfileQuestionInput,
   type QuestionKind,
+  type QuestionSection,
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select } from '@/components/ui';
+import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select, Toggle } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-const EMPTY: ProfileQuestionInput = { prompt: '', kind: 'number', unit: '', choices: [], phase: 'open', sortOrder: 0 };
+const EMPTY: ProfileQuestionInput = { prompt: '', kind: 'number', unit: '', choices: [], phase: 'open', sortOrder: 0, section: 'fun', clue: '', inParty: true };
 
 interface Detail {
   question: AdminQuestion;
@@ -99,6 +102,21 @@ function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQu
         <Field label="Orden">
           <Input type="number" value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: Number(e.target.value) || 0 })} />
         </Field>
+        <Field label="Sección" hint={QUESTION_SECTION_INFO[v.section].help}>
+          <Select value={v.section} onChange={(e) => setV({ ...v, section: e.target.value as QuestionSection, inParty: e.target.value !== 'basic' })}>
+            {QUESTION_SECTIONS.map((s) => (
+              <option key={s} value={s}>
+                {QUESTION_SECTION_INFO[s].label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="Pista para “Adivina quién es” (opcional)" hint="Usa {} donde va la respuesta. Ej: Nació en {}">
+          <Input value={v.clue} onChange={(e) => setV({ ...v, clue: e.target.value })} placeholder="Nació en {}" maxLength={120} disabled={v.kind === 'photo'} />
+        </Field>
+        <Toggle checked={v.inParty} onChange={(x) => setV({ ...v, inParty: x })} label="Se revela en la fiesta" hint="Si no, solo sirve de pista y de dato del perfil" />
       </div>
       {error && <Notice tone="red">{error}</Notice>}
       <Button onClick={submit} disabled={busy || !v.prompt.trim()}>
@@ -126,14 +144,15 @@ export default function AdminData() {
   return (
     <main className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-black">📋 Mi año en datos</h1>
+        <h1 className="text-3xl font-black">Yo del 2026</h1>
         <Button onClick={() => setCreating((x) => !x)} variant={creating ? 'secondary' : 'primary'}>
           {creating ? 'Cancelar' : '+ Nueva pregunta'}
         </Button>
       </div>
       <p className="text-sm text-white/50">
-        Preguntas que cada integrante responde en su ficha. En las de número, la familia puede apostar quién tiene el valor más alto. En la
-        fiesta se revelan desde el Control fiesta.
+        Preguntas que cada integrante responde en “Yo del 2026”, agrupadas en Lo básico, Mi 2026 y Lo entretenido. En las de número
+        se apuesta quién tiene el valor más alto. Las que tienen pista se usan en “Adivina quién es”; las marcadas para la fiesta se
+        revelan desde el Control fiesta.
       </p>
 
       {creating && (
@@ -155,7 +174,10 @@ export default function AdminData() {
           <Card key={q.id} className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 font-bold">{q.prompt}</span>
+              <Badge>{QUESTION_SECTION_INFO[q.section].label}</Badge>
               <Badge>{QUESTION_KIND_INFO[q.kind].label}</Badge>
+              {q.clue && <Badge tone="blue">Pista</Badge>}
+              {!q.inParty && <Badge>No se revela</Badge>}
               {q.phase === 'revealed' && <Badge tone="blue">Revelada</Badge>}
               <span className="text-sm text-white/60">
                 {q.answerCount} resp.{q.kind === 'number' ? ` · 🎰 ${q.betCount}` : ''}
@@ -172,7 +194,7 @@ export default function AdminData() {
             </div>
             {editing === q.id && (
               <QuestionEditor
-                initial={{ prompt: q.prompt, kind: q.kind, unit: q.unit, choices: q.choices, phase: q.phase, sortOrder: q.sortOrder }}
+                initial={{ prompt: q.prompt, kind: q.kind, unit: q.unit, choices: q.choices, phase: q.phase, sortOrder: q.sortOrder, section: q.section, clue: q.clue, inParty: q.inParty }}
                 submitLabel="Guardar"
                 onSubmit={async (v) => {
                   await api(`/api/admin/questions/${q.id}`, { method: 'PATCH', body: v });

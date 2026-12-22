@@ -9,7 +9,7 @@ const LINKS = [
   { href: '/admin', label: 'Resumen' },
   { href: '/admin/categorias', label: 'Categorías' },
   { href: '/admin/integrantes', label: 'Integrantes' },
-  { href: '/admin/datos', label: 'Datos' },
+  { href: '/admin/datos', label: 'Yo del 2026' },
   { href: '/admin/musica', label: 'Música' },
   { href: '/admin/juegos', label: 'Juegos' },
   { href: '/admin/ia', label: '✨ Claude' },

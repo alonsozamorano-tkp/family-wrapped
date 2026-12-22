@@ -124,3 +124,9 @@ export async function removePhoto(memberId: number, photoId: number) {
   await db()`delete from member_photos where id = ${photoId} and member_id = ${memberId}`;
   await db()`update members set photo_url = null where id = ${memberId}`;
 }
+
+/** Porcentaje de cosas hechas (lo mantienen al día triggers de la base; ver migración 011). */
+export async function completion(id: number): Promise<number> {
+  const [row] = await db()<{ completion: number }[]>`select completion from members where id = ${id}`;
+  return row?.completion ?? 0;
+}

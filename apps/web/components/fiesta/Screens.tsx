@@ -570,7 +570,7 @@ function QuestionResults({ view }: { view: QuestionView }) {
     );
   }
 
-  if (q.kind === 'text') {
+  if (q.kind === 'text' || q.kind === 'date') {
     return (
       <Stage className="justify-start gap-8 pt-10">
         <h1 className="text-4xl font-black text-white/80">📋 {q.prompt}</h1>

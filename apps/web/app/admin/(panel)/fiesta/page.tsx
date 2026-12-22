@@ -70,7 +70,7 @@ export default function PartyControl() {
   if (!screen.data || !cats.data || !questions.data) return <Loading />;
 
   const allCats = cats.data.filter((c) => c.phase !== 'draft');
-  const allQuestions = questions.data.filter((q) => q.phase !== 'draft');
+  const allQuestions = questions.data.filter((q) => q.phase !== 'draft' && q.inParty);
   const pendingCats = allCats.filter((c) => c.phase !== 'revealed');
   const pendingQs = allQuestions.filter((q) => q.phase !== 'revealed');
   const revealedCats = allCats.filter((c) => c.phase === 'revealed');

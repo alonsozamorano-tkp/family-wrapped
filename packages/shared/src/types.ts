@@ -14,7 +14,7 @@ export const SECTION_INFO: Record<CategorySection, { label: string; emoji: strin
   family: { label: '¿Quién es más probable que…?', emoji: '🤔', help: 'Toda la familia es candidata: cada uno elige a una persona.' },
 };
 
-export const QUESTION_KINDS = ['number', 'text', 'choice', 'photo'] as const;
+export const QUESTION_KINDS = ['number', 'text', 'choice', 'photo', 'date'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export const QUESTION_PHASES = ['draft', 'open', 'closed', 'revealed'] as const;
 export type QuestionPhase = (typeof QUESTION_PHASES)[number];
@@ -24,6 +24,16 @@ export const QUESTION_KIND_INFO: Record<QuestionKind, { label: string; help: str
   text: { label: 'Texto', help: 'Respuesta libre. En la fiesta: "¿de quién es esta respuesta?"' },
   choice: { label: 'Opciones', help: 'Elegir entre opciones que defines tú.' },
   photo: { label: 'Foto', help: 'Cada uno sube una foto. En la fiesta: muro de fotos y "¿de quién es?"' },
+  date: { label: 'Fecha', help: 'Ej: cumpleaños. Se muestra como "14 de marzo".' },
+};
+
+/** Secciones de "Yo del 2026". */
+export const QUESTION_SECTIONS = ['basic', 'year', 'fun'] as const;
+export type QuestionSection = (typeof QUESTION_SECTIONS)[number];
+export const QUESTION_SECTION_INFO: Record<QuestionSection, { label: string; help: string }> = {
+  basic: { label: 'Lo básico', help: 'Datos tuyos: sirven de pistas para “Adivina quién es”.' },
+  year: { label: 'Mi 2026', help: 'Lo que marcó tu año.' },
+  fun: { label: 'Lo entretenido', help: 'Números, éxitos y cosas no tan lindas del año.' },
 };
 
 export const QUESTION_PHASE_INFO: Record<QuestionPhase, { label: string }> = {
@@ -97,7 +107,6 @@ export interface AdminMemberDetail {
   photos: MemberPhotoItem[];
   maxPhotos: number;
   questions: (ProfileQuestion & { answer: ProfileAnswer | null })[];
-  about: AboutItem[];
   music: {
     minutes: number | null;
     topArtists: string[];
@@ -281,12 +290,17 @@ export interface FamilyStats {
 export interface HomeData {
   me: Member;
   party: { unlocked: boolean; partyAt: string | null };
-  categories: CategoryWithStatus[];
-  musicDone: boolean;
-  data: { total: number; done: number };
-  /** datos "sobre mí" (pistas para los juegos) */
-  about: { total: number; done: number };
+  /** % de cosas hechas (votos, perfil, música, foto). Lo mantiene al día la base. */
+  completion: number;
   betsLocked: boolean;
+}
+
+/** Una cosa pendiente, elegida al azar, para el inicio. */
+export interface Recommendation {
+  kind: 'vote' | 'question' | 'music' | 'photo' | 'bet';
+  title: string;
+  subtitle: string;
+  href: string;
 }
 
 export interface CategoryDetail {
@@ -442,6 +456,11 @@ export interface ProfileQuestion {
   choices: string[];
   phase: QuestionPhase;
   sortOrder: number;
+  section: QuestionSection;
+  /** cómo se muestra como pista en "Adivina quién es" ({} = respuesta); vacío = no es pista */
+  clue: string;
+  /** si se revela como ronda en la fiesta */
+  inParty: boolean;
   createdAt: string;
 }
 
@@ -651,10 +670,3 @@ export interface GuessWhoPhone {
 export type GameTvView = GuessWhoTv;
 export type PhoneGame = GuessWhoPhone;
 
-export interface AboutItem {
-  id: number;
-  prompt: string;
-  clue: string;
-  sortOrder: number;
-  value: string;
-}

@@ -2,11 +2,10 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { type AdminMemberDetail, type MemberPhotoItem } from '@fw/shared';
+import { QUESTION_SECTION_INFO, type AdminMemberDetail, type MemberPhotoItem } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { ImageUpload } from '@/components/ImageUpload';
 import { PhotoGallery } from '@/components/PhotoGallery';
-import { AboutForm } from '@/components/AboutForm';
 import { BackLink, Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice, Select, Textarea } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
@@ -155,19 +154,8 @@ export default function AdminMemberPage() {
         <PhotoGallery photos={data.photos} max={data.maxPhotos} onAdd={addPhoto} onRemove={removePhoto} />
       </Card>
 
-      <Card className="space-y-3">
-        <h2 className="text-xl font-black">Pistas sobre sí (Adivina quién es)</h2>
-        <p className="text-sm text-white/60">Con 6 o más, puede salir en el juego.</p>
-        <AboutForm
-          items={data.about}
-          onSave={async (answers) => {
-            await api(url, { method: 'PUT', body: { about: answers } });
-          }}
-        />
-      </Card>
-
       <Card className="space-y-4">
-        <h2 className="text-xl font-black">Mi año en datos</h2>
+        <h2 className="text-xl font-black">Yo del 2026</h2>
         <p className="text-sm text-white/60">Puedes corregir cualquier respuesta, aunque la pregunta ya esté cerrada.</p>
         {data.questions.length === 0 && <p className="text-sm text-white/50">Todavía no hay preguntas.</p>}
         {data.questions.map((q) => {
@@ -176,6 +164,7 @@ export default function AdminMemberPage() {
             <div key={q.id} className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-white/85">{q.prompt}</span>
+                <Badge>{QUESTION_SECTION_INFO[q.section].label}</Badge>
                 {q.phase === 'revealed' && <Badge tone="blue">Revelada</Badge>}
               </div>
               {q.kind === 'number' && (
@@ -184,6 +173,7 @@ export default function AdminMemberPage() {
                   {q.unit && <span className="text-sm text-white/50">{q.unit}</span>}
                 </div>
               )}
+              {q.kind === 'date' && <Input type="date" value={d.text} onChange={(e) => setAnswer(q.id, { text: e.target.value })} className="max-w-48" />}
               {q.kind === 'text' && <Input value={d.text} onChange={(e) => setAnswer(q.id, { text: e.target.value })} maxLength={300} placeholder="Sin respuesta" />}
               {q.kind === 'choice' && (
                 <Select value={d.text} onChange={(e) => setAnswer(q.id, { text: e.target.value })}>

@@ -30,7 +30,7 @@ export default function FamilyDeckPage() {
   if (items.length === 0) {
     return (
       <main className="space-y-4">
-        <BackLink href="/inicio" />
+        <BackLink href="/premios" />
         <p className="mt-10 text-center text-white/50">Todavía no hay preguntas. ¡Vuelve pronto!</p>
       </main>
     );
@@ -71,7 +71,7 @@ export default function FamilyDeckPage() {
   return (
     <main className="space-y-5">
       <div className="flex items-center justify-between">
-        <BackLink href="/inicio" />
+        <BackLink href="/premios" />
         <Badge tone={answered === items.length ? 'green' : 'amber'}>
           {answered}/{items.length} respondidas
         </Badge>
@@ -140,7 +140,7 @@ export default function FamilyDeckPage() {
             Siguiente →
           </Button>
         ) : (
-          <Link href="/inicio" className="flex flex-1 items-center justify-center fw-b-primary rounded-[14px] px-5 py-3 text-sm font-extrabold">
+          <Link href="/premios" className="flex flex-1 items-center justify-center fw-b-primary rounded-[14px] px-5 py-3 text-sm font-extrabold">
             Terminar ✓
           </Link>
         )}

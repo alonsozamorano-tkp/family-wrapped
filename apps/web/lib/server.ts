@@ -399,7 +399,8 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
   }
   if (include !== 'categories') {
     for (const q of await profile.listQuestions()) {
-      if (q.phase === 'revealed') continue;
+      // Solo las marcadas para la fiesta (los datos básicos sirven de pistas, no se revelan).
+      if (q.phase === 'revealed' || !q.inParty) continue;
       items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋' });
     }
   }

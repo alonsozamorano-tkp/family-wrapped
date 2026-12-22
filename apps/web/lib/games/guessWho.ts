@@ -1,4 +1,4 @@
-import { about, partyGames, type GameGuess, type PartyGame } from '@fw/db';
+import { partyGames, profile, type GameGuess, type PartyGame } from '@fw/db';
 import type { GuessWhoPhone, GuessWhoTv, Member } from '@fw/shared';
 import { ApiError } from '../api';
 import type { GameContext, GameDefinition } from './types';
@@ -26,8 +26,20 @@ const shuffle = <T,>(a: T[]) => {
   return out;
 };
 
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Texto de la respuesta para la pista (las fechas como "14 de marzo"). */
+function answerText(a: { kind: string; valueNum: number | null; valueText: string }) {
+  if (a.kind === 'number') return a.valueNum != null ? String(a.valueNum) : '';
+  if (a.kind === 'date') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.valueText);
+    if (m) return `${Number(m[3])} de ${MONTHS[Number(m[2]) - 1] ?? ''}`;
+  }
+  return a.valueText;
+}
+
 async function qualifying() {
-  const counts = await about.counts();
+  const counts = await profile.clueCounts();
   return counts.filter((c) => c.n >= MIN_FACTS).map((c) => c.memberId);
 }
 
@@ -39,10 +51,10 @@ export const guessWho: GameDefinition<State> = {
 
   async availability() {
     const ok = (await qualifying()).length;
-    if (ok >= MIN_PLAYERS) return { available: true, reason: `${ok} personas tienen ${MIN_FACTS}+ datos sobre sí` };
+    if (ok >= MIN_PLAYERS) return { available: true, reason: `${ok} personas tienen ${MIN_FACTS}+ datos con pista en “Yo del 2026”` };
     return {
       available: false,
-      reason: `Faltan ${MIN_PLAYERS - ok} persona(s) con al menos ${MIN_FACTS} datos "sobre mí" (hay ${ok} de ${MIN_PLAYERS}).`,
+      reason: `Faltan ${MIN_PLAYERS - ok} persona(s) con al menos ${MIN_FACTS} datos de “Yo del 2026” (hay ${ok} de ${MIN_PLAYERS}).`,
     };
   },
 
@@ -59,12 +71,10 @@ export const guessWho: GameDefinition<State> = {
     const candidates = fresh.length ? fresh : pool;
     const targetId = candidates[Math.floor(Math.random() * candidates.length)]!;
 
-    const [fields, answers] = await Promise.all([about.listFields(), about.answersOf(targetId)]);
-    const byField = new Map(fields.map((f) => [f.id, f]));
-    const clues = shuffle(answers)
+    const clues = shuffle(await profile.cluesOf(targetId))
       .map((a) => {
-        const f = byField.get(a.fieldId);
-        return f ? f.clue.replace('{}', a.value) : null;
+        const text = answerText(a);
+        return text ? a.clue.replace('{}', text) : null;
       })
       .filter((c): c is string => !!c)
       .slice(0, MAX_CLUES);

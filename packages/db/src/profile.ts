@@ -25,8 +25,9 @@ export async function getQuestion(id: number): Promise<ProfileQuestion | null> {
 
 export async function createQuestion(i: ProfileQuestionInput): Promise<ProfileQuestion> {
   const [q] = await db()<ProfileQuestion[]>`
-    insert into profile_questions (prompt, kind, unit, choices, phase, sort_order)
-    values (${i.prompt}, ${i.kind}, ${i.unit}, ${toJson(i.choices)}::jsonb, ${i.phase}, ${i.sortOrder})
+    insert into profile_questions (prompt, kind, unit, choices, phase, sort_order, section, clue, in_party)
+    values (${i.prompt}, ${i.kind}, ${i.unit}, ${toJson(i.choices)}::jsonb, ${i.phase}, ${i.sortOrder},
+      ${i.section}, ${i.clue}, ${i.inParty})
     returning *`;
   return q!;
 }
@@ -37,7 +38,8 @@ export async function updateQuestion(id: number, patch: Partial<ProfileQuestionI
   const i = { ...current, ...patch };
   const [q] = await db()<ProfileQuestion[]>`
     update profile_questions set prompt = ${i.prompt}, kind = ${i.kind}, unit = ${i.unit},
-      choices = ${toJson(i.choices)}::jsonb, phase = ${i.phase}, sort_order = ${i.sortOrder}
+      choices = ${toJson(i.choices)}::jsonb, phase = ${i.phase}, sort_order = ${i.sortOrder},
+      section = ${i.section}, clue = ${i.clue}, in_party = ${i.inParty}
     where id = ${id} returning *`;
   return q ?? null;
 }
@@ -73,4 +75,21 @@ export async function saveAnswer(memberId: number, a: { questionId: number; valu
     values (${a.questionId}, ${memberId}, ${a.valueNum}, ${a.valueText}, now())
     on conflict (question_id, member_id) do update set
       value_num = excluded.value_num, value_text = excluded.value_text, updated_at = now()`;
+}
+
+/** Cuántas respuestas con pista ("Adivina quién es") tiene cada integrante. */
+export async function clueCounts(): Promise<{ memberId: number; n: number }[]> {
+  return db()<{ memberId: number; n: number }[]>`
+    select a.member_id, count(*)::int as n from profile_answers a join profile_questions q on q.id = a.question_id
+    where q.clue <> '' and q.kind <> 'photo' and q.phase <> 'draft' and (a.value_num is not null or a.value_text <> '')
+    group by a.member_id`;
+}
+
+/** Preguntas con pista y las respuestas de un integrante (para armar las pistas). */
+export async function cluesOf(memberId: number): Promise<{ clue: string; kind: string; valueNum: number | null; valueText: string }[]> {
+  return db()<{ clue: string; kind: string; valueNum: number | null; valueText: string }[]>`
+    select q.clue, q.kind, a.value_num::float8 as value_num, a.value_text
+    from profile_answers a join profile_questions q on q.id = a.question_id
+    where a.member_id = ${memberId} and q.clue <> '' and q.kind <> 'photo' and q.phase <> 'draft'
+      and (a.value_num is not null or a.value_text <> '')`;
 }

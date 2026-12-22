@@ -18,6 +18,9 @@ export async function saveAnswers(memberId: number, answers: AnswerIn[], opts: {
     if (q.kind === 'choice' && a.valueText && !q.choices.includes(a.valueText)) {
       throw new ApiError(400, `Opción inválida en "${q.prompt}"`);
     }
+    if (q.kind === 'date' && a.valueText && !/^\d{4}-\d{2}-\d{2}$/.test(a.valueText)) {
+      throw new ApiError(400, `Fecha inválida en "${q.prompt}"`);
+    }
     if (q.kind === 'photo' && a.valueText && !isOwnImageUrl(a.valueText)) {
       throw new ApiError(400, `Foto inválida en "${q.prompt}"`);
     }

@@ -7,6 +7,7 @@ import {
   OPTION_KINDS,
   QUESTION_KINDS,
   QUESTION_PHASES,
+  QUESTION_SECTIONS,
   ROUND_STATUSES,
 } from './types';
 
@@ -175,6 +176,13 @@ export const questionInputSchema = z.object({
   choices: z.array(z.string().trim().min(1).max(60)).max(12),
   phase: z.enum(QUESTION_PHASES).default('open'),
   sortOrder: z.number().int(),
+  section: z.enum(QUESTION_SECTIONS),
+  clue: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => v === '' || v.includes('{}'), 'La pista debe tener {} donde va la respuesta'),
+  inParty: z.boolean(),
 });
 export const questionPatchSchema = questionInputSchema.omit({ phase: true }).partial();
 
@@ -203,19 +211,6 @@ export const aiImportSchema = z.object({
 });
 
 // ── Juegos ──
-export const aboutAnswersSchema = z.object({
-  answers: z.array(z.object({ fieldId: id, value: z.string().trim().max(120) })).max(100),
-});
-export const aboutFieldSchema = z.object({
-  prompt: z.string().trim().min(1, 'Falta la pregunta').max(120),
-  clue: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .refine((v) => v.includes('{}'), 'La pista debe tener {} donde va la respuesta'),
-  sortOrder: z.number().int(),
-});
 export const gameStartSchema = z.object({ kind: z.enum(GAME_KINDS) });
 export const gameActionSchema = z.object({ action: z.string().min(1).max(30) });
 export const gameGuessSchema = z.object({ gameId: id, choice: id });
