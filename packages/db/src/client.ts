@@ -54,6 +54,13 @@ export function db(): Sql {
   return globalForDb.__fwSql;
 }
 
+/** Descarta el cliente actual (p. ej. tras una consulta colgada) para que la próxima abra conexiones nuevas. */
+export function resetDb() {
+  const old = globalForDb.__fwSql;
+  globalForDb.__fwSql = undefined;
+  old?.end({ timeout: 2 }).catch(() => {});
+}
+
 /** Ejecuta una función dentro de una transacción. */
 export async function transaction<T>(fn: (t: Sql) => Promise<T>): Promise<T> {
   const result = await db().begin((tx) => fn(tx as unknown as Sql));

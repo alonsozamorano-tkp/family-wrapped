@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/admin/musica', label: 'Música' },
   { href: '/admin/ia', label: '✨ Claude' },
   { href: '/admin/fiesta', label: '🎉 Control fiesta' },
+  { href: '/admin/registro', label: 'Registro' },
 ];
 
 export function AdminNav() {

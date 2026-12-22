@@ -1,4 +1,4 @@
-export { db, closeDb, transaction, toJson, createProbeClient, type Sql } from './client';
+export { db, closeDb, resetDb, transaction, toJson, createProbeClient, type Sql } from './client';
 export * as members from './members';
 export * as categories from './categories';
 export * as options from './options';
@@ -13,3 +13,4 @@ export * as profile from './profile';
 export * as party from './party';
 export * as images from './images';
 export * as settings from './settings';
+export * as logs from './logs';

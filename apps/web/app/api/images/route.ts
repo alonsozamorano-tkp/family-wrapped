@@ -19,6 +19,8 @@ function sniff(b: Buffer): string | null {
  * Sube una imagen a Supabase Storage. Cuerpo: los bytes (JPEG, PNG o WebP), ya comprimidos en el celular.
  * Responde { url } con la dirección pública para guardar donde corresponda.
  */
+export const maxDuration = 60;
+
 export const POST = handler(async (req) => {
   const [me, admin] = await Promise.all([getSessionMember(), isAdmin()]);
   if (!me && !admin) throw new ApiError(401, 'Tienes que entrar de nuevo');
@@ -40,4 +42,4 @@ export const POST = handler(async (req) => {
   const url = await uploadImage(path, data, mime);
   await images.record({ id, memberId: admin ? null : (me?.id ?? null), path, url, mime, bytes: data.length });
   return { url };
-});
+}, { timeoutMs: 45_000 });

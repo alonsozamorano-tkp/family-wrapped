@@ -14,4 +14,4 @@ export const POST = handler(async (req) => {
   await requireAdmin();
   const { party } = await readBody(req, aiGenerateSchema);
   return party ? prepareParty() : generateSurprises();
-});
+}, { timeoutMs: 115_000 });

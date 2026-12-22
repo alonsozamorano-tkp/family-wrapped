@@ -1,4 +1,6 @@
+import { logs, resetDb } from '@fw/db';
 import { isUserError } from '@fw/shared';
+import { after } from 'next/server';
 import type { ZodType } from 'zod';
 
 export class ApiError extends Error {
@@ -11,18 +13,93 @@ export class ApiError extends Error {
 
 export type IdCtx = { params: Promise<{ id: string }> };
 
-/** Envuelve un route handler: devuelve JSON y convierte errores en respuestas con su código. */
-export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unknown>) {
+/** Pasado este tiempo damos la petición por colgada (casi siempre, una conexión muerta a la BD). */
+const HANG_MS = 9_000;
+/** Más lento que esto queda en el registro como "lenta". */
+const SLOW_MS = 2_500;
+
+class HangError extends Error {
+  constructor(ms: number) {
+    super(`La petición no respondió en ${Math.round(ms / 1000)} s`);
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      t = setTimeout(() => reject(new HangError(ms)), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
+
+/** Errores de conexión con la BD: vale la pena reconectar y reintentar. */
+function isConnectionError(e: unknown) {
+  const err = e as { code?: string; message?: string };
+  return (
+    e instanceof HangError ||
+    ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNREFUSED', 'CONNECTION_CLOSED', 'CONNECTION_ENDED', 'CONNECTION_DESTROYED', 'CONNECT_TIMEOUT'].includes(err?.code ?? '') ||
+    /terminat|connection|socket|timeout/i.test(err?.message ?? '')
+  );
+}
+
+function log(req: Request, entry: Omit<logs.LogInput, 'source' | 'method' | 'path' | 'userAgent'>) {
+  const url = new URL(req.url);
+  const line = { method: req.method, path: url.pathname + url.search, ...entry };
+  if (entry.level === 'error') console.error('[api]', JSON.stringify(line));
+  else console.warn('[api]', JSON.stringify(line));
+  // Se guarda en la BD después de responder, para no demorar a nadie.
+  after(async () => {
+    const { peekMemberId } = await import('./auth');
+    const memberId = entry.memberId ?? (await peekMemberId());
+    await logs.record({ source: 'server', ...line, memberId, userAgent: req.headers.get('user-agent') ?? '' });
+  });
+}
+
+/**
+ * Envuelve un route handler: devuelve JSON, convierte errores en respuestas con su código,
+ * corta las peticiones colgadas (reconecta la BD y, si es una lectura, reintenta una vez)
+ * y deja en el registro los errores y las respuestas lentas.
+ */
+export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unknown>, opts: { timeoutMs?: number } = {}) {
   return async (req: Request, ctx: C): Promise<Response> => {
-    try {
-      const data = await fn(req, ctx);
-      return Response.json(data ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
-    } catch (e) {
-      if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
-      if (isUserError(e)) return Response.json({ error: e.message }, { status: e.status });
-      console.error(e);
-      return Response.json({ error: 'Error interno del servidor' }, { status: 500 });
-    }
+    const start = Date.now();
+    let retried = false;
+    const run = async (): Promise<Response> => {
+      try {
+        const data = await withTimeout(fn(req, ctx), opts.timeoutMs ?? HANG_MS);
+        const ms = Date.now() - start;
+        if (ms > SLOW_MS || retried) {
+          log(req, { level: 'slow', status: 200, ms, message: retried ? 'Respondió tras reconectar la BD' : 'Respuesta lenta' });
+        }
+        return Response.json(data ?? { ok: true }, { headers: { 'cache-control': 'no-store', 'server-timing': `app;dur=${ms}` } });
+      } catch (e) {
+        if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
+        if (isUserError(e)) return Response.json({ error: e.message }, { status: e.status });
+        if (isConnectionError(e)) {
+          resetDb();
+          // Solo las lecturas se reintentan: repetir un POST podría guardar algo dos veces.
+          if (!retried && req.method === 'GET') {
+            retried = true;
+            return run();
+          }
+        }
+        const err = e as Error & { code?: string };
+        log(req, {
+          level: 'error',
+          status: e instanceof HangError ? 504 : 500,
+          ms: Date.now() - start,
+          message: `${err?.code ? `[${err.code}] ` : ''}${err?.message ?? String(e)}`,
+          detail: err?.stack ?? '',
+        });
+        return Response.json(
+          { error: e instanceof HangError ? 'El servidor tardó demasiado. Intenta de nuevo.' : 'Error interno del servidor' },
+          { status: e instanceof HangError ? 504 : 500 },
+        );
+      }
+    };
+    return run();
   };
 }
 

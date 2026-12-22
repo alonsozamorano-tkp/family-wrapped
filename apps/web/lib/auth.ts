@@ -72,6 +72,19 @@ async function refreshIfOld(iat: number | undefined, renew: () => Promise<void>)
   }
 }
 
+/** Id del integrante según la cookie, sin consultar la BD (solo para el registro). */
+export async function peekMemberId(): Promise<number | null> {
+  try {
+    const token = (await cookies()).get(MEMBER_COOKIE)?.value;
+    if (!token) return null;
+    const { payload } = await jwtVerify(token, secretKey());
+    const id = Number(payload.sub);
+    return Number.isInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getSessionMember(): Promise<Member | null> {
   const token = (await cookies()).get(MEMBER_COOKIE)?.value;
   if (!token) return null;
