@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FamilyDeckData, FamilyDeckItem } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { BetPanel } from '@/components/BetPanel';
@@ -16,17 +16,21 @@ export default function FamilyDeckPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  // Al cargar, partimos en la primera pregunta sin responder.
+  // Primero las preguntas sin votar y al final las ya votadas (según lo que había al cargar).
+  const items = useMemo(
+    () => (data ? [...data.items.filter((it) => it.myVote === null), ...data.items.filter((it) => it.myVote !== null)] : []),
+    [data],
+  );
+
+  // Al cargar, partimos en la primera pregunta sin responder (la primera de la lista).
   useEffect(() => {
     if (!data || index !== null) return;
-    const first = data.items.findIndex((it) => !data.betsLocked && it.category.phase !== 'revealed' && it.myVote === null);
-    setIndex(first === -1 ? 0 : first);
+    setIndex(0);
   }, [data, index]);
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data || index === null) return <Loading />;
 
-  const items = data.items;
   if (items.length === 0) {
     return (
       <main className="space-y-4">

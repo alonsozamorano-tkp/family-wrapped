@@ -67,7 +67,8 @@ export default function PremiosPage() {
 
   // Pre-fiesta: todo abierto. Post-fiesta: cerradas hasta que se revelan en la tele.
   const active = awards.filter((c) => c.phase !== 'revealed');
-  const open = preParty ? active : [];
+  // Primero lo que falta por hacer, al final lo ya hecho (sin cambiar el orden dentro de cada grupo).
+  const open = preParty ? [...active.filter((c) => !isDone(c)), ...active.filter((c) => isDone(c))] : [];
   const closed = preParty ? [] : active;
   const revealed = data.categories.filter((c) => c.phase === 'revealed');
   const bettable = data.categories.filter((c) => c.phase !== 'revealed' && c.optionCount > 0);

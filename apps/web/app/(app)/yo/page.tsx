@@ -140,7 +140,13 @@ export default function YoPage() {
     );
   };
 
-  const bySection = (s: QuestionSection) => data.questions.filter((q) => q.section === s);
+  // Primero lo que falta responder y al final lo ya respondido (según lo que había al abrir la página,
+  // para que las preguntas no salten de lugar mientras escribes).
+  const answeredAtLoad = (q: ProfileItem) => !!q.myAnswer && (q.myAnswer.valueNum !== null || q.myAnswer.valueText.trim() !== '');
+  const bySection = (s: QuestionSection) => {
+    const list = data.questions.filter((q) => q.section === s);
+    return [...list.filter((q) => !answeredAtLoad(q)), ...list.filter((q) => answeredAtLoad(q))];
+  };
   const first = gallery.data?.photos[0]?.url ?? data.me.photoUrl;
 
   return (

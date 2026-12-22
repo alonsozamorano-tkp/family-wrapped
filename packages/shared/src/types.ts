@@ -303,6 +303,9 @@ export interface Recommendation {
   title: string;
   subtitle: string;
   href: string;
+  /** para votar/apostar: la categoría (se muestra con su tarjeta) */
+  categoryId?: number;
+  coverUrl?: string | null;
 }
 
 export interface CategoryDetail {

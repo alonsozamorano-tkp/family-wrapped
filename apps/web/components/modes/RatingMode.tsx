@@ -8,7 +8,13 @@ import { Notice } from '../ui';
 import type { ModeProps } from './types';
 
 export function RatingMode({ category, options, myVotes, meId, renderBet }: ModeProps) {
-  const eligible = useMemo(() => options.filter((o) => canVoteFor(category, o, meId)), [options, category, meId]);
+  // Primero las que faltan por calificar (según lo guardado al abrir, para que no salten al tocar estrellas).
+  const eligible = useMemo(() => {
+    const rated = new Set(myVotes.map((v) => v.optionId));
+    const list = options.filter((o) => canVoteFor(category, o, meId));
+    return [...list.filter((o) => !rated.has(o.id)), ...list.filter((o) => rated.has(o.id))];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options, category, meId]);
   const [ratings, setRatings] = useState<Map<number, number>>(() => new Map(myVotes.map((v) => [v.optionId, v.value])));
   const [error, setError] = useState<string | null>(null);
 

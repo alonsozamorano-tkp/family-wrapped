@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { HomeData, Recommendation } from '@fw/shared';
-import { TitleLabel } from '@/components/CategoryCard';
+import { CategoryCard, TitleLabel } from '@/components/CategoryCard';
 import { Countdown } from '@/components/Countdown';
 import { SectionCard } from '@/components/SectionCard';
-import { cn, ErrorBox, Loading } from '@/components/ui';
+import { Badge, cn, ErrorBox, Loading } from '@/components/ui';
 import { useApi } from '@/lib/client';
 import { formatDate } from '@/lib/format';
 
@@ -46,26 +46,45 @@ function RecommendationCard() {
   const { data } = useApi<{ items: Recommendation[] }>('/api/recommendation');
   if (!data) return <div className="h-44 animate-pulse rounded-[22px] bg-white/[0.06]" />;
   if (!data.items.length) return null;
+  const cats = data.items.filter((r) => r.categoryId);
+  const rows = data.items.filter((r) => !r.categoryId);
   return (
     <section className="fw-anim-border rounded-[22px] p-[3px]">
       <div className="space-y-3 rounded-[19px] bg-black p-4 pl-0">
         <span className="-ml-2.5 flex">
           <TitleLabel size="lg">Te recomendamos por hacer</TitleLabel>
         </span>
-        <ul className="space-y-2 pl-4">
-          {data.items.map((r) => (
-            <li key={`${r.kind}-${r.href}`}>
-              <Link href={r.href} className="flex items-center gap-3 rounded-[14px] bg-[#121212] p-3 transition active:scale-[0.98]">
-                <span className="min-w-0 flex-1">
-                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#CDF564]">{KIND_LABEL[r.kind]}</span>
-                  <span className="block truncate font-bold">{r.title}</span>
-                  <span className="block truncate text-xs text-white/55">{r.subtitle}</span>
-                </span>
-                <span className="text-xl font-black text-[#1ED760]">→</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {rows.length > 0 && (
+          <ul className="space-y-2 pl-4">
+            {rows.map((r) => (
+              <li key={`${r.kind}-${r.href}`}>
+                <Link href={r.href} className="flex items-center gap-3 rounded-[14px] bg-[#121212] p-3 transition active:scale-[0.98]">
+                  <span className="min-w-0 flex-1">
+                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#CDF564]">{KIND_LABEL[r.kind]}</span>
+                    <span className="block truncate font-bold">{r.title}</span>
+                    <span className="block truncate text-xs text-white/55">{r.subtitle}</span>
+                  </span>
+                  <span className="text-xl font-black text-[#1ED760]">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {cats.length > 0 && (
+          // Las categorías se muestran con la misma tarjeta que en Premios.
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-5 pr-3">
+            {cats.map((r) => (
+              <CategoryCard
+                key={`${r.kind}-${r.categoryId}`}
+                href={r.href}
+                title={r.title}
+                coverUrl={r.coverUrl ?? null}
+                gradientIndex={r.categoryId!}
+                topLeft={<Badge tone={r.kind === 'vote' ? 'amber' : 'red'}>{KIND_LABEL[r.kind]}</Badge>}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

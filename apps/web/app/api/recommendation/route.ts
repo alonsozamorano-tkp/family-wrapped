@@ -13,7 +13,7 @@ const pickRandom = <T,>(list: T[], n: number) => {
 function toItem(r: PendingRow): Recommendation {
   switch (r.kind) {
     case 'vote':
-      return { kind: 'vote', title: r.title, subtitle: 'Vota en esta categoría', href: `/c/${r.id}` };
+      return { kind: 'vote', title: r.title, subtitle: 'Vota en esta categoría', href: `/c/${r.id}`, categoryId: r.id, coverUrl: r.cover };
     case 'question':
       return { kind: 'question', title: r.title, subtitle: 'Te falta este dato en “Yo del 2026”', href: `/yo#q-${r.id}` };
     case 'music':
@@ -21,7 +21,7 @@ function toItem(r: PendingRow): Recommendation {
     case 'photo':
       return { kind: 'photo', title: 'Sube una foto tuya', subtitle: 'Sale en las categorías y en la fiesta', href: '/yo#fotos' };
     case 'bet':
-      return { kind: 'bet', title: r.title, subtitle: 'Apuesta quién gana (+1 punto si aciertas)', href: `/c/${r.id}` };
+      return { kind: 'bet', title: r.title, subtitle: 'Apuesta quién gana (+1 punto si aciertas)', href: `/c/${r.id}`, categoryId: r.id, coverUrl: r.cover };
   }
 }
 
