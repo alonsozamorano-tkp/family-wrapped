@@ -26,7 +26,11 @@ function createClient(): Sql {
     prepare: false,
     // Supabase exige SSL; en Postgres local (Docker) no hay.
     ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
-    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    max: Number(process.env.DATABASE_POOL_MAX ?? 8),
+    // Una consulta a la vez por conexión. Por defecto postgres.js "encadena" consultas en una
+    // conexión ocupada (pipelining) y el Transaction pooler de Supabase (Supavisor) se queda
+    // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
+    max_pipeline: 1,
     idle_timeout: 5,
     max_lifetime: 60 * 5,
     connect_timeout: 8,
@@ -78,8 +82,9 @@ export async function closeDb() {
 export const toJson = (value: unknown) => JSON.stringify(value ?? null);
 
 /** Cliente aparte, de una sola conexión, para pruebas de diagnóstico (/api/health?deep). */
-export function createProbeClient(url: string, ssl: unknown) {
+export function createProbeClient(url: string, ssl: unknown, maxPipeline = 1) {
   return postgres(url, {
+    max_pipeline: maxPipeline,
     ssl: ssl as 'require',
     prepare: false,
     max: 1,

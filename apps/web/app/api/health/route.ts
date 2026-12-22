@@ -170,6 +170,22 @@ async function deepProbe(raw: string | undefined) {
     }
   }
 
+  // Prueba directa del pipelining: 2 consultas a la vez sobre UNA sola conexión.
+  for (const [name, pipeline] of [['1 conexión, 2 consultas encadenadas', 100], ['1 conexión, 2 consultas por turno', 1]] as const) {
+    const u = new URL(base.toString());
+    const c = createProbeClient(u.toString(), 'require', pipeline);
+    const t = Date.now();
+    try {
+      await withTimeout(c`select 1`, 8000, name);
+      await withTimeout(Promise.all([c`select pg_sleep(0.05)`, c`select pg_sleep(0.05)`]), 6000, name);
+      result[name] = { ok: true, ms: Date.now() - t };
+    } catch (e) {
+      result[name] = { ok: false, ms: Date.now() - t, error: (e as Error).message };
+    } finally {
+      c.end({ timeout: 0 }).catch(() => {});
+    }
+  }
+
   // ¿Quién está ocupando la base? (conexiones colgadas o transacciones abiertas)
   const probe = createProbeClient(base.toString(), 'require');
   try {
