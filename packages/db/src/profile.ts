@@ -6,7 +6,7 @@ import { db, toJson } from './client';
 export async function listQuestions(includeDraft = false): Promise<ProfileQuestion[]> {
   return includeDraft
     ? db()<ProfileQuestion[]>`select * from profile_questions order by sort_order, id`
-    : db()<ProfileQuestion[]>`select * from profile_questions where phase <> 'draft' order by sort_order, id`;
+    : db()<ProfileQuestion[]>`select * from profile_questions where phase <> 'draft' and not is_demo order by sort_order, id`;
 }
 
 export async function listAdmin(): Promise<AdminQuestion[]> {

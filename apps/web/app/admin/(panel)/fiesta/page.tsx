@@ -16,6 +16,7 @@ import {
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { AutoPilot } from '@/components/admin/AutoPilot';
+import { DemoEvents } from '@/components/admin/DemoEvents';
 import { GamesControl } from '@/components/admin/GamesControl';
 import { Badge, Button, Card, cn, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
@@ -191,6 +192,8 @@ export default function PartyControl() {
       {notice && <Notice>{notice}</Notice>}
 
       <AutoPilot onChanged={() => void Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload(), ai.reload()])} />
+
+      <DemoEvents onShow={(s) => void show(s)} />
 
       <details className="group">
         <summary className="cursor-pointer text-sm font-bold text-white/50">Control manual (por si quieres elegir tú)</summary>

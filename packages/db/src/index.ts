@@ -20,3 +20,4 @@ export * as pending from './pending';
 export * as defaultPhotos from './defaultPhotos';
 export type { PendingRow } from './pending';
 export type { DefaultPhotoKind } from './defaultPhotos';
+export * as demo from './demo';

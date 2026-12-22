@@ -10,7 +10,7 @@ interface AutoData {
   test: { active: boolean; memberIds: number[] };
   screen: PartyScreen;
   label: string;
-  settings: { gameEvery: number; include: 'all' | 'categories' | 'questions'; leaderboardAfterGame: boolean };
+  settings: { gameEvery: number; include: 'all' | 'categories' | 'questions' | 'demo'; leaderboardAfterGame: boolean };
 }
 
 /**
@@ -167,6 +167,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
               <option value="all">Categorías y Mis números</option>
               <option value="categories">Solo categorías</option>
               <option value="questions">Solo Mis números</option>
+              <option value="demo">Solo eventos de PRUEBA</option>
             </Select>
           </Field>
           <Toggle

@@ -20,7 +20,7 @@ export async function listForMember(memberId: number): Promise<CategoryWithStatu
       -- Portada: una foto de algún candidato, elegida al azar pero estable (no delata al ganador)
       category_cover(c.id) as cover_url
     from categories c
-    where c.phase <> 'draft'
+    where c.phase <> 'draft' and not c.is_demo
     order by c.sort_order, c.id`;
 }
 
@@ -66,7 +66,7 @@ export async function remove(id: number) {
 }
 
 export async function listBySection(section: string): Promise<Category[]> {
-  return db()<Category[]>`select * from categories where section = ${section} order by sort_order, id`;
+  return db()<Category[]>`select * from categories where section = ${section} and not is_demo order by sort_order, id`;
 }
 
 export async function nextSortOrder(): Promise<number> {

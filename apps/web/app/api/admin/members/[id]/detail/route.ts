@@ -22,7 +22,7 @@ export const GET = handler(async (_req, ctx: IdCtx): Promise<AdminMemberDetail> 
     member: member!,
     photos,
     maxPhotos: members.MAX_PHOTOS,
-    questions: questions.map((q) => ({ ...q, answer: answers.find((a) => a.questionId === q.id) ?? null })),
+    questions: questions.filter((q) => !q.isDemo).map((q) => ({ ...q, answer: answers.find((a) => a.questionId === q.id) ?? null })),
     music: entry
       ? { minutes: entry.minutes, topArtists: entry.topArtists, topSongs: entry.topSongs, topGenre: entry.topGenre, note: entry.note }
       : null,

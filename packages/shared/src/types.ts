@@ -132,6 +132,8 @@ export interface Category {
   allowComments: boolean;
   sortOrder: number;
   createdAt: string;
+  /** evento de PRUEBA (se borra después; los integrantes no lo ven) */
+  isDemo?: boolean;
 }
 
 export type CategoryInput = Omit<Category, 'id' | 'createdAt'>;
@@ -466,6 +468,8 @@ export interface ProfileQuestion {
   clue: string;
   /** si se revela como ronda en la fiesta */
   inParty: boolean;
+  /** pregunta de PRUEBA (se borra después; los integrantes no la ven) */
+  isDemo?: boolean;
   createdAt: string;
 }
 

@@ -159,7 +159,7 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     options.listAll(),
     votes.listAll(),
     bets.listAll(),
-    profile.listQuestions(),
+    profile.listQuestions(true),
     profile.allAnswers(),
     game.leaderboard(),
     options.nominationsAll(),
@@ -386,19 +386,24 @@ export async function createRound(input: RoundRequest): Promise<GameRound> {
 
 // ───────────── Selector de la siguiente categoría ─────────────
 
+/** Qué entra en la ruleta: todo, solo categorías, solo Mis números o solo los eventos de PRUEBA. */
+export type PickInclude = 'all' | 'categories' | 'questions' | 'demo';
+
 /** Lo que todavía no se revela: categorías (no borrador) y preguntas de "Mi año en datos". */
-export async function pendingItems(include: 'all' | 'categories' | 'questions' = 'all'): Promise<PickItem[]> {
+export async function pendingItems(include: PickInclude = 'all'): Promise<PickItem[]> {
   const items: PickItem[] = [];
+  // Los eventos de PRUEBA solo salen cuando se pide "demo"; y en ese caso, solo ellos.
+  const wantDemo = include === 'demo';
   if (include !== 'questions') {
     for (const c of await categories.listAll()) {
-      if (c.phase === 'revealed') continue;
+      if (c.phase === 'revealed' || !!c.isDemo !== wantDemo) continue;
       items.push({ kind: 'category', id: c.id, title: c.title, emoji: c.emoji });
     }
   }
   if (include !== 'categories') {
-    for (const q of await profile.listQuestions()) {
+    for (const q of await profile.listQuestions(true)) {
       // Solo las marcadas para la fiesta (los datos básicos sirven de pistas, no se revelan).
-      if (q.phase === 'revealed' || !q.inParty) continue;
+      if (q.phase === 'revealed' || q.phase === 'draft' || !q.inParty || !!q.isDemo !== wantDemo) continue;
       items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋' });
     }
   }
@@ -406,7 +411,7 @@ export async function pendingItems(include: 'all' | 'categories' | 'questions' =
 }
 
 /** Elige al azar la siguiente categoría y la anima en la tele (ruleta o tragamonedas). */
-export async function startPicker(style: PickerStyle, include: 'all' | 'categories' | 'questions' = 'all', opts: { surprises?: boolean } = {}) {
+export async function startPicker(style: PickerStyle, include: PickInclude = 'all', opts: { surprises?: boolean } = {}) {
   // Cada 3-4 categorías, en vez de girar aparece una sorpresa de Claude (el modo automático las maneja aparte).
   if (opts.surprises !== false && (await surpriseDue())) {
     const round = await launchSurprise();

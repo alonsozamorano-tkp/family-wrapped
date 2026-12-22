@@ -188,7 +188,7 @@ export const questionPatchSchema = questionInputSchema.omit({ phase: true }).par
 
 export const pickerSchema = z.object({
   style: z.enum(['wheel', 'slot']),
-  include: z.enum(['all', 'categories', 'questions']).optional(),
+  include: z.enum(['all', 'categories', 'questions', 'demo']).optional(),
 });
 
 export const aiSettingsSchema = z.object({

@@ -16,7 +16,7 @@ import { getTest, startTest } from './testMode';
 export interface AutoSettings {
   /** cada cuántas revelaciones va un juego (0 = sin juegos) */
   gameEvery: number;
-  include: 'all' | 'categories' | 'questions';
+  include: 'all' | 'categories' | 'questions' | 'demo';
   /** mostrar la tabla de puntos después de cada juego */
   leaderboardAfterGame: boolean;
 }
