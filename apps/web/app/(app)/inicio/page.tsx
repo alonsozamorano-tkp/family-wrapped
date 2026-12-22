@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { HomeData, Recommendation } from '@fw/shared';
 import { TitleLabel } from '@/components/CategoryCard';
 import { Countdown } from '@/components/Countdown';
@@ -33,31 +33,60 @@ function CompletionBar({ value }: { value: number }) {
   );
 }
 
-/** Recomendación: algo pendiente al azar. Se carga aparte para no demorar el inicio. */
+const KIND_LABEL: Record<Recommendation['kind'], string> = {
+  vote: 'Votar',
+  question: 'Completar dato',
+  music: 'Tu música',
+  photo: 'Tu foto',
+  bet: 'Apostar',
+};
+
+/** "Te recomendamos por hacer": un dato que falta + 2 categorías para votar. Se carga aparte. */
 function RecommendationCard() {
-  const { data } = useApi<{ item: Recommendation | null }>('/api/recommendation');
-  if (!data) {
-    return <div className="h-28 animate-pulse rounded-[20px] bg-white/[0.06]" />;
-  }
-  if (!data.item) return null;
-  const r = data.item;
+  const { data } = useApi<{ items: Recommendation[] }>('/api/recommendation');
+  if (!data) return <div className="h-44 animate-pulse rounded-[22px] bg-white/[0.06]" />;
+  if (!data.items.length) return null;
   return (
-    <Link href={r.href} className="fw-anim-border block rounded-[22px] p-[3px] transition active:scale-[0.98]">
-      <span className="flex min-h-24 flex-col justify-end rounded-[19px] bg-black p-4 pl-0">
-        <span className="pl-4 text-xs font-extrabold uppercase tracking-[0.2em] text-[#CDF564]">Te recomendamos</span>
-        <span className="-ml-2.5 mt-2 flex">
-          <TitleLabel size="lg">{r.title}</TitleLabel>
+    <section className="fw-anim-border rounded-[22px] p-[3px]">
+      <div className="space-y-3 rounded-[19px] bg-black p-4 pl-0">
+        <span className="-ml-2.5 flex">
+          <TitleLabel size="lg">Te recomendamos por hacer</TitleLabel>
         </span>
-        <span className="mt-2 pl-4 text-sm text-white/70">{r.subtitle} →</span>
-      </span>
-    </Link>
+        <ul className="space-y-2 pl-4">
+          {data.items.map((r) => (
+            <li key={`${r.kind}-${r.href}`}>
+              <Link href={r.href} className="flex items-center gap-3 rounded-[14px] bg-[#121212] p-3 transition active:scale-[0.98]">
+                <span className="min-w-0 flex-1">
+                  <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#CDF564]">{KIND_LABEL[r.kind]}</span>
+                  <span className="block truncate font-bold">{r.title}</span>
+                  <span className="block truncate text-xs text-white/55">{r.subtitle}</span>
+                </span>
+                <span className="text-xl font-black text-[#1ED760]">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
+}
+
+/** Elige una foto al azar una sola vez (no cambia con las recargas del inicio). */
+function useRandomPick(list: string[] | undefined) {
+  const [pick, setPick] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (list === undefined || pick !== undefined) return;
+    setPick(list.length ? list[Math.floor(Math.random() * list.length)]! : null);
+  }, [list, pick]);
+  return pick ?? null;
 }
 
 export default function HomePage() {
   const router = useRouter();
   const { data, error, reload } = useApi<HomeData>('/api/home', { refresh: 15000 });
   const unlocked = data?.party.unlocked;
+  const familyCover = useRandomPick(data?.covers.family);
+  const myCover = useRandomPick(data?.covers.mine);
 
   // Si empezó la fiesta, entramos solos a la sala (salvo que la persona haya salido a mirar el inicio).
   useEffect(() => {
@@ -97,8 +126,8 @@ export default function HomePage() {
       {!data.party.unlocked && <CompletionBar value={data.completion} />}
 
       <div className="mt-6 space-y-4">
-        <SectionCard href="/premios" title="Premios" subtitle="Vota, nomina y apuesta en cada categoría" progress={null} gradient="fw-g1" />
-        <SectionCard href="/yo" title="Yo del 2026" subtitle="Tus datos, tu año, tu música y tus fotos" progress={null} gradient="fw-g2" />
+        <SectionCard href="/premios" title="Premios" subtitle="Vota, nomina y apuesta" progress={null} gradient="fw-g4" cover={familyCover} />
+        <SectionCard href="/yo" title="Yo del 2026" subtitle="Tus datos, tu año y tu música" progress={null} gradient="fw-g2" cover={myCover} />
         {!data.party.unlocked && <RecommendationCard />}
       </div>
     </main>

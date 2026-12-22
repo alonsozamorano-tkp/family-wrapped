@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { MemberPhotoItem } from '@fw/shared';
 import { uploadImage } from '@/lib/image';
 
 /**
@@ -13,11 +12,13 @@ export function PhotoGallery({
   max,
   onAdd,
   onRemove,
+  hint = 'Puedes elegir varias a la vez. Donde aparezca tu foto se mostrará una al azar.',
 }: {
-  photos: MemberPhotoItem[];
+  photos: { id: number; url: string }[];
   max: number;
   onAdd: (url: string) => Promise<void>;
   onRemove: (id: number) => Promise<void>;
+  hint?: string;
 }) {
   const input = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export function PhotoGallery({
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} />
       <p className="text-xs text-white/45">
-        {photos.length} de {max}. Puedes elegir varias a la vez. Donde aparezca tu foto se mostrará una al azar.
+        {photos.length} de {max}. {hint}
       </p>
       {error && <p className="text-sm text-red-300">{error}</p>}
     </div>

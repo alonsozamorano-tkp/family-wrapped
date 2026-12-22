@@ -130,3 +130,8 @@ export async function completion(id: number): Promise<number> {
   const [row] = await db()<{ completion: number }[]>`select completion from members where id = ${id}`;
   return row?.completion ?? 0;
 }
+
+export async function photoUrls(memberId: number): Promise<string[]> {
+  const rows = await db()<{ url: string }[]>`select url from member_photos where member_id = ${memberId}`;
+  return rows.map((r) => r.url);
+}

@@ -1,4 +1,4 @@
-import { members, state } from '@fw/db';
+import { defaultPhotos, members, state } from '@fw/db';
 import type { HomeData } from '@fw/shared';
 import { handler } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
@@ -6,11 +6,17 @@ import { requireMember } from '@/lib/auth';
 /** Inicio: liviano a propósito. La recomendación se pide aparte (/api/recommendation). */
 export const GET = handler(async (): Promise<HomeData> => {
   const me = await requireMember();
-  const [s, completion] = await Promise.all([state.get(), members.completion(me.id)]);
+  const [s, completion, family, mine] = await Promise.all([
+    state.get(),
+    members.completion(me.id),
+    defaultPhotos.urls(),
+    members.photoUrls(me.id),
+  ]);
   return {
     me,
     party: { unlocked: s.partyUnlocked, partyAt: s.partyAt },
     completion,
     betsLocked: s.partyUnlocked,
+    covers: { family, mine },
   };
 });

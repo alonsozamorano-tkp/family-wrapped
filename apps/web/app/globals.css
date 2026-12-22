@@ -104,6 +104,8 @@ body {
 .fw-g1 { background-image: linear-gradient(150deg, #1ED760, #118A43, #0B4D25, #17B352); }
 .fw-g2 { background-image: linear-gradient(150deg, #7B2FD0, #3D127A, #14051F, #5A20A8); }
 .fw-g3 { background-image: linear-gradient(150deg, #FF6437, #E0365A, #C2186B, #F04B48); }
+/* Más colorido (tarjeta Premios del inicio) */
+.fw-g4 { background-image: linear-gradient(120deg, #F037A5, #FF6437, #F5B531, #1ED760, #7B2FD0, #F037A5); }
 
 /* Borde animado (cuadro de la fiesta) */
 @keyframes fwShift { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }

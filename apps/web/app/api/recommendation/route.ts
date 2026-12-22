@@ -1,34 +1,44 @@
-import { pending, state } from '@fw/db';
+import { pending, state, type PendingRow } from '@fw/db';
 import type { Recommendation } from '@fw/shared';
 import { handler } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
 
+const pickRandom = <T,>(list: T[], n: number) => {
+  const copy = [...list];
+  const out: T[] = [];
+  while (copy.length && out.length < n) out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]!);
+  return out;
+};
+
+function toItem(r: PendingRow): Recommendation {
+  switch (r.kind) {
+    case 'vote':
+      return { kind: 'vote', title: r.title, subtitle: 'Vota en esta categoría', href: `/c/${r.id}` };
+    case 'question':
+      return { kind: 'question', title: r.title, subtitle: 'Te falta este dato en “Yo del 2026”', href: `/yo#q-${r.id}` };
+    case 'music':
+      return { kind: 'music', title: 'Carga tu música del año', subtitle: 'Tu top de artistas y canciones', href: '/yo#musica' };
+    case 'photo':
+      return { kind: 'photo', title: 'Sube una foto tuya', subtitle: 'Sale en las categorías y en la fiesta', href: '/yo#fotos' };
+    case 'bet':
+      return { kind: 'bet', title: r.title, subtitle: 'Apuesta quién gana (+1 punto si aciertas)', href: `/c/${r.id}` };
+  }
+}
+
 /**
- * Una cosa pendiente al azar para el inicio (se pide aparte para no demorar la carga).
- * Las apuestas solo se recomiendan cuando ya no queda nada más.
+ * "Te recomendamos por hacer": un dato que falte del perfil + 2 categorías para votar, al azar.
+ * Si no queda de alguno, se completa con apuestas. Se pide aparte para no demorar el inicio.
  */
-export const GET = handler(async (): Promise<{ item: Recommendation | null }> => {
+export const GET = handler(async (): Promise<{ items: Recommendation[] }> => {
   const me = await requireMember();
   const [s, rows] = await Promise.all([state.get(), pending.forMember(me.id)]);
-  if (s.partyUnlocked) return { item: null };
+  if (s.partyUnlocked) return { items: [] };
 
-  const toItem = (r: (typeof rows)[number]): Recommendation => {
-    switch (r.kind) {
-      case 'vote':
-        return { kind: 'vote', title: `Vota: ${r.title}`, subtitle: 'Todavía no votas en esta categoría', href: `/c/${r.id}` };
-      case 'question':
-        return { kind: 'question', title: r.title, subtitle: 'Te falta este dato en “Yo del 2026”', href: `/yo#q-${r.id}` };
-      case 'music':
-        return { kind: 'music', title: 'Carga tu música del año', subtitle: 'Tu top de artistas y canciones', href: '/yo#musica' };
-      case 'photo':
-        return { kind: 'photo', title: 'Sube una foto tuya', subtitle: 'Sale en las categorías y en la fiesta', href: '/yo#fotos' };
-      case 'bet':
-        return { kind: 'bet', title: `Apuesta: ${r.title}`, subtitle: '¿Quién crees que gana? Si aciertas, +1 punto', href: `/c/${r.id}` };
-    }
-  };
+  const data = rows.filter((r) => r.kind === 'question' || r.kind === 'music' || r.kind === 'photo');
+  const votes = rows.filter((r) => r.kind === 'vote');
+  const bets = rows.filter((r) => r.kind === 'bet');
 
-  const main = rows.filter((r) => r.kind !== 'bet');
-  const pool = main.length ? main : rows;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  return { item: pick ? toItem(pick) : null };
+  const chosen = [...pickRandom(data, 1), ...pickRandom(votes, 2)];
+  if (chosen.length < 3) chosen.push(...pickRandom(bets, 3 - chosen.length));
+  return { items: chosen.map(toItem) };
 });
