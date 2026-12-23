@@ -11,7 +11,7 @@ interface AutoData {
   pendingTrophies: number;
   screen: PartyScreen;
   label: string;
-  settings: { gameEvery: number; include: 'all' | 'categories' | 'questions' | 'demo'; leaderboardAfterGame: boolean };
+  settings: { gameEvery: number; include: 'all' | 'categories' | 'questions' | 'demo'; leaderboardAfterGame: boolean; timeline: 'middle' | 'after_intro' | 'off' };
 }
 
 /**
@@ -178,6 +178,13 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
               <option value="categories">Solo categorías</option>
               <option value="questions">Solo Mis números</option>
               <option value="demo">Solo eventos de PRUEBA</option>
+            </Select>
+          </Field>
+          <Field label="Línea del año">
+            <Select value={data.settings.timeline} onChange={(e) => save({ timeline: e.target.value as AutoData['settings']['timeline'] })}>
+              <option value="middle">A mitad de los premios</option>
+              <option value="after_intro">Después de la presentación</option>
+              <option value="off">No mostrar</option>
             </Select>
           </Field>
           <Toggle

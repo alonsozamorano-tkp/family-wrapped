@@ -213,3 +213,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-title, .fw-tv h1 { animation: none !important; }
 }
+
+/* ───── Línea del año en la tele ───── */
+@keyframes fwBubbleDrop {
+  0% { opacity: 0; transform: translateY(-140px) scale(0.9); }
+  12% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(20px) scale(0.96); }
+}
+.fw-bubble { animation: fwBubbleDrop 5.5s ease-out both; }
+@keyframes fwHeartPop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+.fw-heart-pop { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@media (prefers-reduced-motion: reduce) { .fw-bubble, .fw-heart-pop { animation: none; } }

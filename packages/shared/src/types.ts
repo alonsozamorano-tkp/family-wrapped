@@ -229,7 +229,9 @@ export type PartyScreen =
   /** "Trofeo completado": muestra trofeos recién ganados. then = qué viene después en el modo automático */
   | { type: 'trophy'; keys: string[]; then: 'next' | 'leaderboard' }
   /** Presentación inicial de la fiesta (diapositivas) */
-  | { type: 'intro'; slide: number };
+  | { type: 'intro'; slide: number }
+  /** Línea del año: recorre los eventos con sus likes y comentarios */
+  | { type: 'timeline'; startedAt: string };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -302,7 +304,7 @@ export interface HomeData {
   completion: number;
   betsLocked: boolean;
   /** fotos para las portadas del inicio (se elige una al azar en el celular) */
-  covers: { family: string[]; numbers: string[]; mine: string[] };
+  covers: { family: string[]; numbers: string[]; mine: string[]; timeline: string[] };
 }
 
 /** Una cosa pendiente, elegida al azar, para el inicio. */
@@ -402,6 +404,7 @@ export type ScreenView =
   | { type: 'game'; game: GameTvView }
   | { type: 'trophy'; list: AchievementView[] }
   | { type: 'intro'; slide: number; photos: string[] }
+  | { type: 'timeline'; startedAt: string; events: TimelineTvEvent[] }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {
@@ -712,4 +715,39 @@ export interface AchievementView {
   title: string;
   description: string;
   members: Member[];
+}
+
+// ───────────────────────── Línea del año ─────────────────────────
+
+export interface TimelineEvent {
+  id: number;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  photoUrl: string;
+  likes: number;
+  likedByMe: boolean;
+  comments: number;
+  author: Member | null;
+  /** lo creé yo (puedo editarlo o borrarlo) */
+  mine: boolean;
+}
+
+export interface TimelineCommentItem {
+  id: number;
+  text: string;
+  createdAt: string;
+  author: Member | null;
+  mine: boolean;
+}
+
+export interface TimelineTvEvent {
+  id: number;
+  title: string;
+  date: string;
+  photoUrl: string;
+  author: Member | null;
+  likes: number;
+  likers: Member[];
+  comments: { author: Member | null; text: string }[];
 }

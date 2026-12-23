@@ -1,4 +1,4 @@
-import { achievements, game, settings, state } from '@fw/db';
+import { achievements, game, settings, state, timeline } from '@fw/db';
 import type { PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
@@ -20,9 +20,11 @@ export interface AutoSettings {
   include: 'all' | 'categories' | 'questions' | 'demo';
   /** mostrar la tabla de puntos después de cada juego */
   leaderboardAfterGame: boolean;
+  /** cuándo mostrar la línea del año (una vez por fiesta) */
+  timeline: 'middle' | 'after_intro' | 'off';
 }
 
-const DEFAULTS: AutoSettings = { gameEvery: 3, include: 'all', leaderboardAfterGame: true };
+const DEFAULTS: AutoSettings = { gameEvery: 3, include: 'all', leaderboardAfterGame: true, timeline: 'middle' };
 
 export async function getAutoSettings(): Promise<AutoSettings> {
   try {
@@ -69,9 +71,27 @@ async function launchGame(): Promise<boolean> {
 }
 
 /** Lo siguiente "nuevo": un juego si toca, si no la ruleta con un premio al azar; o la tabla final. */
+/** ¿Toca la línea del año? (una vez: justo después de la presentación, o a mitad de los premios) */
+async function timelineDue(cfg: AutoSettings, pendingCount: number) {
+  if (cfg.timeline === 'off' || (await settings.get('auto_timeline_done')) === '1') return false;
+  if (!(await timeline.photoUrls()).length) return false;
+  if (cfg.timeline === 'after_intro') return true;
+  let total = Number((await settings.get('auto_total')) ?? 0);
+  if (!total) {
+    total = pendingCount;
+    await settings.set('auto_total', String(total));
+  }
+  return total > 0 && pendingCount <= Math.ceil(total / 2);
+}
+
 async function nextItem() {
   const cfg = await getAutoSettings();
   const pending = await pendingItems(cfg.include);
+  if (await timelineDue(cfg, pending.length)) {
+    await settings.set('auto_timeline_done', '1');
+    await applyScreen({ type: 'timeline', startedAt: new Date().toISOString() });
+    return;
+  }
   if (cfg.gameEvery > 0 && (await sinceGame()) >= cfg.gameEvery && (await launchGame())) return;
   if (!pending.length) {
     await applyScreen({ type: 'final' });
@@ -116,6 +136,8 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
     case 'trophy':
       return screen.then === 'leaderboard' ? 'Ver tabla de puntos' : 'Siguiente premio o juego';
+    case 'timeline':
+      return 'Siguiente premio o juego';
     case 'intro':
       return screen.slide < INTRO_SLIDES - 1 ? `Siguiente diapositiva (${screen.slide + 2}/${INTRO_SLIDES})` : '¡Empezar los premios!';
     case 'lobby':
@@ -204,12 +226,19 @@ export async function advance() {
   }
 }
 
+/** Lo que sale una sola vez por fiesta (presentación, línea del año) vuelve a estar pendiente. */
+async function resetOnce() {
+  await settings.set('auto_intro_done', '0');
+  await settings.set('auto_timeline_done', '0');
+  await settings.set('auto_total', '0');
+}
+
 /** Abre la fiesta: libera los celulares y muestra la sala de espera. */
 export async function startParty() {
   await state.setUnlocked(true);
   await scheduleNext();
   await setSinceGame(0);
-  await settings.set('auto_intro_done', '0');
+  await resetOnce();
   await applyScreen({ type: 'lobby' });
   // Si hay API key de Claude, el panel genera las sorpresas en segundo plano.
   const ai = await getAiSettings();
@@ -220,6 +249,6 @@ export async function startParty() {
 export async function startTestParty(memberIds: number[]) {
   if ((await state.get()).partyUnlocked) throw new ApiError(400, 'La fiesta ya está abierta para todos');
   await startTest(memberIds);
-  await settings.set('auto_intro_done', '0');
+  await resetOnce();
   await applyScreen({ type: 'lobby' });
 }

@@ -1,5 +1,5 @@
 // Lógica de negocio del servidor que combina varias consultas.
-import { achievements, bets, categories, defaultPhotos, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
@@ -34,6 +34,7 @@ import {
   type ScreenView,
   type VoteRow,
   type AchievementView,
+  type TimelineTvEvent,
 } from '@fw/shared';
 import type { z } from 'zod';
 import { getAiSettings, getNextAt, revealedCount, scheduleNext, surpriseDue } from './ai';
@@ -540,6 +541,21 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
       const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
       return { type: 'trophy', list: await achievementViews(screen.keys, people) };
     }
+    case 'timeline': {
+      const [rows, likes, comments, people] = await Promise.all([timeline.list(null), timeline.allLikes(), timeline.allComments(), members.listPublic()]);
+      const byId = new Map(people.map((p) => [p.id, toMember(p)]));
+      const events: TimelineTvEvent[] = rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        date: r.eventDate,
+        photoUrl: r.photoUrl,
+        author: r.memberId ? (byId.get(r.memberId) ?? null) : null,
+        likes: r.likes,
+        likers: likes.filter((l) => l.eventId === r.id).flatMap((l) => (byId.has(l.memberId) ? [byId.get(l.memberId)!] : [])),
+        comments: comments.filter((c) => c.eventId === r.id).map((c) => ({ author: c.memberId ? (byId.get(c.memberId) ?? null) : null, text: c.text })),
+      }));
+      return { type: 'timeline', startedAt: screen.startedAt, events };
+    }
     case 'category': {
       const c = await categories.get(screen.categoryId);
       if (!c) return { type: 'missing', message: 'La categoría ya no existe' };
@@ -676,6 +692,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
       title = g.title;
       phoneGame = g.game;
     }
+  } else if (screen.type === 'timeline') {
+    title = 'Mira la pantalla: ¡la línea del año!';
   } else if (screen.type === 'intro') {
     title = '¡Mira la pantalla! Empieza la fiesta';
   } else if (screen.type === 'lobby') {

@@ -125,6 +125,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('game'), gameId: id }),
   z.object({ type: z.literal('trophy'), keys: z.array(z.string().max(40)).max(20), then: z.enum(['next', 'leaderboard']) }),
   z.object({ type: z.literal('intro'), slide: z.number().int().min(0).max(20) }),
+  z.object({ type: z.literal('timeline'), startedAt: z.string().max(40) }),
 ]);
 
 export const roundCreateSchema = z.discriminatedUnion('kind', [
@@ -216,3 +217,11 @@ export const aiImportSchema = z.object({
 export const gameStartSchema = z.object({ kind: z.enum(GAME_KINDS) });
 export const gameActionSchema = z.object({ action: z.string().min(1).max(30) });
 export const gameGuessSchema = z.object({ gameId: id, choice: id });
+
+// ── Línea del año ──
+export const timelineEventSchema = z.object({
+  title: z.string().trim().min(1, 'Ponle un nombre al evento').max(80),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
+  photoUrl: imageUrl,
+});
+export const timelineCommentSchema = z.object({ text: z.string().trim().min(1, 'Escribe algo').max(280) });

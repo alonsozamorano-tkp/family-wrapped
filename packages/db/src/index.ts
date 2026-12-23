@@ -22,3 +22,5 @@ export type { PendingRow } from './pending';
 export type { DefaultPhotoKind } from './defaultPhotos';
 export * as demo from './demo';
 export * as achievements from './achievements';
+export * as timeline from './timeline';
+export type { TimelineComment, TimelineRow } from './timeline';

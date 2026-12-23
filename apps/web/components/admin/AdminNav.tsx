@@ -15,6 +15,7 @@ const GROUPS: { label: string; links: { href: string; label: string }[] }[] = [
       { href: '/admin/yo', label: 'Yo' },
       { href: '/admin/numeros', label: 'Mis números' },
       { href: '/admin/musica', label: 'Música' },
+      { href: '/admin/linea', label: 'Línea del año' },
     ],
   },
   { label: 'Integrantes', links: [{ href: '/admin/integrantes', label: 'Integrantes' }] },

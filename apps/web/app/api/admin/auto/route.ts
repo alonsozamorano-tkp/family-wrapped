@@ -36,6 +36,7 @@ const settingsSchema = z.object({
   gameEvery: z.number().int().min(0).max(20).optional(),
   include: z.enum(['all', 'categories', 'questions', 'demo']).optional(),
   leaderboardAfterGame: z.boolean().optional(),
+  timeline: z.enum(['middle', 'after_intro', 'off']).optional(),
 });
 
 export const PUT = handler(async (req) => {
