@@ -7,7 +7,7 @@ import { api } from '@/lib/client';
 type Result = { categories: number; options: number; votes: number; nominations: number; bets: number; events: number; answers: number; photos: number; files: number; filesRemoved: number };
 
 const DELETES = [
-  'Premios que venían de ejemplo (quedan Película, Serie y Juego del año, vacíos)',
+  'Premios que venían de ejemplo (quedan Película, Serie, Juego y Artista del año, vacíos)',
   'Nominaciones, votos y apuestas de todos los premios',
   'Momentos de Nuestro 2026, con sus likes y comentarios',
   'Respuestas de Yo y Mis números, y la música de todos',

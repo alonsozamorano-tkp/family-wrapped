@@ -139,9 +139,9 @@ describe('premios (categorías)', () => {
     assert.equal(await categories.get(c.id), null);
   });
 
-  test('los 3 premios con búsqueda existen (Película, Serie y Juego del año)', async () => {
+  test('los 4 premios con búsqueda existen (Película, Serie, Juego y Artista del año)', async () => {
     const kinds = (await categories.listAll()).map((c) => c.mediaKind).filter(Boolean);
-    for (const k of ['movie', 'tv', 'game']) assert.ok(kinds.includes(k as never), `falta el premio de ${k}`);
+    for (const k of ['movie', 'tv', 'game', 'artist']) assert.ok(kinds.includes(k as never), `falta el premio de ${k}`);
   });
 });
 
@@ -312,7 +312,7 @@ describe('fotos de la app y caché de búsquedas', () => {
 });
 
 describe('reiniciar datos', () => {
-  test('borra lo de prueba y mantiene integrantes, preguntas y los 3 premios con búsqueda', async () => {
+  test('borra lo de prueba y mantiene integrantes, preguntas y los 4 premios con búsqueda', async () => {
     const c = await categories.create(category());
     await options.addText(c.id, { label: 'x' });
     const q = await profile.createQuestion(question());
@@ -327,7 +327,7 @@ describe('reiniciar datos', () => {
     assert.ok(await profile.getQuestion(q.id), 'la pregunta debía mantenerse');
     assert.ok(await members.get(m1), 'el integrante debía mantenerse');
     const kinds = (await categories.listAll()).map((x) => x.mediaKind);
-    assert.deepEqual([...kinds].sort(), ['game', 'movie', 'tv']);
+    assert.deepEqual([...kinds].sort(), ['artist', 'game', 'movie', 'tv']);
     await profile.removeQuestion(q.id);
   });
 });
