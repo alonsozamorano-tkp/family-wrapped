@@ -42,6 +42,9 @@ export function NominateSheet({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const mine = options.filter((o) => myNominations.includes(o.id));
+  // Tras elegir algo de la búsqueda: se limpia el buscador y se esconden las ideas
+  const [searchKey, setSearchKey] = useState(0);
+  const [picked, setPicked] = useState(false);
 
   async function nominate() {
     setBusy(true);
@@ -64,9 +67,10 @@ export function NominateSheet({
     setBusy(true);
     setMessage(null);
     try {
-      const r = await api<{ existed: boolean }>(`/api/categories/${category.id}/nominations`, { body: { media } });
+      await api(`/api/categories/${category.id}/nominations`, { body: { media } });
       onChange();
-      setMessage({ text: r.existed ? `“${media.title}” ya estaba nominado: se sumó tu nominación.` : `¡Nominaste “${media.title}”!`, ok: true });
+      setPicked(true);
+      setSearchKey((k) => k + 1);
     } catch (e) {
       setMessage({ text: (e as Error).message, ok: false });
     } finally {
@@ -79,6 +83,7 @@ export function NominateSheet({
     try {
       await api(`/api/categories/${category.id}/nominations`, { method: 'DELETE', body: { optionId } });
       onChange();
+      if (mine.length <= 1) setPicked(false);
     } catch (e) {
       setMessage({ text: (e as Error).message, ok: false });
     } finally {
@@ -96,18 +101,21 @@ export function NominateSheet({
         {category.mediaKind ? (
           <div className={busy ? 'pointer-events-none space-y-3 opacity-60' : 'space-y-3'}>
             <MediaSearch
+              key={searchKey}
               kind={category.mediaKind}
               onPick={nominateMedia}
               placeholder={MEDIA_KIND_INFO[category.mediaKind].placeholder}
               empty={
+                picked ? null : (
                 <MediaSuggestions
                   kind={category.mediaKind}
                   onPick={nominateMedia}
                   excludeIds={options.flatMap((o) => (o.media ? [o.media.id] : []))}
                 />
+                )
               }
             />
-            <p className="text-xs text-white/45">Toca una para nominarla. Puedes nominar varias; si alguien ya nominó la misma, se suma tu nominación.</p>
+            {!picked && <p className="text-xs text-white/45">Toca una para nominarla. Puedes nominar varias; si alguien ya nominó la misma, se suma tu nominación.</p>}
             <MediaCredit kind={category.mediaKind} source={options.find((o) => o.media)?.media?.source} />
           </div>
         ) : (
