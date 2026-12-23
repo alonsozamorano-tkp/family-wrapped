@@ -9,6 +9,16 @@ import { ApiError } from './api';
  */
 
 const CACHE_HOURS = 72;
+
+/** Lista guardada en la caché: acepta un arreglo o un objeto {0:…,1:…} (por si el driver lo transformó). */
+function asList(x: unknown): MediaItem[] | null {
+  if (Array.isArray(x)) return x as MediaItem[];
+  if (x && typeof x === 'object') {
+    const vals = Object.values(x as Record<string, unknown>);
+    if (vals.length && vals.every((v) => v && typeof v === 'object' && 'title' in (v as object))) return vals as MediaItem[];
+  }
+  return null;
+}
 const TIMEOUT_MS = 5000;
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -155,7 +165,7 @@ export async function searchMedia(kind: MediaKind, rawQuery: string): Promise<Me
   const q = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 80);
   if (q.length < 2) return [];
   const cacheKey = `${kind}:${q.toLowerCase()}`;
-  const cached = await mediaCache.get<MediaItem[]>(cacheKey, CACHE_HOURS);
+  const cached = asList(await mediaCache.get<unknown>(cacheKey, CACHE_HOURS));
   if (cached) return cached;
   let items: MediaItem[];
   try {
@@ -239,8 +249,8 @@ async function deezerChart(kind: 'track' | 'artist'): Promise<MediaItem[]> {
  */
 export async function suggestMedia(kind: MediaKind): Promise<MediaItem[]> {
   const cacheKey = `suggest:${kind}:${YEAR}`;
-  const cached = await mediaCache.get<MediaItem[]>(cacheKey, 24);
-  if (cached) return cached;
+  const cached = asList(await mediaCache.get<unknown>(cacheKey, 24));
+  if (cached?.length) return cached;
   let items: MediaItem[];
   try {
     items =

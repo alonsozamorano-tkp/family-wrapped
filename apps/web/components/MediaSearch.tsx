@@ -135,7 +135,7 @@ export function MediaSearch({
       try {
         const r = await api<{ items: MediaItem[] }>(`/api/media/search?kind=${kind}&q=${encodeURIComponent(query)}`);
         if (my === seq.current) {
-          setItems(r.items);
+          setItems(Array.isArray(r?.items) ? r.items : []);
           setError(null);
         }
       } catch (e) {
@@ -269,7 +269,7 @@ export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 9 }: {
   useEffect(() => {
     let alive = true;
     api<{ items: MediaItem[] }>(`/api/media/suggest?kind=${kind}`)
-      .then((r) => alive && setPool(r.items))
+      .then((r) => alive && setPool(Array.isArray(r?.items) ? r.items : []))
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
@@ -278,7 +278,7 @@ export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 9 }: {
   const exclude = excludeIds.join(',');
   const shown = useMemo(() => {
     const skip = new Set(exclude.split(','));
-    return shuffle((pool ?? []).filter((m) => !skip.has(m.id))).slice(0, count);
+    return shuffle((Array.isArray(pool) ? pool : []).filter((m) => m && !skip.has(m.id))).slice(0, count);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pool, exclude, round, count]);
 
