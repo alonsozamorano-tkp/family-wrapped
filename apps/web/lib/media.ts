@@ -52,15 +52,16 @@ async function deezer(kind: 'track' | 'artist', q: string): Promise<MediaItem[]>
 type TmdbResult = { id: number; title?: string; name?: string; release_date?: string; first_air_date?: string; poster_path?: string | null; backdrop_path?: string | null };
 
 async function tmdb(kind: 'movie' | 'tv', q: string): Promise<MediaItem[]> {
-  const token = process.env.TMDB_READ_TOKEN?.trim();
-  const key = process.env.TMDB_API_KEY?.trim();
-  if (!token && !key) throw new ApiError(503, 'La búsqueda de películas y series todavía no está configurada (falta la clave de TMDB)');
+  const { token, key } = tmdbAuth();
   const params = new URLSearchParams({ query: q, language: 'es-CL', include_adult: 'false', page: '1' });
   if (!token && key) params.set('api_key', key);
   const r = await getJson<{ results?: TmdbResult[] }>(`https://api.themoviedb.org/3/search/${kind}?${params}`, {
     headers: token ? { Authorization: `Bearer ${token}`, accept: 'application/json' } : { accept: 'application/json' },
   });
-  return (r.results ?? []).slice(0, 8).map((d) => {
+  return (r.results ?? []).slice(0, 8).map((d) => tmdbItem(kind, d));
+}
+
+function tmdbItem(kind: 'movie' | 'tv', d: TmdbResult): MediaItem {
     const year = yearOf(kind === 'movie' ? d.release_date : d.first_air_date);
     return {
       kind, source: 'tmdb' as const, id: String(d.id), title: clip(kind === 'movie' ? d.title : d.name, 140),
@@ -69,7 +70,13 @@ async function tmdb(kind: 'movie' | 'tv', q: string): Promise<MediaItem[]> {
       wide: d.backdrop_path ? `https://image.tmdb.org/t/p/w1280${d.backdrop_path}` : null,
       preview: null,
     };
-  });
+}
+
+function tmdbAuth() {
+  const token = process.env.TMDB_READ_TOKEN?.trim();
+  const key = process.env.TMDB_API_KEY?.trim();
+  if (!token && !key) throw new ApiError(503, 'La búsqueda de películas y series todavía no está configurada (falta la clave de TMDB)');
+  return { token, key };
 }
 
 // ───────────── IGDB / RAWG (juegos) ─────────────
@@ -94,15 +101,25 @@ type RawgGame = { id: number; name: string; released?: string | null; background
 const igdbImg = (size: string, idImg?: string) => (idImg ? `https://images.igdb.com/igdb/image/upload/t_${size}/${idImg}.jpg` : null);
 
 async function games(q: string): Promise<MediaItem[]> {
-  if (process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET) {
-    const token = await twitchToken();
-    const body = `search "${q.replace(/["\\]/g, ' ')}"; fields name,first_release_date,cover.image_id,screenshots.image_id,artworks.image_id,platforms.abbreviation,platforms.name; where version_parent = null; limit 8;`;
-    const r = await getJson<IgdbGame[]>('https://api.igdb.com/v4/games', {
-      method: 'POST',
-      headers: { 'Client-ID': process.env.TWITCH_CLIENT_ID.trim(), Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
-      body,
-    });
-    return r.map((g) => {
+  if (hasIgdb()) {
+    const r = await igdbQuery(`search "${q.replace(/["\\]/g, ' ')}"; ${IGDB_FIELDS} where version_parent = null; limit 8;`);
+    return r.map(igdbItem);
+  }
+  return rawgSearch(new URLSearchParams({ search: q, page_size: '8' }));
+}
+
+const IGDB_FIELDS = 'fields name,first_release_date,cover.image_id,screenshots.image_id,artworks.image_id,platforms.abbreviation,platforms.name;';
+
+async function igdbQuery(body: string): Promise<IgdbGame[]> {
+  const token = await twitchToken();
+  return getJson<IgdbGame[]>('https://api.igdb.com/v4/games', {
+    method: 'POST',
+    headers: { 'Client-ID': process.env.TWITCH_CLIENT_ID!.trim(), Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' },
+    body,
+  });
+}
+
+function igdbItem(g: IgdbGame): MediaItem {
       const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : null;
       const plats = (g.platforms ?? []).map((p) => p.abbreviation || p.name).filter(Boolean).slice(0, 3).join(', ');
       return {
@@ -112,11 +129,14 @@ async function games(q: string): Promise<MediaItem[]> {
         wide: igdbImg('screenshot_big', g.artworks?.[0]?.image_id ?? g.screenshots?.[0]?.image_id),
         preview: null,
       };
-    });
-  }
+}
+
+const hasIgdb = () => !!(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
+
+async function rawgSearch(params: URLSearchParams): Promise<MediaItem[]> {
   const key = process.env.RAWG_API_KEY?.trim();
   if (!key) throw new ApiError(503, 'La búsqueda de juegos todavía no está configurada (faltan las claves de Twitch/IGDB)');
-  const params = new URLSearchParams({ key, search: q, page_size: '8' });
+  params.set('key', key);
   const r = await getJson<{ results?: RawgGame[] }>(`https://api.rawg.io/api/games?${params}`);
   return (r.results ?? []).map((g) => {
     const year = yearOf(g.released);
@@ -160,4 +180,80 @@ export function mediaStatus() {
     movies: !!(process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY),
     games: process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET ? 'igdb' : process.env.RAWG_API_KEY ? 'rawg' : null,
   };
+}
+
+// ───────────── Recomendaciones del 2026 (para nominar con un toque) ─────────────
+
+const YEAR = 2026;
+
+async function tmdbDiscover(kind: 'movie' | 'tv'): Promise<MediaItem[]> {
+  const { token, key } = tmdbAuth();
+  // Las mejor valoradas del año (con un mínimo de votos para que no salgan rarezas).
+  const params = new URLSearchParams(
+    kind === 'movie'
+      ? { language: 'es-CL', include_adult: 'false', sort_by: 'vote_average.desc', 'vote_count.gte': '150', primary_release_year: String(YEAR), page: '1' }
+      : { language: 'es-CL', include_adult: 'false', sort_by: 'vote_average.desc', 'vote_count.gte': '60', 'air_date.gte': `${YEAR}-01-01`, 'air_date.lte': `${YEAR}-12-31`, page: '1' },
+  );
+  if (!token && key) params.set('api_key', key);
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}`, accept: 'application/json' } : { accept: 'application/json' };
+  const get = (p: URLSearchParams) => getJson<{ results?: TmdbResult[] }>(`https://api.themoviedb.org/3/discover/${kind}?${p}`, { headers });
+  const p2 = new URLSearchParams(params);
+  p2.set('page', '2');
+  const [a, b] = await Promise.all([get(params), get(p2).catch(() => ({ results: [] }))]);
+  let list = [...(a.results ?? []), ...(b.results ?? [])];
+  if (list.length < 9) {
+    // Poco dato todavía: completamos con las más populares del año.
+    params.set('sort_by', 'popularity.desc');
+    params.delete('vote_count.gte');
+    list = [...list, ...((await get(params)).results ?? [])];
+  }
+  return list.filter((d) => d.poster_path).map((d) => tmdbItem(kind, d));
+}
+
+async function gamesOfYear(): Promise<MediaItem[]> {
+  if (hasIgdb()) {
+    const from = Date.UTC(YEAR, 0, 1) / 1000;
+    const to = Date.UTC(YEAR + 1, 0, 1) / 1000;
+    const where = `first_release_date >= ${from} & first_release_date < ${to} & version_parent = null & cover != null`;
+    let r = await igdbQuery(`${IGDB_FIELDS} where ${where} & total_rating_count >= 5; sort total_rating desc; limit 40;`);
+    if (r.length < 9) r = [...r, ...(await igdbQuery(`${IGDB_FIELDS} where ${where}; sort hypes desc; limit 40;`))];
+    return r.map(igdbItem);
+  }
+  return rawgSearch(new URLSearchParams({ dates: `${YEAR}-01-01,${YEAR}-12-31`, ordering: '-added', page_size: '40' }));
+}
+
+async function deezerChart(kind: 'track' | 'artist'): Promise<MediaItem[]> {
+  const r = await getJson<{ data?: (DeezerTrack & DeezerArtist)[] }>(`https://api.deezer.com/chart/0/${kind}s?limit=40`);
+  return (r.data ?? []).map((d) =>
+    kind === 'track'
+      ? { kind, source: 'deezer' as const, id: String(d.id), title: clip(d.title, 140), subtitle: clip(d.artist?.name, 160), year: null,
+          image: safe(d.album?.cover_medium), wide: safe(d.album?.cover_xl), preview: safe(d.preview) }
+      : { kind, source: 'deezer' as const, id: String(d.id), title: clip(d.name, 140), subtitle: '', year: null,
+          image: safe(d.picture_medium), wide: safe(d.picture_xl), preview: null },
+  );
+}
+
+/**
+ * Hasta 40 recomendaciones del 2026 (las mejor valoradas; en música, el ranking de Deezer).
+ * Se guardan un día; el celular elige 9 al azar de esta lista.
+ */
+export async function suggestMedia(kind: MediaKind): Promise<MediaItem[]> {
+  const cacheKey = `suggest:${kind}:${YEAR}`;
+  const cached = await mediaCache.get<MediaItem[]>(cacheKey, 24);
+  if (cached) return cached;
+  let items: MediaItem[];
+  try {
+    items =
+      kind === 'movie' || kind === 'tv' ? await tmdbDiscover(kind)
+      : kind === 'game' ? await gamesOfYear()
+      : await deezerChart(kind);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    console.error('[media] recomendaciones fallaron', kind, (e as Error).message);
+    throw new ApiError(502, 'No pudimos cargar recomendaciones');
+  }
+  const seen = new Set<string>();
+  items = items.filter((m) => m.title && !seen.has(m.id) && seen.add(m.id)).slice(0, 40);
+  await mediaCache.set(cacheKey, items);
+  return items;
 }

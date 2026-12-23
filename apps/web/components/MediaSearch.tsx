@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MEDIA_KIND_INFO, type MediaItem, type MediaKind } from '@fw/shared';
 import { api } from '@/lib/client';
 import { Input } from './ui';
@@ -103,6 +103,7 @@ export function MediaSearch({
   initialQuery = '',
   compact,
   onManual,
+  empty,
 }: {
   kind: MediaKind;
   onPick: (item: MediaItem) => void;
@@ -112,6 +113,8 @@ export function MediaSearch({
   compact?: boolean;
   /** si se pasa, permite guardar lo escrito sin elegir de la búsqueda */
   onManual?: (text: string) => void;
+  /** lo que se muestra mientras no se ha escrito nada (ej. recomendaciones) */
+  empty?: ReactNode;
 }) {
   const [q, setQ] = useState(initialQuery);
   const [items, setItems] = useState<MediaItem[] | null>(null);
@@ -158,6 +161,7 @@ export function MediaSearch({
         {loading && <span className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-white/50">◌</span>}
       </div>
       {error && <p className="text-sm text-[#FF6B6B]">{error}</p>}
+      {q.trim().length < 2 && empty}
       {onManual && q.trim().length >= 2 && (
         <button type="button" className="text-xs font-semibold text-white/50 underline" onClick={() => onManual(q.trim())}>
           No está en la lista: usar “{q.trim()}” así
@@ -241,6 +245,81 @@ export function SongAnswer({
         }}
       />
       <MediaCredit kind="track" />
+    </div>
+  );
+}
+
+function shuffle<T>(list: T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/**
+ * 9 recomendaciones del 2026 (las mejor valoradas en TMDB/IGDB, o el ranking de Deezer), al azar.
+ * "Ver otras" baraja de nuevo sin volver a pedir nada al servidor. Lo ya nominado no aparece.
+ */
+export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 9 }: { kind: MediaKind; onPick: (m: MediaItem) => void; excludeIds?: string[]; count?: number }) {
+  const [pool, setPool] = useState<MediaItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api<{ items: MediaItem[] }>(`/api/media/suggest?kind=${kind}`)
+      .then((r) => alive && setPool(r.items))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [kind]);
+  const exclude = excludeIds.join(',');
+  const shown = useMemo(() => {
+    const skip = new Set(exclude.split(','));
+    return shuffle((pool ?? []).filter((m) => !skip.has(m.id))).slice(0, count);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool, exclude, round, count]);
+
+  if (failed) return null;
+  const tall = kind === 'movie' || kind === 'tv' || kind === 'game';
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-extrabold text-white/80">{kind === 'track' || kind === 'artist' ? 'Lo más escuchado ahora' : 'Recomendados del 2026'}</p>
+        {pool && pool.length > count && (
+          <button type="button" className="text-xs font-bold text-white/55 underline" onClick={() => setRound((r) => r + 1)}>
+            Ver otras
+          </button>
+        )}
+      </div>
+      {!pool ? (
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className={`animate-pulse rounded-xl bg-white/5 ${tall ? 'aspect-[2/3]' : 'aspect-square'}`} />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          {shown.map((m) => (
+            <button
+              key={`${m.source}-${m.id}`}
+              type="button"
+              onClick={() => onPick(m)}
+              className="group overflow-hidden rounded-xl bg-white/5 text-left transition active:scale-95"
+            >
+              {m.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.image} alt={m.title} loading="lazy" className={`w-full object-cover ${tall ? 'aspect-[2/3]' : 'aspect-square'}`} />
+              ) : (
+                <span className={`flex w-full items-center justify-center bg-white/10 text-3xl ${tall ? 'aspect-[2/3]' : 'aspect-square'}`}>🎬</span>
+              )}
+              <span className="block truncate px-1.5 py-1 text-xs font-bold">{m.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

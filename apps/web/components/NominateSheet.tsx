@@ -5,7 +5,7 @@ import { MEDIA_KIND_INFO, type Category, type MediaItem, type OptionItem } from 
 import { api } from '@/lib/client';
 import { OptionVisual } from './Avatar';
 import { ImageUpload } from './ImageUpload';
-import { MediaCredit, MediaSearch } from './MediaSearch';
+import { MediaCredit, MediaSearch, MediaSuggestions } from './MediaSearch';
 import { Button, Field, Input, Notice } from './ui';
 
 /** Botón "+" flotante (abajo a la derecha) que abre el formulario para nominar. */
@@ -95,7 +95,18 @@ export function NominateSheet({
         <h2 className="mb-4 text-2xl font-black">Nominar</h2>
         {category.mediaKind ? (
           <div className={busy ? 'pointer-events-none space-y-3 opacity-60' : 'space-y-3'}>
-            <MediaSearch kind={category.mediaKind} onPick={nominateMedia} autoFocus placeholder={MEDIA_KIND_INFO[category.mediaKind].placeholder} />
+            <MediaSearch
+              kind={category.mediaKind}
+              onPick={nominateMedia}
+              placeholder={MEDIA_KIND_INFO[category.mediaKind].placeholder}
+              empty={
+                <MediaSuggestions
+                  kind={category.mediaKind}
+                  onPick={nominateMedia}
+                  excludeIds={options.flatMap((o) => (o.media ? [o.media.id] : []))}
+                />
+              }
+            />
             <p className="text-xs text-white/45">Toca una para nominarla. Puedes nominar varias; si alguien ya nominó la misma, se suma tu nominación.</p>
             <MediaCredit kind={category.mediaKind} source={options.find((o) => o.media)?.media?.source} />
           </div>
