@@ -237,3 +237,11 @@ body {
 .fw-speed-1 { animation-duration: 14s; animation-delay: -4s; }
 .fw-speed-2 { animation-duration: 17s; animation-delay: -9s; animation-direction: reverse; }
 .fw-speed-3 { animation-duration: 20s; animation-delay: -2s; }
+
+/* Collage de Nuestro 2026 en la tele: cada foto se mece y flota un poco, a su ritmo */
+@keyframes fwCollage {
+  0% { transform: rotate(var(--tilt, 0deg)) translate(0, 0); }
+  50% { transform: rotate(calc(var(--tilt, 0deg) * -0.4)) translate(0.6vw, -1.2vh) scale(1.03); }
+  100% { transform: rotate(var(--tilt, 0deg)) translate(0, 0); }
+}
+.fw-collage { animation: fwCollage 6s ease-in-out infinite; }

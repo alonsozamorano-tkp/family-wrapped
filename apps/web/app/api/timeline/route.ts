@@ -2,12 +2,13 @@ import { timeline } from '@fw/db';
 import { isOwnImageUrl, timelineEventSchema } from '@fw/shared';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
-import { eventsFor } from '@/lib/timeline';
+import { eventsFor, ideasFor } from '@/lib/timeline';
 
-/** Nuestro 2026: todos los eventos (ordenados por fecha). */
+/** Nuestro 2026: todos los eventos (ordenados por fecha) y las ideas que me faltan. */
 export const GET = handler(async () => {
   const me = await requireMember();
-  return { events: await eventsFor(me.id) };
+  const events = await eventsFor(me.id);
+  return { events, ideas: await ideasFor(me.id, events) };
 });
 
 /** Registrar un evento (nombre, fecha y foto). */

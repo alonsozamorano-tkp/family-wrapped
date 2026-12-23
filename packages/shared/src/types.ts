@@ -762,3 +762,15 @@ export interface TimelineTvEvent {
   likers: Member[];
   comments: { author: Member | null; text: string }[];
 }
+
+/** Idea de momento para Nuestro 2026 (fechas típicas de Chile y el cumpleaños). */
+export interface TimelineIdea {
+  key: string;
+  emoji: string;
+  /** "¿Qué hiciste este 18?" */
+  prompt: string;
+  /** fecha sugerida (YYYY-MM-DD, del 2026) */
+  date: string;
+  /** ejemplo para el nombre del momento */
+  example: string;
+}

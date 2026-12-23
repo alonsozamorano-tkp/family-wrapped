@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { TimelineCommentItem, TimelineEvent } from '@fw/shared';
+import type { TimelineCommentItem, TimelineEvent, TimelineIdea } from '@fw/shared';
 import { api } from '@/lib/client';
 import { Avatar } from '../Avatar';
 import { ImageUpload } from '../ImageUpload';
@@ -127,8 +127,10 @@ export function EventForm({
   onSave,
   onCancel,
   onDelete,
+  titlePlaceholder,
 }: {
   initial?: { title: string; date: string; photoUrl: string };
+  titlePlaceholder?: string;
   onSave: (v: { title: string; date: string; photoUrl: string }) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => Promise<void>;
@@ -152,7 +154,7 @@ export function EventForm({
   return (
     <div className="space-y-4">
       <Field label="¿Qué pasó?">
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Ej: Nació la Antonia" autoFocus />
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={titlePlaceholder ? `Ej: ${titlePlaceholder}` : "Ej: Nació la Antonia"} autoFocus />
       </Field>
       <div className="space-y-1.5">
         <span className="text-sm font-semibold text-white/80">¿Cuándo fue?</span>
@@ -272,5 +274,37 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose: () 
         {children}
       </div>
     </div>
+  );
+}
+
+/** Tarjeta de arriba: una idea de momento que te falta (el 18, tu cumpleaños…). */
+export function IdeaCard({ ideas, onUse }: { ideas: TimelineIdea[]; onUse: (idea: TimelineIdea) => void }) {
+  const [i, setI] = useState(0);
+  const [hidden, setHidden] = useState(false);
+  if (!ideas.length || hidden) return null;
+  const idea = ideas[i % ideas.length]!;
+  return (
+    <section className="fw-g7 fw-bgmove fw-speed-3 relative mb-6 overflow-hidden rounded-[22px] p-[1.5px]">
+      <div className="flex items-center gap-3 rounded-[21px] bg-black/55 p-4 backdrop-blur">
+        <span key={idea.key} className="anim-pop text-4xl">{idea.emoji}</span>
+        <div key={`t-${idea.key}`} className="anim-rise min-w-0 flex-1">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/70">Te falta contar</p>
+          <p className="text-lg font-black leading-tight">{idea.prompt}</p>
+          <div className="mt-2.5 flex items-center gap-3">
+            <Button size="sm" onClick={() => onUse(idea)}>
+              Contarlo
+            </Button>
+            {ideas.length > 1 && (
+              <button type="button" className="text-xs font-bold text-white/70 underline" onClick={() => setI((x) => x + 1)}>
+                Otra idea ({(i % ideas.length) + 1}/{ideas.length})
+              </button>
+            )}
+          </div>
+        </div>
+        <button type="button" aria-label="Ocultar" className="self-start px-1 text-xl text-white/50" onClick={() => setHidden(true)}>
+          ×
+        </button>
+      </div>
+    </section>
   );
 }

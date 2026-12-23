@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { TimelineCommentItem, TimelineEvent } from '@fw/shared';
+import type { TimelineCommentItem, TimelineEvent, TimelineIdea } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
-import { CommentsBox, EventForm, formatDay, Heart, MONTHS, Sheet, TimelineCard } from '@/components/timeline/TimelineParts';
+import { CommentsBox, EventForm, formatDay, Heart, IdeaCard, MONTHS, Sheet, TimelineCard } from '@/components/timeline/TimelineParts';
 import { BackLink, cn, ErrorBox, Loading } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-type Panel = { kind: 'add' } | { kind: 'edit'; e: TimelineEvent } | { kind: 'detail'; id: number; focusComment?: boolean } | null;
+type Panel = { kind: 'add'; idea?: TimelineIdea } | { kind: 'edit'; e: TimelineEvent } | { kind: 'detail'; id: number; focusComment?: boolean } | null;
 
 const monthKey = (date: string) => date.slice(0, 7); // YYYY-MM
 const monthLabel = (key: string) => {
@@ -67,7 +67,7 @@ function Detail({ id, focusComment, onClose, onChanged, onEdit }: { id: number; 
 }
 
 export default function TimelinePage() {
-  const { data, error, reload, setData } = useApi<{ events: TimelineEvent[] }>('/api/timeline');
+  const { data, error, reload, setData } = useApi<{ events: TimelineEvent[]; ideas?: TimelineIdea[] }>('/api/timeline');
   const [panel, setPanel] = useState<Panel>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [showBubble, setShowBubble] = useState(false);
@@ -109,7 +109,7 @@ export default function TimelinePage() {
 
   async function like(e: TimelineEvent) {
     // Optimista: se pinta al tiro
-    setData((d) => (d ? { events: d.events.map((x) => (x.id === e.id ? { ...x, likedByMe: !x.likedByMe, likes: x.likes + (x.likedByMe ? -1 : 1) } : x)) } : d));
+    setData((d) => (d ? { ...d, events: d.events.map((x) => (x.id === e.id ? { ...x, likedByMe: !x.likedByMe, likes: x.likes + (x.likedByMe ? -1 : 1) } : x)) } : d));
     try {
       await api(`/api/timeline/${e.id}/like`, { method: 'POST' });
     } catch {
@@ -125,6 +125,8 @@ export default function TimelinePage() {
         <h1 className="text-3xl font-black leading-tight">Nuestro 2026</h1>
         <p className="mt-1 text-sm text-white/60">Los momentos importantes del 2026. Dale like, comenta y suma los tuyos con el +.</p>
       </header>
+
+      <IdeaCard ideas={data.ideas ?? []} onUse={(idea) => setPanel({ kind: 'add', idea })} />
 
       {groups.length === 0 && <p className="py-10 text-center text-white/50">Todavía no hay momentos. ¡Agrega el primero con el +!</p>}
 
@@ -185,8 +187,10 @@ export default function TimelinePage() {
         <Sheet onClose={() => setPanel(null)}>
           {panel.kind === 'add' && (
             <>
-              <h2 className="mb-4 text-2xl font-black">Nuevo momento</h2>
+              <h2 className="mb-4 text-2xl font-black">{panel.idea ? `${panel.idea.emoji} ${panel.idea.prompt}` : 'Nuevo momento'}</h2>
               <EventForm
+                initial={panel.idea ? { title: '', date: panel.idea.date, photoUrl: '' } : undefined}
+                titlePlaceholder={panel.idea?.example}
                 onCancel={() => setPanel(null)}
                 onSave={async (v) => {
                   await api('/api/timeline', { body: v });

@@ -103,3 +103,12 @@ export async function photoUrls(): Promise<string[]> {
   const rows = await db()<{ photoUrl: string }[]>`select photo_url from timeline_events`;
   return rows.map((r) => r.photoUrl);
 }
+
+/** Cumpleaños del integrante (pregunta tipo fecha "¿Cuándo es tu cumpleaños?"), como YYYY-MM-DD o MM-DD. */
+export async function birthdayOf(memberId: number): Promise<string | null> {
+  const [row] = await db()<{ valueText: string }[]>`
+    select a.value_text from profile_answers a join profile_questions q on q.id = a.question_id
+    where a.member_id = ${memberId} and q.kind = 'date' and q.prompt ilike '%cumplea%' and a.value_text <> ''
+    order by q.id limit 1`;
+  return row?.valueText ?? null;
+}
