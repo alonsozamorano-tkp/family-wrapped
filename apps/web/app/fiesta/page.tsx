@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ScreenData } from '@fw/shared';
+import { PartyBackground } from '@/components/PartyBackground';
 import { ScreenRenderer } from '@/components/fiesta/Screens';
 import { api, useApi } from '@/lib/client';
 
@@ -37,7 +38,9 @@ export default function BigScreen() {
   }, [isLastResult, screenKey]);
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[#0b0b0b]">
+    <div className="relative min-h-dvh overflow-hidden bg-black">
+      <PartyBackground />
+      <div className="relative z-10">
       {data ? (
         <>
           {/* La key reinicia las animaciones cada vez que cambia lo que hay en pantalla. */}
@@ -63,6 +66,7 @@ export default function BigScreen() {
       >
         ⛶ Pantalla completa
       </button>
+      </div>
     </div>
   );
 }

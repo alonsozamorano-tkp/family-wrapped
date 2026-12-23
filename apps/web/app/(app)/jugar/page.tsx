@@ -6,6 +6,7 @@ import { POINTS, type FinalRow, type PartyPhoneData, type PhoneRound } from '@fw
 import { Avatar } from '@/components/Avatar';
 import { Countdown } from '@/components/Countdown';
 import { GuessWhoPhone } from '@/components/games/GuessWhoPhone';
+import { PartyBackground } from '@/components/PartyBackground';
 import { cn, ErrorBox, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 import { formatDate, medal } from '@/lib/format';
@@ -77,6 +78,7 @@ export default function PlayPage() {
   if (!data.unlocked) {
     return (
       <main className="space-y-6 text-center">
+        <PartyBackground behind />
         <Link href="/inicio" className="text-sm font-semibold text-white/60">
           ← Volver
         </Link>
@@ -91,6 +93,7 @@ export default function PlayPage() {
 
   return (
     <main className="space-y-6">
+      <PartyBackground behind />
       {(offline || error) && <Reconnecting />}
 
       <div className="flex items-center justify-between">

@@ -15,6 +15,7 @@ const LINKS = [
   { href: '/admin/juegos', label: 'Juegos' },
   { href: '/admin/ia', label: '✨ Claude' },
   { href: '/admin/fiesta', label: '🎉 Control fiesta' },
+  { href: '/admin/qr', label: 'QR' },
   { href: '/admin/registro', label: 'Registro' },
 ];
 

@@ -160,3 +160,36 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-starfield, .fw-cloud, .fw-confetti, .fw-envelope, .fw-spot, .fw-gold { animation: none; }
 }
+
+/* ───── Fondo animado de la fiesta (suave, para no distraer) ───── */
+.fw-party-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #000; pointer-events: none; }
+.fw-party-bg::before {
+  content: ''; position: absolute; inset: -20%;
+  background:
+    radial-gradient(40% 35% at 20% 25%, rgba(30, 215, 96, 0.22), transparent 70%),
+    radial-gradient(35% 30% at 80% 70%, rgba(123, 47, 208, 0.20), transparent 70%),
+    radial-gradient(30% 28% at 70% 15%, rgba(240, 55, 165, 0.12), transparent 70%),
+    radial-gradient(38% 34% at 25% 85%, rgba(11, 77, 37, 0.35), transparent 70%);
+  filter: blur(30px);
+  animation: fwPartyDrift 28s ease-in-out infinite alternate;
+}
+.fw-party-bg::after {
+  content: ''; position: absolute; inset: -20%;
+  background:
+    radial-gradient(28% 26% at 60% 45%, rgba(205, 245, 100, 0.08), transparent 70%),
+    radial-gradient(32% 30% at 10% 55%, rgba(30, 215, 96, 0.14), transparent 70%);
+  filter: blur(40px);
+  animation: fwPartyDrift2 36s ease-in-out infinite alternate;
+}
+@keyframes fwPartyDrift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(6%, -4%, 0) rotate(8deg) scale(1.08); }
+  100% { transform: translate3d(-5%, 5%, 0) rotate(-6deg) scale(1.02); }
+}
+@keyframes fwPartyDrift2 {
+  0% { transform: translate3d(0, 0, 0) scale(1.05); }
+  100% { transform: translate3d(-8%, -6%, 0) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fw-party-bg::before, .fw-party-bg::after { animation: none; }
+}

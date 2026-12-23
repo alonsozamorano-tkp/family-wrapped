@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const me = await getSessionMember();
   if (!me) redirect('/entrar');
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-24 pt-4">
+    <div className="relative z-10 mx-auto min-h-dvh max-w-md px-4 pb-24 pt-4">
       <TopBar me={me} />
       {children}
     </div>

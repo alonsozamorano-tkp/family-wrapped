@@ -19,6 +19,7 @@ import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
 import { TrophyScreen } from './TrophyScreen';
+import { JoinQr } from '../JoinQr';
 import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
 import { cn } from '../ui';
@@ -117,10 +118,16 @@ function Lobby({ members, participants }: { members: MemberPublic[]; participant
   const joinedOnce = new Set(participants.map((p) => p.memberId));
   return (
     <Stage className="gap-10">
-      <h1 className="anim-pop text-7xl font-black">🎉 Sala de espera</h1>
-      <p className="text-3xl text-white/70">
-        Entra a <span className="font-black text-[#1ED760]">{host}</span> y toca <b>Modo Fiesta</b>
-      </p>
+      <div className="flex items-center gap-10">
+        <JoinQr size={220} className="anim-pop shrink-0" />
+        <div className="text-left">
+          <h1 className="anim-pop text-7xl font-black">Sala de espera</h1>
+          <p className="mt-3 text-3xl text-white/70">
+            Escanea el QR o entra a <span className="font-black text-[#1ED760]">{host}</span>
+          </p>
+          <p className="mt-1 text-2xl text-white/50">Toca tu foto, confirma y entra a <b>Modo Fiesta</b></p>
+        </div>
+      </div>
       <div className="flex max-w-6xl flex-wrap justify-center gap-6">
         {members.map((m) => {
           const inside = online.has(m.id);
