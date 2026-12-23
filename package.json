@@ -14,7 +14,9 @@
     "db:migrate": "pnpm --filter @fw/db migrate",
     "db:seed": "pnpm --filter @fw/db seed",
     "db:reset": "pnpm --filter @fw/db reset",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @fw/shared test && pnpm --filter @fw/db test",
+    "smoke": "pnpm --filter @fw/web smoke"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
