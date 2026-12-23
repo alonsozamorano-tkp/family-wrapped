@@ -26,7 +26,7 @@ export async function getQuestion(id: number): Promise<ProfileQuestion | null> {
 export async function createQuestion(i: ProfileQuestionInput): Promise<ProfileQuestion> {
   const [q] = await db()<ProfileQuestion[]>`
     insert into profile_questions (prompt, kind, unit, choices, phase, sort_order, section, clue, in_party)
-    values (${i.prompt}, ${i.kind}, ${i.unit}, ${toJson(i.choices)}::jsonb, ${i.phase}, ${i.sortOrder},
+    values (${i.prompt}, ${i.kind}, ${i.unit}, ${toJson(i.choices)}::text::jsonb, ${i.phase}, ${i.sortOrder},
       ${i.section}, ${i.clue}, ${i.inParty})
     returning *`;
   return q!;
@@ -38,7 +38,7 @@ export async function updateQuestion(id: number, patch: Partial<ProfileQuestionI
   const i = { ...current, ...patch };
   const [q] = await db()<ProfileQuestion[]>`
     update profile_questions set prompt = ${i.prompt}, kind = ${i.kind}, unit = ${i.unit},
-      choices = ${toJson(i.choices)}::jsonb, phase = ${i.phase}, sort_order = ${i.sortOrder},
+      choices = ${toJson(i.choices)}::text::jsonb, phase = ${i.phase}, sort_order = ${i.sortOrder},
       section = ${i.section}, clue = ${i.clue}, in_party = ${i.inParty}
     where id = ${id} returning *`;
   return q ?? null;
@@ -72,7 +72,7 @@ export async function allAnswers(): Promise<ProfileAnswer[]> {
 export async function saveAnswer(memberId: number, a: { questionId: number; valueNum: number | null; valueText: string; valueMedia?: MediaItem | null }) {
   await db()`
     insert into profile_answers (question_id, member_id, value_num, value_text, value_media, updated_at)
-    values (${a.questionId}, ${memberId}, ${a.valueNum}, ${a.valueText}, ${toJsonMedia(a.valueMedia)}::jsonb, now())
+    values (${a.questionId}, ${memberId}, ${a.valueNum}, ${a.valueText}, ${toJsonMedia(a.valueMedia)}::text::jsonb, now())
     on conflict (question_id, member_id) do update set
       value_num = excluded.value_num, value_text = excluded.value_text, value_media = excluded.value_media, updated_at = now()`;
 }

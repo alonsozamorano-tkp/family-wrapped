@@ -16,7 +16,7 @@ export interface NewRound {
 export async function create(r: NewRound): Promise<GameRound> {
   const [row] = await db()<GameRound[]>`
     insert into game_rounds (kind, prompt, detail, choices, correct_choice, excluded_member_id, points, status, sort_order)
-    values (${r.kind}, ${r.prompt}, ${toJson(r.detail)}::jsonb, ${toJson(r.choices)}::jsonb,
+    values (${r.kind}, ${r.prompt}, ${toJson(r.detail)}::text::jsonb, ${toJson(r.choices)}::text::jsonb,
       ${r.correctChoice}, ${r.excludedMemberId}, ${r.points}, ${r.status ?? 'open'}, ${r.sortOrder ?? 0})
     returning *`;
   return row!;

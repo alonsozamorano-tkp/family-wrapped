@@ -18,6 +18,6 @@ export async function get<T>(key: string, maxAgeHours: number): Promise<T | null
 
 export async function set(key: string, data: unknown) {
   await db()`
-    insert into media_cache (key, data) values (${key}, ${toJson(data)}::jsonb)
+    insert into media_cache (key, data) values (${key}, ${toJson(data)}::text::jsonb)
     on conflict (key) do update set data = excluded.data, created_at = now()`;
 }

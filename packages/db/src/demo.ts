@@ -117,7 +117,7 @@ export async function createDemo(): Promise<DemoItem[]> {
     const q = async (prompt: string, kind: string, unit: string, choices: string[]) => {
       const [row] = await t<{ id: number }[]>`
         insert into profile_questions (prompt, kind, unit, choices, phase, sort_order, section, clue, in_party, is_demo)
-        values (${DEMO_PREFIX + prompt}, ${kind}, ${unit}, ${toJson(choices)}::jsonb, 'open', ${order++}, 'fun', '', true, true)
+        values (${DEMO_PREFIX + prompt}, ${kind}, ${unit}, ${toJson(choices)}::text::jsonb, 'open', ${order++}, 'fun', '', true, true)
         returning id`;
       return row!.id;
     };

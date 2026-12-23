@@ -21,7 +21,7 @@ export interface GameGuess {
 
 export async function create<S>(kind: string, state: S, points = 1): Promise<PartyGame<S>> {
   const [g] = await db()<PartyGame<S>[]>`
-    insert into party_games (kind, state, points) values (${kind}, ${toJson(state)}::jsonb, ${points}) returning *`;
+    insert into party_games (kind, state, points) values (${kind}, ${toJson(state)}::text::jsonb, ${points}) returning *`;
   return g!;
 }
 
@@ -35,7 +35,7 @@ export async function list(): Promise<PartyGame[]> {
 }
 
 export async function setState<S>(id: number, state: S) {
-  await db()`update party_games set state = ${toJson(state)}::jsonb where id = ${id}`;
+  await db()`update party_games set state = ${toJson(state)}::text::jsonb where id = ${id}`;
 }
 
 /** Termina el juego. Solo el primero que llega gana (si ya terminó, devuelve false). */

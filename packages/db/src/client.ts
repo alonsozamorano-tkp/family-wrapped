@@ -79,7 +79,7 @@ export async function closeDb() {
   }
 }
 
-/** Serializa a JSON para usar con `${toJson(x)}::jsonb`. */
+/** Serializa a JSON para usar con `${toJson(x)}::text::jsonb`. */
 export const toJson = (value: unknown) => JSON.stringify(value ?? null);
 
 /** Cliente aparte, de una sola conexión, para pruebas de diagnóstico (/api/health?deep). */

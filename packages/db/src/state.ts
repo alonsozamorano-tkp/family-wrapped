@@ -17,5 +17,5 @@ export async function setPartyAt(partyAt: string | null) {
 }
 
 export async function setScreen(screen: PartyScreen) {
-  await db()`update app_state set screen = ${toJson(screen)}::jsonb, updated_at = now() where id = 1`;
+  await db()`update app_state set screen = ${toJson(screen)}::text::jsonb, updated_at = now() where id = 1`;
 }
