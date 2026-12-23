@@ -5,6 +5,8 @@ import type { ScreenData } from '@fw/shared';
 import { JoinQr } from '@/components/JoinQr';
 import { PartyBackground } from '@/components/PartyBackground';
 import { ScreenRenderer } from '@/components/fiesta/Screens';
+import { ScreenBoundary } from '@/components/fiesta/ScreenBoundary';
+import { TvControls } from '@/components/fiesta/TvControls';
 import { api, useApi } from '@/lib/client';
 
 const AUTO_FINAL_SECONDS = 25;
@@ -45,7 +47,9 @@ export default function BigScreen() {
       {data ? (
         <>
           {/* La key reinicia las animaciones cada vez que cambia lo que hay en pantalla. */}
-          <ScreenRenderer key={screenKey} data={data} />
+          <ScreenBoundary resetKey={screenKey}>
+            <ScreenRenderer key={screenKey} data={data} />
+          </ScreenBoundary>
           {data.state.partyUnlocked && screen?.type !== 'lobby' && screen?.type !== 'final' && (
             <span className="fixed left-4 top-4 rounded-full bg-white/5 px-3 py-1 text-sm text-white/40">📱 {data.participants} conectados</span>
           )}
@@ -69,15 +73,7 @@ export default function BigScreen() {
       ) : (
         <div className="flex min-h-dvh items-center justify-center text-white/40">{error ?? 'Cargando…'}</div>
       )}
-      <button
-        onClick={() => {
-          if (document.fullscreenElement) void document.exitFullscreen();
-          else void document.documentElement.requestFullscreen();
-        }}
-        className="fixed bottom-3 right-3 z-50 rounded-full bg-white/5 px-3 py-1 text-xs text-white/30 hover:text-white"
-      >
-        ⛶ Pantalla completa
-      </button>
+      <TvControls screenKey={screenKey} onChanged={() => void reload()} />
       </div>
     </div>
   );
