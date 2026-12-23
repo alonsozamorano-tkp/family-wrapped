@@ -279,7 +279,8 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose: () 
 
 /** Tarjeta de arriba: una idea de momento que te falta (el 18, tu cumpleaños…). */
 export function IdeaCard({ ideas, onUse }: { ideas: TimelineIdea[]; onUse: (idea: TimelineIdea) => void }) {
-  const [i, setI] = useState(0);
+  // Cada vez que entras parte en una idea al azar
+  const [i, setI] = useState(() => Math.floor(Math.random() * 1000));
   const [hidden, setHidden] = useState(false);
   if (!ideas.length || hidden) return null;
   const idea = ideas[i % ideas.length]!;
