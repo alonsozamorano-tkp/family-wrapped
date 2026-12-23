@@ -227,7 +227,9 @@ export type PartyScreen =
   | { type: 'preparing' }
   | { type: 'game'; gameId: number }
   /** "Trofeo completado": muestra trofeos recién ganados. then = qué viene después en el modo automático */
-  | { type: 'trophy'; keys: string[]; then: 'next' | 'leaderboard' };
+  | { type: 'trophy'; keys: string[]; then: 'next' | 'leaderboard' }
+  /** Presentación inicial de la fiesta (diapositivas) */
+  | { type: 'intro'; slide: number };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -399,6 +401,7 @@ export type ScreenView =
   | { type: 'leaderboard'; rows: ScoreRow[] }
   | { type: 'game'; game: GameTvView }
   | { type: 'trophy'; list: AchievementView[] }
+  | { type: 'intro'; slide: number; photos: string[] }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {

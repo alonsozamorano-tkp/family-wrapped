@@ -1,5 +1,5 @@
 // Lógica de negocio del servidor que combina varias consultas.
-import { achievements, bets, categories, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { achievements, bets, categories, defaultPhotos, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { isTester, recordTestRound } from './testMode';
@@ -515,6 +515,11 @@ export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> 
       const g = await gameTv(screen.gameId);
       return g ? { type: 'game', game: g } : { type: 'missing', message: 'El juego ya no existe' };
     }
+    case 'intro': {
+      // Fotos de la familia (las que subió el admin) para decorar la presentación
+      const photos = await defaultPhotos.urls('family');
+      return { type: 'intro', slide: screen.slide, photos };
+    }
     case 'trophy': {
       const people = new Map((await members.listPublic()).map((p) => [p.id, toMember(p)]));
       return { type: 'trophy', list: await achievementViews(screen.keys, people) };
@@ -655,6 +660,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
       title = g.title;
       phoneGame = g.game;
     }
+  } else if (screen.type === 'intro') {
+    title = '¡Mira la pantalla! Empieza la fiesta';
   } else if (screen.type === 'lobby') {
     title = '¡Estás en la sala! Espera a que empiece 🎉';
   }

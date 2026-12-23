@@ -96,6 +96,8 @@ export default function PartyControl() {
         return `🎲 Juego #${s.gameId}`;
       case 'trophy':
         return '🏆 Trofeo completado';
+      case 'intro':
+        return `🎬 Presentación (${s.slide + 1})`;
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -225,6 +227,7 @@ export default function PartyControl() {
       <div className="flex flex-wrap gap-2">
         {quick({ type: 'welcome' }, '👋 Bienvenida')}
         {quick({ type: 'lobby' }, '🚪 Sala de espera')}
+        {quick({ type: 'intro', slide: 0 }, '🎬 Presentación')}
         {quick({ type: 'leaderboard' }, '🏅 Tabla de puntuaciones')}
         {quick({ type: 'family' }, '📊 Estadísticas familia')}
         <Button

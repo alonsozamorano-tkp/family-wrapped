@@ -18,6 +18,7 @@ import {
 import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
+import { IntroScreen } from './IntroScreen';
 import { TrophyScreen } from './TrophyScreen';
 import { JoinQr } from '../JoinQr';
 import { FinalShow } from './FinalShow';
@@ -75,6 +76,8 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       return null;
     case 'trophy':
       return <TrophyScreen list={view.list} />;
+    case 'intro':
+      return <IntroScreen slide={view.slide} photos={view.photos} />;
     case 'missing':
       return (
         <Stage>
@@ -96,7 +99,7 @@ function Welcome({ members }: { members: MemberPublic[] }) {
   const host = useHost();
   return (
     <Stage className="gap-10">
-      <h1 className="anim-pop bg-party bg-clip-text text-7xl font-black tracking-tight text-transparent md:text-9xl">{APP_NAME}</h1>
+      <h1 className="anim-pop fw-title max-w-[95vw] text-6xl font-black leading-tight tracking-tight md:text-8xl">{APP_NAME}</h1>
       <div className="flex max-w-6xl flex-wrap justify-center gap-5">
         {members.map((m, i) => (
           <div key={m.id} className="anim-rise flex flex-col items-center gap-2" style={delay(0.4 + i * 0.08)}>
@@ -105,9 +108,14 @@ function Welcome({ members }: { members: MemberPublic[] }) {
           </div>
         ))}
       </div>
-      <p className="anim-rise text-3xl text-white/70" style={delay(2)}>
-        Entra desde tu celular: <span className="font-black text-[#1ED760]">{host}</span>
-      </p>
+      <div className="anim-rise flex items-center gap-6" style={delay(2)}>
+        <JoinQr size={170} />
+        <p className="text-left text-3xl text-white/70">
+          Escanea el QR o entra a
+          <br />
+          <span className="font-black text-[#1ED760]">{host}</span>
+        </p>
+      </div>
     </Stage>
   );
 }

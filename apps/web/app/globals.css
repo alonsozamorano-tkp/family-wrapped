@@ -193,3 +193,23 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-party-bg::before, .fw-party-bg::after { animation: none; }
 }
+
+/* ───── Títulos con vida (tele) ───── */
+.fw-title {
+  background-image: linear-gradient(90deg, #1ED760, #CDF564, #FFFFFF, #F037A5, #1ED760);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: fwShine 7s linear infinite;
+  filter: drop-shadow(0 0 24px rgba(30, 215, 96, 0.35));
+}
+@keyframes fwTitleGlow {
+  0%, 100% { text-shadow: 0 0 18px rgba(30, 215, 96, 0.25); transform: translateY(0); }
+  50% { text-shadow: 0 0 34px rgba(205, 245, 100, 0.45); transform: translateY(-3px); }
+}
+/* Todos los títulos grandes de la tele respiran un poco */
+.fw-tv h1:not(.fw-title):not(.fw-gold) { animation: fwTitleGlow 3.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fw-title, .fw-tv h1 { animation: none !important; }
+}

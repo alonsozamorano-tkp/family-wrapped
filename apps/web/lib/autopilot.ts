@@ -4,6 +4,7 @@ import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
 import { gameAction, gameControl, listGames, startGame } from './games';
 import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
+import { INTRO_SLIDES } from './intro';
 import { getTest, startTest } from './testMode';
 
 /**
@@ -115,6 +116,10 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
     case 'trophy':
       return screen.then === 'leaderboard' ? 'Ver tabla de puntos' : 'Siguiente premio o juego';
+    case 'intro':
+      return screen.slide < INTRO_SLIDES - 1 ? `Siguiente diapositiva (${screen.slide + 2}/${INTRO_SLIDES})` : '¡Empezar los premios!';
+    case 'lobby':
+      return (await settings.get('auto_intro_done')) === '1' ? 'Siguiente premio o juego' : 'Empezar la presentación';
     case 'round': {
       const r = await game.get(screen.roundId);
       if (!r) return 'Siguiente';
@@ -186,9 +191,15 @@ export async function advance() {
       if (action) return gameAction(screen.gameId, action.key);
       return afterGame();
     }
+    case 'intro':
+      if (screen.slide < INTRO_SLIDES - 1) return applyScreen({ type: 'intro', slide: screen.slide + 1 });
+      await settings.set('auto_intro_done', '1');
+      return nextItem();
     case 'final':
       throw new ApiError(400, 'La fiesta ya terminó');
     default:
+      // Antes del primer premio, la presentación (una vez por fiesta).
+      if ((await settings.get('auto_intro_done')) !== '1') return applyScreen({ type: 'intro', slide: 0 });
       return nextItem();
   }
 }
@@ -198,6 +209,7 @@ export async function startParty() {
   await state.setUnlocked(true);
   await scheduleNext();
   await setSinceGame(0);
+  await settings.set('auto_intro_done', '0');
   await applyScreen({ type: 'lobby' });
   // Si hay API key de Claude, el panel genera las sorpresas en segundo plano.
   const ai = await getAiSettings();
@@ -208,5 +220,6 @@ export async function startParty() {
 export async function startTestParty(memberIds: number[]) {
   if ((await state.get()).partyUnlocked) throw new ApiError(400, 'La fiesta ya está abierta para todos');
   await startTest(memberIds);
+  await settings.set('auto_intro_done', '0');
   await applyScreen({ type: 'lobby' });
 }

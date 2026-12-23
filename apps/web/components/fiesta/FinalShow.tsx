@@ -114,7 +114,7 @@ function Race({ rows, t }: { rows: FinalRow[]; t: number }) {
 
 // ───────────────────────── 2) Estilo Oscars ─────────────────────────
 
-function Confetti() {
+export function Confetti() {
   const pieces = useMemo(
     () =>
       Array.from({ length: 70 }, (_, i) => ({

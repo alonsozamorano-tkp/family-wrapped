@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ScreenData } from '@fw/shared';
+import { JoinQr } from '@/components/JoinQr';
 import { PartyBackground } from '@/components/PartyBackground';
 import { ScreenRenderer } from '@/components/fiesta/Screens';
 import { api, useApi } from '@/lib/client';
@@ -38,7 +39,7 @@ export default function BigScreen() {
   }, [isLastResult, screenKey]);
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-black">
+    <div className="fw-tv relative min-h-dvh overflow-hidden bg-black">
       <PartyBackground />
       <div className="relative z-10">
       {data ? (
@@ -47,6 +48,17 @@ export default function BigScreen() {
           <ScreenRenderer key={screenKey} data={data} />
           {data.state.partyUnlocked && screen?.type !== 'lobby' && screen?.type !== 'final' && (
             <span className="fixed left-4 top-4 rounded-full bg-white/5 px-3 py-1 text-sm text-white/40">📱 {data.participants} conectados</span>
+          )}
+          {/* QR chiquito para los que llegan tarde (no tapa el show final ni los trofeos) */}
+          {screen && !['welcome', 'lobby', 'final', 'trophy', 'intro'].includes(screen.type) && (
+            <div className="fixed bottom-4 left-4 z-30 flex items-center gap-3 rounded-[16px] bg-black/60 p-2 pr-4 backdrop-blur">
+              <JoinQr size={96} />
+              <span className="text-left text-sm font-bold leading-tight text-white/70">
+                ¿Llegaste tarde?
+                <br />
+                <span className="text-[#1ED760]">Escanea y entra</span>
+              </span>
+            </div>
           )}
           {left !== null && left > 0 && left <= 15 && (
             <div className="anim-rise fixed inset-x-0 bottom-6 z-40 mx-auto w-fit rounded-full bg-party px-8 py-3 text-2xl font-black text-black">
