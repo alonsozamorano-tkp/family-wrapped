@@ -51,7 +51,7 @@ async function deezer(kind: 'track' | 'artist', q: string): Promise<MediaItem[]>
         }
       : {
           kind, source: 'deezer' as const, id: String(d.id), title: clip(d.name, 140),
-          subtitle: d.nb_fan ? `${d.nb_fan.toLocaleString('es-CL')} fans` : '', year: null,
+          subtitle: '', year: null,
           image: safe(d.picture_medium), wide: safe(d.picture_xl), preview: null,
         },
   );
@@ -164,7 +164,8 @@ async function rawgSearch(params: URLSearchParams): Promise<MediaItem[]> {
 export async function searchMedia(kind: MediaKind, rawQuery: string): Promise<MediaItem[]> {
   const q = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 80);
   if (q.length < 2) return [];
-  const cacheKey = `${kind}:${q.toLowerCase()}`;
+  // v2: los artistas ya no traen "N fans" (así todas las tarjetas quedan iguales)
+  const cacheKey = `v2:${kind}:${q.toLowerCase()}`;
   const cached = asList(await mediaCache.get<unknown>(cacheKey, CACHE_HOURS));
   if (cached) return cached;
   let items: MediaItem[];

@@ -115,7 +115,7 @@ export async function nominate(input: NominateInput): Promise<number> {
       else {
         const [o] = await t<{ id: number }[]>`
           insert into options (category_id, label, description, image_url, created_by, external_id, media)
-          values (${input.categoryId}, ${input.target.label}, ${m.year ? String(m.year) : m.subtitle}, ${m.image},
+          values (${input.categoryId}, ${input.target.label}, ${m.year ? String(m.year) : m.kind === 'track' ? m.subtitle : ''}, ${m.image},
             ${input.memberId}, ${ext}, ${toJsonMedia(m)}::text::jsonb)
           on conflict (category_id, lower(label)) where member_id is null do update set external_id = coalesce(options.external_id, excluded.external_id)
           returning id`;
