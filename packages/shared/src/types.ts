@@ -771,6 +771,6 @@ export interface TimelineIdea {
   prompt: string;
   /** fecha sugerida (YYYY-MM-DD, del 2026) */
   date: string;
-  /** ejemplo para el nombre del momento */
+  /** título preliminar del momento ("Halloween de Alonso") */
   example: string;
 }

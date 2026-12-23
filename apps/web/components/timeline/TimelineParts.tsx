@@ -292,7 +292,7 @@ export function IdeaCard({ ideas, onUse }: { ideas: TimelineIdea[]; onUse: (idea
           <p className="text-lg font-black leading-tight">{idea.prompt}</p>
           <div className="mt-2.5 flex items-center gap-3">
             <Button size="sm" onClick={() => onUse(idea)}>
-              Contarlo
+              ¡Muéstranos qué hiciste! 📸
             </Button>
             {ideas.length > 1 && (
               <button type="button" className="text-xs font-bold text-white/70 underline" onClick={() => setI((x) => x + 1)}>

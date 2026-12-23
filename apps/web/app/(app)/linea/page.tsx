@@ -187,10 +187,9 @@ export default function TimelinePage() {
         <Sheet onClose={() => setPanel(null)}>
           {panel.kind === 'add' && (
             <>
-              <h2 className="mb-4 text-2xl font-black">{panel.idea ? `${panel.idea.emoji} ${panel.idea.prompt}` : 'Nuevo momento'}</h2>
+              <h2 className="mb-4 text-2xl font-black">{panel.idea ? `${panel.idea.emoji} ¡Muéstranos qué hiciste!` : 'Nuevo momento'}</h2>
               <EventForm
-                initial={panel.idea ? { title: '', date: panel.idea.date, photoUrl: '' } : undefined}
-                titlePlaceholder={panel.idea?.example}
+                initial={panel.idea ? { title: panel.idea.example, date: panel.idea.date, photoUrl: '' } : undefined}
                 onCancel={() => setPanel(null)}
                 onSave={async (v) => {
                   await api('/api/timeline', { body: v });

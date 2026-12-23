@@ -8,7 +8,7 @@ import { eventsFor, ideasFor } from '@/lib/timeline';
 export const GET = handler(async () => {
   const me = await requireMember();
   const events = await eventsFor(me.id);
-  return { events, ideas: await ideasFor(me.id, events) };
+  return { events, ideas: await ideasFor(me.id, me.name, events) };
 });
 
 /** Registrar un evento (nombre, fecha y foto). */
