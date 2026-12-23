@@ -116,7 +116,7 @@ if (catId) {
   await call('pantalla premio (admin)', `/admin/categorias/${catId}`, { cookie: A });
   await call('pantalla premio', `/c/${catId}`, { cookie: M });
   await call('ver premio (celular)', `/api/categories/${catId}`, { cookie: M, expect: is2xx });
-  const nom = await call('nominar', `/api/categories/${catId}/nominations`, { method: 'POST', body: { label: 'Pan amasado' }, cookie: M, expect: is2xx });
+  const nom = await call('nominar', `/api/categories/${catId}/nominations`, { method: 'POST', body: { label: 'Pan amasado', imageUrl: PHOTO('nom') }, cookie: M, expect: is2xx });
   const optionId = nom.json?.optionId;
   if (optionId) {
     await call('votar', `/api/categories/${catId}/votes`, { method: 'POST', body: { optionIds: [optionId] }, cookie: M });
