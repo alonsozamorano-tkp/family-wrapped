@@ -98,3 +98,21 @@ export async function uploadImage(path: string, data: Buffer, mime: string): Pro
 }
 
 export const IMAGE_LIMITS = { maxBytes: MAX_BYTES, mimes: MIMES };
+
+/** Borra archivos del bucket (de a 100). Devuelve cuántos se pudieron borrar. */
+export async function removeImages(paths: string[]): Promise<number> {
+  if (!paths.length) return 0;
+  const { url, key } = config();
+  let removed = 0;
+  for (let i = 0; i < paths.length; i += 100) {
+    const batch = paths.slice(i, i + 100);
+    const res = await fetch(`${url}/storage/v1/object/${BUCKET}`, {
+      method: 'DELETE',
+      headers: { ...authHeaders(key), 'content-type': 'application/json' },
+      body: JSON.stringify({ prefixes: batch }),
+    });
+    if (res.ok) removed += batch.length;
+    else console.error('[storage] no se pudieron borrar', batch.length, res.status, (await res.text()).slice(0, 200));
+  }
+  return removed;
+}

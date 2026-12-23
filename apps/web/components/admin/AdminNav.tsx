@@ -38,6 +38,7 @@ const GROUPS: { label: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: '/admin/fotos', label: 'Fotos de la app' },
       { href: '/admin/registro', label: 'Registro de errores' },
+      { href: '/admin/reiniciar', label: 'Reiniciar datos' },
     ],
   },
 ];
