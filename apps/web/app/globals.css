@@ -225,3 +225,15 @@ body {
 @keyframes fwHeartPop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
 .fw-heart-pop { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @media (prefers-reduced-motion: reduce) { .fw-bubble, .fw-heart-pop { animation: none; } }
+
+/* ───── Tarjetas del inicio: misma animación que Premios, cada una con su paleta ───── */
+/* Yo: verdes y lima */
+.fw-g5 { background-image: linear-gradient(135deg, #1ED760, #CDF564, #F5B531, #1ED760, #0B4D25, #1ED760); }
+/* Mis números: morado y rosado con un toque naranja */
+.fw-g6 { background-image: linear-gradient(110deg, #7B2FD0, #F037A5, #FF6437, #7B2FD0, #3D127A, #7B2FD0); }
+/* Nuestro 2026: atardecer (naranja, amarillo y lima) */
+.fw-g7 { background-image: linear-gradient(155deg, #FF6437, #F5B531, #CDF564, #FF6437, #E0365A, #FF6437); }
+/* Velocidades y desfases distintos para que no se muevan al mismo tiempo */
+.fw-speed-1 { animation-duration: 14s; animation-delay: -4s; }
+.fw-speed-2 { animation-duration: 17s; animation-delay: -9s; animation-direction: reverse; }
+.fw-speed-3 { animation-duration: 20s; animation-delay: -2s; }
