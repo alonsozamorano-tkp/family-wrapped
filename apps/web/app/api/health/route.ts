@@ -33,6 +33,8 @@ export async function GET(req: Request) {
       if (kind === 'publishable' || kind === 'anon') return `ERROR: es la clave pública (${kind}); usa la secreta (sb_secret_…)`;
       return 'formato desconocido: debería empezar con sb_secret_';
     })(),
+    TMDB_READ_TOKEN: process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY ? 'ok' : 'FALTA (sin búsqueda de películas y series)',
+    TWITCH_CLIENT_ID: process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET ? 'ok (IGDB)' : process.env.RAWG_API_KEY ? 'no, se usa RAWG' : 'FALTA (sin búsqueda de juegos)',
   };
   const network = await probeNetwork(process.env.DATABASE_URL);
   const started = Date.now();

@@ -2,21 +2,23 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { QUESTION_SECTION_INFO, type MemberPhotoItem, type ProfileData, type ProfileItem, type QuestionSection } from '@fw/shared';
+import { QUESTION_SECTION_INFO, type MediaItem, type MemberPhotoItem, type ProfileData, type ProfileItem, type QuestionSection } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { TitleLabel } from '@/components/CategoryCard';
 import { ImageUpload } from '@/components/ImageUpload';
+import { SongAnswer } from '@/components/MediaSearch';
 import { MusicForm } from '@/components/MusicForm';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { BackLink, Badge, Button, cn, ErrorBox, Input, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-type Draft = Record<number, { num: string; text: string }>;
+type Draft = Record<number, { num: string; text: string; media?: MediaItem | null }>;
 type Photos = { photos: MemberPhotoItem[]; max: number };
 
 const fromItem = (q: ProfileItem) => ({
   num: q.myAnswer?.valueNum != null ? String(q.myAnswer.valueNum) : '',
   text: q.myAnswer?.valueText ?? '',
+  media: q.myAnswer?.valueMedia ?? null,
 });
 
 function Block({ id, title, help, children }: { id?: string; title: string; help?: string; children: ReactNode }) {
@@ -54,13 +56,13 @@ export default function YoPage() {
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
-  const set = (id: number, patch: Partial<{ num: string; text: string }>) => {
+  const set = (id: number, patch: Partial<{ num: string; text: string; media: MediaItem | null }>) => {
     setMessage(null);
     setDraft((d) => ({ ...d, [id]: { ...(d[id] ?? { num: '', text: '' }), ...patch } }));
   };
   const editable = (q: ProfileItem) => !data.betsLocked && q.phase !== 'revealed';
   const changed = data.questions.filter(
-    (q) => q.section === 'basic' && editable(q) && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text),
+    (q) => q.section === 'basic' && editable(q) && (draft[q.id]?.num !== saved[q.id]?.num || draft[q.id]?.text !== saved[q.id]?.text || draft[q.id]?.media !== saved[q.id]?.media),
   );
 
   async function save() {
@@ -73,7 +75,7 @@ export default function YoPage() {
           answers: changed.map((q) => {
             const d = draft[q.id]!;
             const n = d.num.replace(/[^\d.,]/g, '').replace(',', '.');
-            return { questionId: q.id, valueNum: q.kind === 'number' && n !== '' ? Number(n) : null, valueText: q.kind === 'number' ? '' : d.text.trim() };
+            return { questionId: q.id, valueNum: q.kind === 'number' && n !== '' ? Number(n) : null, valueText: q.kind === 'number' ? '' : d.text.trim(), valueMedia: q.kind === 'song' ? d.media ?? null : null };
           }),
         },
       });
@@ -116,6 +118,7 @@ export default function YoPage() {
         )}
         {q.kind === 'text' && <Input disabled={!open} value={d.text} maxLength={200} onChange={(e) => set(q.id, { text: e.target.value })} placeholder="Tu respuesta" />}
         {q.kind === 'date' && <Input type="date" disabled={!open} value={d.text} onChange={(e) => set(q.id, { text: e.target.value })} className="max-w-48" />}
+        {q.kind === 'song' && <SongAnswer text={d.text} media={d.media ?? null} disabled={!open} onChange={(v) => set(q.id, v)} />}
         {q.kind === 'photo' && <ImageUpload value={d.text || null} disabled={!open} size={120} onChange={(url) => set(q.id, { text: url ?? '' })} />}
         {q.kind === 'choice' && (
           <div className="flex flex-wrap gap-2">

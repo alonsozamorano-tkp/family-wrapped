@@ -1,3 +1,5 @@
+import type { MediaItem, MediaKind } from './media';
+
 // ───────────────────────── Catálogos ─────────────────────────
 
 export const CATEGORY_MODES = ['vote', 'ranking', 'swipe', 'rating'] as const;
@@ -14,7 +16,7 @@ export const SECTION_INFO: Record<CategorySection, { label: string; emoji: strin
   family: { label: '¿Quién es más probable que…?', emoji: '🤔', help: 'Toda la familia es candidata: cada uno elige a una persona.' },
 };
 
-export const QUESTION_KINDS = ['number', 'text', 'choice', 'photo', 'date'] as const;
+export const QUESTION_KINDS = ['number', 'text', 'choice', 'photo', 'date', 'song'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export const QUESTION_PHASES = ['draft', 'open', 'closed', 'revealed'] as const;
 export type QuestionPhase = (typeof QUESTION_PHASES)[number];
@@ -25,6 +27,7 @@ export const QUESTION_KIND_INFO: Record<QuestionKind, { label: string; help: str
   choice: { label: 'Opciones', help: 'Elegir entre opciones que defines tú.' },
   photo: { label: 'Foto', help: 'Cada uno sube una foto. En la fiesta: muro de fotos y "¿de quién es?"' },
   date: { label: 'Fecha', help: 'Ej: cumpleaños. Se muestra como "14 de marzo".' },
+  song: { label: 'Canción', help: 'Se busca en Deezer: queda con carátula y en la fiesta suena un pedacito.' },
 };
 
 /** Secciones de "Yo del 2026". */
@@ -136,6 +139,8 @@ export interface Category {
   isDemo?: boolean;
   /** cuándo se reveló en la fiesta */
   revealedAt?: string | null;
+  /** nominaciones desde una búsqueda (películas, series, juegos…); null = nombre y foto */
+  mediaKind?: MediaKind | null;
 }
 
 export type CategoryInput = Omit<Category, 'id' | 'createdAt'>;
@@ -163,6 +168,8 @@ export interface OptionItem {
   createdBy: number | null;
   nominationCount: number;
   reasons: string[];
+  /** ficha de la API (película, serie, juego…) */
+  media?: MediaItem | null;
 }
 
 export interface VoteRow {
@@ -200,6 +207,8 @@ export interface MusicEntry {
   topGenre: string;
   note: string;
   updatedAt: string;
+  artistsMedia?: (MediaItem | null)[];
+  songsMedia?: (MediaItem | null)[];
 }
 
 export interface MusicEntryWithMember extends MusicEntry {
@@ -507,12 +516,14 @@ export interface ProfileAnswer {
   memberId: number;
   valueNum: number | null;
   valueText: string;
+  valueMedia?: MediaItem | null;
 }
 
 export interface QuestionRow {
   member: Member;
   valueNum: number | null;
   valueText: string;
+  valueMedia?: MediaItem | null;
   rank: number;
 }
 

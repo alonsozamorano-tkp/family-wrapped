@@ -10,6 +10,7 @@ import {
   type FinalAward,
   type FinalRow,
   type Participant,
+  type QuestionRow,
   type ResultRow,
   type RevealInfo,
   type ScreenData,
@@ -574,6 +575,8 @@ function QuestionResults({ view }: { view: QuestionView }) {
       </Stage>
     );
   }
+
+  if (q.kind === 'song') return <SongWall prompt={q.prompt} rows={view.rows} />;
 
   if (q.kind === 'photo') {
     const rows = view.rows.slice(0, 12);
@@ -1187,6 +1190,73 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
           </div>
         </div>
       )}
+    </Stage>
+  );
+}
+
+
+/**
+ * Tele: "¿Cuál fue tu canción del año?" — muro de carátulas. Cada 9 s se destaca una canción
+ * (grande, con su dueño) y suena su pedacito de 30 s de Deezer.
+ */
+function SongWall({ prompt, rows }: { prompt: string; rows: QuestionRow[] }) {
+  const list = rows.slice(0, 16);
+  const [i, setI] = useState(-1);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const first = setTimeout(() => setI(0), 2500);
+    const t = setInterval(() => setI((x) => (x + 1) % Math.max(1, list.length)), 9000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+      audio.current?.pause();
+    };
+  }, [list.length]);
+  const cur = i >= 0 ? list[i] : undefined;
+  useEffect(() => {
+    audio.current?.pause();
+    const url = cur?.valueMedia?.preview;
+    if (!url) return;
+    const a = new Audio(url);
+    a.volume = 0.8;
+    audio.current = a;
+    void a.play().catch(() => {});
+    return () => a.pause();
+  }, [cur]);
+
+  return (
+    <Stage className="justify-start gap-6 pt-8">
+      <h1 className="text-4xl font-black text-white/80">🎵 {prompt}</h1>
+      {cur && (
+        <div key={i} className="anim-pop flex items-center gap-8 rounded-3xl bg-white/[0.08] p-6 pr-10">
+          {cur.valueMedia?.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cur.valueMedia.wide ?? cur.valueMedia.image} alt="" className="h-56 w-56 rounded-2xl object-cover shadow-2xl" />
+          ) : (
+            <span className="flex h-56 w-56 items-center justify-center rounded-2xl bg-white/10 text-8xl">🎵</span>
+          )}
+          <div className="max-w-2xl text-left">
+            <p className="fw-title text-6xl font-black leading-tight">{cur.valueMedia?.title ?? cur.valueText}</p>
+            {cur.valueMedia?.subtitle && <p className="mt-2 text-3xl font-bold text-white/70">{cur.valueMedia.subtitle}</p>}
+            <p className="mt-6 flex items-center gap-3 text-3xl font-bold">
+              <Avatar emoji={cur.member.emoji} color={cur.member.color} photo={cur.member.photoUrl} size={56} /> {cur.member.name}
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="flex max-w-7xl flex-wrap justify-center gap-3">
+        {list.map((r, k) => (
+          <div key={r.member.id} className={cn('anim-flip transition-all duration-500', k === i ? 'scale-110 opacity-100' : 'opacity-50')} style={delay(0.2 + k * 0.15)}>
+            {r.valueMedia?.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={r.valueMedia.image} alt="" className="h-24 w-24 rounded-xl object-cover" />
+            ) : (
+              <span className="flex h-24 w-24 items-center justify-center rounded-xl bg-white/10 p-2 text-center text-xs font-bold">{r.valueText}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="text-sm text-white/35">Música de Deezer</p>
     </Stage>
   );
 }

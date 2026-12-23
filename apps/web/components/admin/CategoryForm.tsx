@@ -140,6 +140,22 @@ export function CategoryForm({
             <option value="text">Cosas que nomina la familia (texto, con foto opcional)</option>
           </Select>
         </Field>
+        {v.optionKind === 'text' && (
+          <Field label="Cómo se nomina" hint="Con búsqueda, la familia elige de un catálogo oficial (con imagen) y no se repiten.">
+            <Select
+              disabled={family}
+              value={v.mediaKind ?? ''}
+              onChange={(e) => setV((x) => ({ ...x, mediaKind: (e.target.value || null) as CategoryInput['mediaKind'] }))}
+            >
+              <option value="">Nombre y foto</option>
+              <option value="movie">Buscar películas (TMDB)</option>
+              <option value="tv">Buscar series (TMDB)</option>
+              <option value="game">Buscar videojuegos (IGDB)</option>
+              <option value="track">Buscar canciones (Deezer)</option>
+              <option value="artist">Buscar artistas (Deezer)</option>
+            </Select>
+          </Field>
+        )}
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">

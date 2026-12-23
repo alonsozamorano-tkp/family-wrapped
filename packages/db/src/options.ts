@@ -1,9 +1,9 @@
-import { UserError, type OptionItem } from '@fw/shared';
+import { UserError, toJsonMedia, type MediaItem, type OptionItem } from '@fw/shared';
 import { db, transaction } from './client';
 
 export async function list(categoryId: number): Promise<OptionItem[]> {
   return db()<OptionItem[]>`
-    select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url,
+    select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url, o.media,
       o.member_id, m.emoji as member_emoji, m.color as member_color, member_photo(m.id, o.id::text) as member_photo, o.created_by,
       (select count(*)::int from nominations n where n.option_id = o.id) as nomination_count,
       coalesce((select json_agg(n.reason order by n.created_at) from nominations n
@@ -17,7 +17,7 @@ export async function list(categoryId: number): Promise<OptionItem[]> {
 /** Todas las opciones de todas las categorías (para calcular la tabla de puntajes de una vez). */
 export async function listAll(): Promise<OptionItem[]> {
   return db()<OptionItem[]>`
-    select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url,
+    select o.id, o.category_id, coalesce(m.name, o.label) as label, o.description, o.image_url, o.media,
       o.member_id, m.emoji as member_emoji, m.color as member_color, member_photo(m.id, o.id::text) as member_photo, o.created_by,
       (select count(*)::int from nominations n where n.option_id = o.id) as nomination_count,
       coalesce((select json_agg(n.reason order by n.created_at) from nominations n
@@ -87,7 +87,10 @@ export async function remove(optionId: number) {
 export interface NominateInput {
   categoryId: number;
   memberId: number;
-  target: { kind: 'member'; memberId: number; name: string } | { kind: 'text'; label: string; description: string; imageUrl: string | null };
+  target:
+    | { kind: 'member'; memberId: number; name: string }
+    | { kind: 'text'; label: string; description: string; imageUrl: string | null }
+    | { kind: 'media'; media: MediaItem; label: string };
   reason: string;
 }
 
@@ -102,6 +105,22 @@ export async function nominate(input: NominateInput): Promise<number> {
         on conflict (category_id, member_id) do update set label = excluded.label
         returning id`;
       optionId = o!.id;
+    } else if (input.target.kind === 'media') {
+      // Misma ficha externa (mismo id en TMDB/IGDB/Deezer) = misma opción: se suma la nominación.
+      const m = input.target.media;
+      const ext = `${m.source}:${m.kind}:${m.id}`;
+      const [existing] = await t<{ id: number }[]>`
+        select id from options where category_id = ${input.categoryId} and external_id = ${ext}`;
+      if (existing) optionId = existing.id;
+      else {
+        const [o] = await t<{ id: number }[]>`
+          insert into options (category_id, label, description, image_url, created_by, external_id, media)
+          values (${input.categoryId}, ${input.target.label}, ${m.year ? String(m.year) : m.subtitle}, ${m.image},
+            ${input.memberId}, ${ext}, ${toJsonMedia(m)}::jsonb)
+          on conflict (category_id, lower(label)) where member_id is null do update set external_id = coalesce(options.external_id, excluded.external_id)
+          returning id`;
+        optionId = o!.id;
+      }
     } else {
       // Mismo nombre (sin importar mayúsculas ni espacios) = misma opción: se suma la nominación.
       const [existing] = await t<{ id: number }[]>`

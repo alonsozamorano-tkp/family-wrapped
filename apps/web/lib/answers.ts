@@ -1,8 +1,8 @@
 import { profile, state } from '@fw/db';
-import { isOwnImageUrl } from '@fw/shared';
+import { isOwnImageUrl, mediaLabel, type MediaItem } from '@fw/shared';
 import { ApiError } from './api';
 
-type AnswerIn = { questionId: number; valueNum: number | null; valueText: string };
+type AnswerIn = { questionId: number; valueNum: number | null; valueText: string; valueMedia?: MediaItem | null };
 
 /**
  * Valida y guarda respuestas de "Mi año en datos".
@@ -20,6 +20,9 @@ export async function saveAnswers(memberId: number, answers: AnswerIn[], opts: {
     if (q.kind === 'date' && a.valueText && !/^\d{4}-\d{2}-\d{2}$/.test(a.valueText)) {
       throw new ApiError(400, `Fecha inválida en "${q.prompt}"`);
     }
+    if (a.valueMedia && (q.kind !== 'song' || a.valueMedia.kind !== 'track')) {
+      throw new ApiError(400, `Respuesta inválida en "${q.prompt}"`);
+    }
     if (q.kind === 'photo' && a.valueText && !isOwnImageUrl(a.valueText)) {
       throw new ApiError(400, `Foto inválida en "${q.prompt}"`);
     }
@@ -29,7 +32,8 @@ export async function saveAnswers(memberId: number, answers: AnswerIn[], opts: {
     await profile.saveAnswer(memberId, {
       questionId: q.id,
       valueNum: q.kind === 'number' ? a.valueNum : null,
-      valueText: q.kind === 'number' ? '' : a.valueText,
+      valueText: q.kind === 'number' ? '' : q.kind === 'song' && a.valueMedia ? mediaLabel(a.valueMedia) : a.valueText,
+      valueMedia: q.kind === 'song' ? a.valueMedia ?? null : null,
     });
   }
 }

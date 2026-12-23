@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { Category, OptionItem } from '@fw/shared';
+import { MEDIA_KIND_INFO, type Category, type MediaItem, type OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { OptionVisual } from './Avatar';
 import { ImageUpload } from './ImageUpload';
+import { MediaCredit, MediaSearch } from './MediaSearch';
 import { Button, Field, Input, Notice } from './ui';
 
 /** Botón "+" flotante (abajo a la derecha) que abre el formulario para nominar. */
@@ -59,6 +60,20 @@ export function NominateSheet({
     }
   }
 
+  async function nominateMedia(media: MediaItem) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await api<{ existed: boolean }>(`/api/categories/${category.id}/nominations`, { body: { media } });
+      onChange();
+      setMessage({ text: r.existed ? `“${media.title}” ya estaba nominado: se sumó tu nominación.` : `¡Nominaste “${media.title}”!`, ok: true });
+    } catch (e) {
+      setMessage({ text: (e as Error).message, ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(optionId: number) {
     setBusy(true);
     try {
@@ -78,6 +93,13 @@ export function NominateSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="mb-4 text-2xl font-black">Nominar</h2>
+        {category.mediaKind ? (
+          <div className={busy ? 'pointer-events-none space-y-3 opacity-60' : 'space-y-3'}>
+            <MediaSearch kind={category.mediaKind} onPick={nominateMedia} autoFocus placeholder={MEDIA_KIND_INFO[category.mediaKind].placeholder} />
+            <p className="text-xs text-white/45">Toca una para nominarla. Puedes nominar varias; si alguien ya nominó la misma, se suma tu nominación.</p>
+            <MediaCredit kind={category.mediaKind} source={options.find((o) => o.media)?.media?.source} />
+          </div>
+        ) : (
         <div className="space-y-4">
           <Field label="Nombre">
             <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Ej: El asado de Año Nuevo" autoFocus />
@@ -91,6 +113,7 @@ export function NominateSheet({
           </Button>
           <p className="text-xs text-white/45">Puedes nominar todas las cosas que quieras. Si alguien ya nominó lo mismo, se suma tu nominación.</p>
         </div>
+        )}
         {message && (
           <div className="mt-3">
             <Notice tone={message.ok ? 'green' : 'red'}>{message.text}</Notice>

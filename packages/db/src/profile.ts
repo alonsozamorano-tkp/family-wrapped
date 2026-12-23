@@ -1,4 +1,4 @@
-import type { AdminQuestion, ProfileAnswer, ProfileQuestion, ProfileQuestionInput, QuestionPhase } from '@fw/shared';
+import { toJsonMedia, type AdminQuestion, type MediaItem, type ProfileAnswer, type ProfileQuestion, type ProfileQuestionInput, type QuestionPhase } from '@fw/shared';
 import { db, toJson } from './client';
 
 // value_num es numeric en Postgres (llega como texto): lo convertimos con ::float8.
@@ -56,25 +56,25 @@ export async function removeQuestion(id: number) {
 
 export async function answersFor(questionId: number): Promise<ProfileAnswer[]> {
   return db()<ProfileAnswer[]>`
-    select question_id, member_id, value_num::float8 as value_num, value_text from profile_answers
+    select question_id, member_id, value_num::float8 as value_num, value_text, value_media from profile_answers
     where question_id = ${questionId} and (value_num is not null or value_text <> '')`;
 }
 
 export async function answersOfMember(memberId: number): Promise<ProfileAnswer[]> {
-  return db()<ProfileAnswer[]>`select question_id, member_id, value_num::float8 as value_num, value_text from profile_answers where member_id = ${memberId}`;
+  return db()<ProfileAnswer[]>`select question_id, member_id, value_num::float8 as value_num, value_text, value_media from profile_answers where member_id = ${memberId}`;
 }
 
 export async function allAnswers(): Promise<ProfileAnswer[]> {
   return db()<ProfileAnswer[]>`
-    select question_id, member_id, value_num::float8 as value_num, value_text from profile_answers where value_num is not null or value_text <> ''`;
+    select question_id, member_id, value_num::float8 as value_num, value_text, value_media from profile_answers where value_num is not null or value_text <> ''`;
 }
 
-export async function saveAnswer(memberId: number, a: { questionId: number; valueNum: number | null; valueText: string }) {
+export async function saveAnswer(memberId: number, a: { questionId: number; valueNum: number | null; valueText: string; valueMedia?: MediaItem | null }) {
   await db()`
-    insert into profile_answers (question_id, member_id, value_num, value_text, updated_at)
-    values (${a.questionId}, ${memberId}, ${a.valueNum}, ${a.valueText}, now())
+    insert into profile_answers (question_id, member_id, value_num, value_text, value_media, updated_at)
+    values (${a.questionId}, ${memberId}, ${a.valueNum}, ${a.valueText}, ${toJsonMedia(a.valueMedia)}::jsonb, now())
     on conflict (question_id, member_id) do update set
-      value_num = excluded.value_num, value_text = excluded.value_text, updated_at = now()`;
+      value_num = excluded.value_num, value_text = excluded.value_text, value_media = excluded.value_media, updated_at = now()`;
 }
 
 /** Cuántas respuestas con pista ("Adivina quién es") tiene cada integrante. */

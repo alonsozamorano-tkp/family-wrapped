@@ -5,11 +5,12 @@ import { POINTS, type ProfileData, type ProfileItem } from '@fw/shared';
 import { BetStrip, useBet } from '@/components/BetStrip';
 import { MemberBetGrid } from '@/components/MemberBetGrid';
 import { ImageUpload } from '@/components/ImageUpload';
+import { SongAnswer } from '@/components/MediaSearch';
 import { hasAnswer, NumberCard, type Answer } from '@/components/NumberCard';
 import { BackLink, Button, cn, ErrorBox, Input, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-const toAnswer = (q: ProfileItem): Answer => ({ num: q.myAnswer?.valueNum ?? null, text: q.myAnswer?.valueText ?? '' });
+const toAnswer = (q: ProfileItem): Answer => ({ num: q.myAnswer?.valueNum ?? null, text: q.myAnswer?.valueText ?? '', media: q.myAnswer?.valueMedia ?? null });
 
 /** Hoja para responder (o cambiar) una pregunta. */
 function AnswerSheet({
@@ -31,6 +32,7 @@ function AnswerSheet({
 }) {
   const [num, setNum] = useState(answer?.num != null ? String(answer.num) : '');
   const [text, setText] = useState(answer?.text ?? '');
+  const [media, setMedia] = useState(answer?.media ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = !data.betsLocked && q.phase !== 'revealed';
@@ -41,9 +43,9 @@ function AnswerSheet({
     setBusy(true);
     setError(null);
     const n = num.replace(/[^\d.,]/g, '').replace(',', '.');
-    const a: Answer = q.kind === 'number' ? { num: n !== '' ? Number(n) : null, text: '' } : { num: null, text: text.trim() };
+    const a: Answer = q.kind === 'number' ? { num: n !== '' ? Number(n) : null, text: '' } : { num: null, text: text.trim(), media: q.kind === 'song' ? media : null };
     try {
-      await api('/api/profile', { method: 'PUT', body: { answers: [{ questionId: q.id, valueNum: a.num, valueText: a.text }] } });
+      await api('/api/profile', { method: 'PUT', body: { answers: [{ questionId: q.id, valueNum: a.num, valueText: a.text, valueMedia: a.media ?? null }] } });
       onSaved(a);
       onClose();
     } catch (e) {
@@ -65,6 +67,17 @@ function AnswerSheet({
         )}
         {q.kind === 'text' && <Input autoFocus disabled={!open} value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Tu respuesta" />}
         {q.kind === 'date' && <Input type="date" disabled={!open} value={text} onChange={(e) => setText(e.target.value)} className="max-w-48" />}
+        {q.kind === 'song' && (
+          <SongAnswer
+            text={text}
+            media={media}
+            disabled={!open}
+            onChange={(v) => {
+              setText(v.text);
+              setMedia(v.media);
+            }}
+          />
+        )}
         {q.kind === 'photo' && <ImageUpload value={text || null} disabled={!open} size={140} onChange={(url) => setText(url ?? '')} />}
         {q.kind === 'choice' && (
           <div className="flex flex-wrap gap-2">

@@ -23,10 +23,11 @@ export async function listAll(): Promise<MusicEntryWithMember[]> {
 
 export async function upsert(memberId: number, e: Omit<MusicEntry, 'memberId' | 'updatedAt'>) {
   await db()`
-    insert into music_entries (member_id, minutes, top_artists, top_songs, top_genre, note, updated_at)
+    insert into music_entries (member_id, minutes, top_artists, top_songs, top_genre, note, artists_media, songs_media, updated_at)
     values (${memberId}, ${e.minutes}, ${toJson(e.topArtists)}::jsonb, ${toJson(e.topSongs)}::jsonb,
-      ${e.topGenre}, ${e.note}, now())
+      ${e.topGenre}, ${e.note}, ${toJson(e.artistsMedia ?? [])}::jsonb, ${toJson(e.songsMedia ?? [])}::jsonb, now())
     on conflict (member_id) do update set
       minutes = excluded.minutes, top_artists = excluded.top_artists, top_songs = excluded.top_songs,
-      top_genre = excluded.top_genre, note = excluded.note, updated_at = now()`;
+      top_genre = excluded.top_genre, note = excluded.note,
+      artists_media = excluded.artists_media, songs_media = excluded.songs_media, updated_at = now()`;
 }

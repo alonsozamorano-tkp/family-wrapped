@@ -10,6 +10,7 @@ import {
   QUESTION_SECTIONS,
   ROUND_STATUSES,
 } from './types';
+import { MEDIA_KINDS, mediaItemSchema } from './media';
 
 // Nota: evitamos `.default()` a propósito. En los PATCH un default rellenaría
 // campos que el admin no quiso tocar. Los valores por omisión se ponen en el servidor.
@@ -39,8 +40,9 @@ export const nominateSchema = z
     description: text(300).optional(),
     imageUrl: imageUrl.optional(),
     reason: text(280).optional(),
+    media: mediaItemSchema.optional(),
   })
-  .refine((v) => v.targetMemberId || (v.label && v.label.length > 0), 'Elige a alguien o escribe una opción');
+  .refine((v) => v.targetMemberId || v.media || (v.label && v.label.length > 0), 'Elige a alguien o escribe una opción');
 
 export const removeNominationSchema = z.object({ optionId: id });
 
@@ -64,6 +66,8 @@ export const musicSchema = z.object({
   topSongs: z.array(text(120)).max(5),
   topGenre: text(60),
   note: text(280),
+  artistsMedia: z.array(mediaItemSchema.nullable()).max(5).optional(),
+  songsMedia: z.array(mediaItemSchema.nullable()).max(5).optional(),
 });
 
 export const memberInputSchema = z.object({
@@ -91,6 +95,7 @@ export const categoryInputSchema = z.object({
   allowSelfVote: z.boolean(),
   allowComments: z.boolean(),
   sortOrder: z.number().int(),
+  mediaKind: z.enum(MEDIA_KINDS).nullable().optional(),
 });
 // La fase ya no se edita a mano (cambia sola con la fiesta).
 export const categoryPatchSchema = categoryInputSchema.omit({ phase: true }).partial();
@@ -167,6 +172,7 @@ export const profileAnswersSchema = z.object({
         questionId: id,
         valueNum: z.number().min(0).max(100000000).nullable(),
         valueText: text(300),
+        valueMedia: mediaItemSchema.nullable().optional(),
       }),
     )
     .max(100),

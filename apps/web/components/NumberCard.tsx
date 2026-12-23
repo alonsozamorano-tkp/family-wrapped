@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ProfileItem } from '@fw/shared';
+import type { MediaItem, ProfileItem } from '@fw/shared';
 import { BetTag } from './BetStrip';
 import { cn } from './ui';
 
@@ -27,7 +27,7 @@ function CountUp({ value }: { value: number }) {
   return <>{shown.toLocaleString('es-CL', { maximumFractionDigits: decimals, minimumFractionDigits: decimals })}</>;
 }
 
-export type Answer = { num: number | null; text: string };
+export type Answer = { num: number | null; text: string; media?: MediaItem | null };
 
 export const hasAnswer = (a: Answer | undefined) => !!a && (a.num !== null || a.text.trim() !== '');
 
@@ -57,6 +57,19 @@ export function NumberCard({ q, answer, bet = null, onOpen }: { q: ProfileItem; 
       value = <img src={a.text} alt="" className="h-20 w-full rounded-[12px] object-cover" />;
     } else if (q.kind === 'choice') {
       value = <span className="inline-flex rounded-[10px] bg-[#CDF564] px-2.5 py-1 text-sm font-black text-black">{a.text}</span>;
+    } else if (q.kind === 'song') {
+      value = (
+        <span className="flex items-center gap-2">
+          {a.media?.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={a.media.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+          )}
+          <span className="min-w-0">
+            <span className="fw-answer line-clamp-2 block text-base font-black leading-tight">{a.media?.title ?? a.text}</span>
+            {a.media?.subtitle && <span className="block truncate text-xs text-white/60">{a.media.subtitle}</span>}
+          </span>
+        </span>
+      );
     } else if (q.kind === 'date') {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.text);
       value = <span className="fw-answer text-xl font-black">{m ? `${Number(m[3])} de ${MONTHS[Number(m[2]) - 1]}` : a.text}</span>;

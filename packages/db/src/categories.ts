@@ -32,9 +32,9 @@ export async function get(id: number): Promise<Category | null> {
 export async function create(i: CategoryInput): Promise<Category> {
   const [c] = await db()<Category[]>`
     insert into categories (title, description, emoji, section, mode, phase, option_kind, members_can_nominate,
-      max_nominations, max_votes, allow_self_vote, allow_comments, sort_order)
+      max_nominations, max_votes, allow_self_vote, allow_comments, sort_order, media_kind)
     values (${i.title}, ${i.description}, ${i.emoji}, ${i.section}, ${i.mode}, ${i.phase}, ${i.optionKind}, ${i.membersCanNominate},
-      ${i.maxNominations}, ${i.maxVotes}, ${i.allowSelfVote}, ${i.allowComments}, ${i.sortOrder})
+      ${i.maxNominations}, ${i.maxVotes}, ${i.allowSelfVote}, ${i.allowComments}, ${i.sortOrder}, ${i.mediaKind ?? null})
     returning *`;
   return c!;
 }
@@ -48,7 +48,7 @@ export async function update(id: number, patch: Partial<CategoryInput>): Promise
       title = ${i.title}, description = ${i.description}, emoji = ${i.emoji}, section = ${i.section}, mode = ${i.mode},
       phase = ${i.phase}, option_kind = ${i.optionKind}, members_can_nominate = ${i.membersCanNominate},
       max_nominations = ${i.maxNominations}, max_votes = ${i.maxVotes}, allow_self_vote = ${i.allowSelfVote},
-      allow_comments = ${i.allowComments}, sort_order = ${i.sortOrder}
+      allow_comments = ${i.allowComments}, sort_order = ${i.sortOrder}, media_kind = ${i.mediaKind ?? null}
     where id = ${id}
     returning *`;
   return c ?? null;

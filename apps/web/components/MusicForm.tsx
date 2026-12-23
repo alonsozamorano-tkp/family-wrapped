@@ -1,11 +1,59 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { MusicEntry } from '@fw/shared';
+import type { MediaItem, MediaKind, MusicEntry } from '@fw/shared';
+import { MediaCredit, MediaSearch, MediaThumb, PreviewButton } from '@/components/MediaSearch';
 import { Button, ErrorBox, Field, Input, Loading, Notice, Textarea } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-const five = (list: string[] = []) => Array.from({ length: 5 }, (_, i) => list[i] ?? '');
+type Slot = { text: string; media: MediaItem | null };
+const five = (list: string[] = [], media: (MediaItem | null)[] = []): Slot[] =>
+  Array.from({ length: 5 }, (_, i) => ({ text: list[i] ?? '', media: media[i] ?? null }));
+
+/** Un puesto del top 5: se busca en Deezer (o se escribe a mano si no aparece). */
+function SlotInput({ n, kind, slot, onChange }: { n: number; kind: MediaKind; slot: Slot; onChange: (s: Slot) => void }) {
+  const [editing, setEditing] = useState(false);
+  const empty = !slot.text && !slot.media;
+  return (
+    <div className="flex items-start gap-2">
+      <span className="mt-3 w-5 text-right font-black text-white/40">{n}</span>
+      <div className="min-w-0 flex-1">
+        {!empty && !editing ? (
+          <div className="flex items-center gap-3 rounded-[14px] bg-white/5 p-2">
+            {slot.media ? <MediaThumb item={slot.media} size={44} /> : <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/10">🎵</span>}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold">{slot.media?.title ?? slot.text}</span>
+              {slot.media?.subtitle && kind === 'track' && <span className="block truncate text-sm text-white/55">{slot.media.subtitle}</span>}
+              {!slot.media && <span className="block text-xs text-white/40">Escrito a mano · toca Cambiar para buscarlo</span>}
+            </span>
+            {slot.media?.preview && <PreviewButton url={slot.media.preview} />}
+            <button type="button" className="px-1 text-xs font-bold text-white/55 underline" onClick={() => setEditing(true)}>
+              Cambiar
+            </button>
+            <button type="button" aria-label="Quitar" className="px-1 text-lg text-white/40" onClick={() => onChange({ text: '', media: null })}>
+              ×
+            </button>
+          </div>
+        ) : (
+          <MediaSearch
+            kind={kind}
+            compact
+            initialQuery={editing ? slot.text : ''}
+            placeholder={n === 1 ? (kind === 'track' ? 'Busca tu canción #1' : 'Busca tu artista #1') : kind === 'track' ? 'Busca una canción' : 'Busca un artista'}
+            onPick={(m) => {
+              onChange({ text: (kind === 'track' ? `${m.title} – ${m.subtitle}` : m.title).slice(0, kind === 'track' ? 120 : 80), media: m });
+              setEditing(false);
+            }}
+            onManual={(text) => {
+              onChange({ text: text.slice(0, kind === 'track' ? 120 : 80), media: null });
+              setEditing(false);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Formulario de "Mi año en música" (va dentro de "Yo"). */
 export function MusicForm() {
@@ -22,8 +70,8 @@ export function MusicForm() {
     const e = data?.entry;
     if (!e) return;
     setMinutes(e.minutes != null ? String(e.minutes) : '');
-    setArtists(five(e.topArtists));
-    setSongs(five(e.topSongs));
+    setArtists(five(e.topArtists, e.artistsMedia));
+    setSongs(five(e.topSongs, e.songsMedia));
     setGenre(e.topGenre);
     setNote(e.note);
   }, [data]);
@@ -36,8 +84,10 @@ export function MusicForm() {
         method: 'PUT',
         body: {
           minutes: minutes.trim() ? Number(minutes.replace(/\D/g, '')) : null,
-          topArtists: artists.map((a) => a.trim()).filter(Boolean),
-          topSongs: songs.map((s) => s.trim()).filter(Boolean),
+          topArtists: artists.map((a) => a.text.trim()),
+          artistsMedia: artists.map((a) => (a.text.trim() ? a.media : null)),
+          topSongs: songs.map((s) => s.text.trim()),
+          songsMedia: songs.map((s) => (s.text.trim() ? s.media : null)),
           topGenre: genre.trim(),
           note: note.trim(),
         },
@@ -53,17 +103,9 @@ export function MusicForm() {
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
-  const listInputs = (values: string[], set: (v: string[]) => void, placeholder: string) =>
+  const listInputs = (values: Slot[], set: (v: Slot[]) => void, kind: MediaKind) =>
     values.map((v, i) => (
-      <div key={i} className="flex items-center gap-2">
-        <span className="w-5 text-right font-black text-white/40">{i + 1}</span>
-        <Input
-          value={v}
-          maxLength={120}
-          placeholder={i === 0 ? placeholder : ''}
-          onChange={(e) => set(values.map((x, j) => (j === i ? e.target.value : x)))}
-        />
-      </div>
+      <SlotInput key={i} n={i + 1} kind={kind} slot={v} onChange={(nv) => set(values.map((x, j) => (j === i ? nv : x)))} />
     ));
 
   return (
@@ -79,12 +121,13 @@ export function MusicForm() {
 
       <div className="space-y-2">
         <p className="text-sm font-semibold text-white/80">Top 5 artistas</p>
-        {listInputs(artists, setArtists, 'Tu artista #1')}
+        {listInputs(artists, setArtists, 'artist')}
       </div>
 
       <div className="space-y-2">
         <p className="text-sm font-semibold text-white/80">Top 5 canciones</p>
-        {listInputs(songs, setSongs, 'Canción – Artista')}
+        {listInputs(songs, setSongs, 'track')}
+        <MediaCredit kind="track" />
       </div>
 
       <Field label="Género principal">

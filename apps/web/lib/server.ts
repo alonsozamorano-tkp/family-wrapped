@@ -62,6 +62,7 @@ export function normalizeCategory<T extends Partial<CategoryInput>>(input: T, cu
   const out: T = section === 'family' ? { ...input, optionKind: 'member', mode: 'vote', maxVotes: 1 } : { ...input };
   const kind = out.optionKind ?? current?.optionKind;
   if (kind) out.membersCanNominate = kind === 'text';
+  if (kind === 'member') out.mediaKind = null;
   if (out.phase !== undefined && out.phase !== 'revealed') out.phase = 'voting';
   return out;
 }
@@ -102,7 +103,7 @@ function revealFor(
 function questionRowsFrom(question: ProfileQuestion, answers: ProfileAnswer[], people: Map<number, Member>): QuestionRow[] {
   const rows = answers
     .filter((a) => people.has(a.memberId))
-    .map((a) => ({ member: people.get(a.memberId)!, valueNum: a.valueNum, valueText: a.valueText, rank: 0 }));
+    .map((a) => ({ member: people.get(a.memberId)!, valueNum: a.valueNum, valueText: a.valueText, valueMedia: a.valueMedia ?? null, rank: 0 }));
   if (question.kind === 'number') {
     const withNum = rows.filter((r) => r.valueNum !== null).sort((a, b) => b.valueNum! - a.valueNum! || a.member.name.localeCompare(b.member.name));
     withNum.forEach((r, i) => {

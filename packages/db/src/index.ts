@@ -23,4 +23,5 @@ export type { DefaultPhotoKind } from './defaultPhotos';
 export * as demo from './demo';
 export * as achievements from './achievements';
 export * as timeline from './timeline';
+export * as mediaCache from './mediaCache';
 export type { TimelineComment, TimelineRow } from './timeline';
