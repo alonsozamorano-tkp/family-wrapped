@@ -130,7 +130,6 @@ export function BetButton({
       onClick={() => onBet(option.id)}
       className="inline-flex shrink-0 items-center gap-1 rounded-[10px] border-2 border-[#F037A5]/70 px-3 py-1.5 text-xs font-extrabold text-[#F037A5] transition active:scale-95 disabled:opacity-40"
     >
-      <TicketIcon />
       {small ? 'Apostar' : `Apostar a que gana ${option.label}`}
     </button>
   );
