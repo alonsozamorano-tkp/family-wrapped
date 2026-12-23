@@ -27,7 +27,7 @@ function CompletionBar({ value }: { value: number }) {
         />
       </div>
       <p className="mt-2 text-xs text-white/50">
-        {pct >= 100 ? '¡Completaste todo! Solo queda esperar la fiesta.' : 'Votos, tu perfil, tu música y una foto.'}
+        {pct >= 100 ? '¡Completaste todo! Solo queda esperar la fiesta.' : 'Votar, apostar y completar tus datos.'}
       </p>
     </div>
   );

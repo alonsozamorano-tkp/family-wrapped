@@ -311,6 +311,35 @@ describe('fotos de la app y caché de búsquedas', () => {
   });
 });
 
+describe('progreso (votar, apostar y datos)', () => {
+  test('votar y apostar suben el progreso; nominar no', async () => {
+    const c = await categories.create(category());
+    await options.addText(c.id, { label: 'Uno' });
+    const [o] = await options.list(c.id);
+    const start = await members.completion(m2);
+    await options.nominate({ categoryId: c.id, memberId: m2, target: { kind: 'text', label: 'Otra cosa', description: '', imageUrl: null }, reason: '' });
+    const afterNominate = await members.completion(m2);
+    await votes.replaceMine(c.id, m2, [{ optionId: o!.id, value: 1 }]);
+    const afterVote = await members.completion(m2);
+    await bets.place(m2, 'category', c.id, o!.id);
+    const afterBet = await members.completion(m2);
+    assert.ok(afterNominate <= start, 'nominar no debía subir el progreso');
+    assert.ok(afterVote > afterNominate, 'votar debía subir el progreso');
+    assert.ok(afterBet > afterVote, 'apostar debía subir el progreso');
+    await categories.remove(c.id);
+  });
+
+  test('responder una pregunta sube el progreso; la música no', async () => {
+    const q = await profile.createQuestion(question({ kind: 'number', inParty: false }));
+    const start = await members.completion(m2);
+    await music.upsert(m2, { minutes: 10, topArtists: ['X'], topSongs: [], topGenre: '', note: '' });
+    assert.equal(await members.completion(m2), start, 'la música no debía cambiar el progreso');
+    await profile.saveAnswer(m2, { questionId: q.id, valueNum: 3, valueText: '' });
+    assert.ok((await members.completion(m2)) > start);
+    await profile.removeQuestion(q.id);
+  });
+});
+
 describe('reiniciar datos', () => {
   test('borra lo de prueba y mantiene integrantes, preguntas y los 4 premios con búsqueda', async () => {
     const c = await categories.create(category());
