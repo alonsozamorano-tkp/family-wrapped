@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CATEGORY_MODES, CATEGORY_SECTIONS, MODE_INFO, SECTION_INFO, type CategoryInput } from '@fw/shared';
+import { CATEGORY_MODES, MODE_INFO, type CategoryInput } from '@fw/shared';
 import { Button, cn, Field, Input, Notice, Select, Textarea, Toggle } from '../ui';
 
 export const EMPTY_CATEGORY: CategoryInput = {
@@ -53,33 +53,6 @@ export function CategoryForm({
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="mb-2 text-sm font-semibold text-white/80">Sección</p>
-        <div className="grid gap-2 md:grid-cols-2">
-          {CATEGORY_SECTIONS.map((sec) => (
-            <button
-              key={sec}
-              type="button"
-              onClick={() =>
-                setV((x) => ({
-                  ...x,
-                  section: sec,
-                  ...(sec === 'family'
-                    ? { optionKind: 'member', membersCanNominate: false, mode: 'vote', maxVotes: 1, allowSelfVote: true, emoji: x.emoji === '🏆' ? '🤔' : x.emoji }
-                    : {}),
-                }))
-              }
-              className={cn('rounded-xl p-3 text-left transition', v.section === sec ? 'fw-b-selected' : 'fw-b-secondary')}
-            >
-              <span className="block font-bold">
-                {SECTION_INFO[sec].emoji} {SECTION_INFO[sec].label}
-              </span>
-              <span className="block text-xs opacity-70">{SECTION_INFO[sec].help}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="grid gap-4 md:grid-cols-[100px_1fr]">
         <Field label="Emoji">
           <Input value={v.emoji} onChange={(e) => set('emoji', e.target.value)} className="text-center text-2xl" maxLength={16} />

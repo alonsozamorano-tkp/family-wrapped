@@ -61,10 +61,7 @@ export default function PremiosPage() {
   if (!data) return <Loading />;
 
   const awards = data.categories.filter((c) => c.section === 'awards');
-  const family = data.categories.filter((c) => c.section === 'family');
   const preParty = !data.partyUnlocked;
-  const familyOpen = preParty ? family.filter((c) => c.phase !== 'revealed') : [];
-  const familyDone = familyOpen.filter((c) => c.myVotes > 0).length;
 
   // Pre-fiesta: todo abierto. Post-fiesta: cerradas hasta que se revelan en la tele.
   const active = awards.filter((c) => c.phase !== 'revealed');
@@ -82,18 +79,6 @@ export default function PremiosPage() {
       <p className="text-sm text-white/60">
         Vota en cada categoría y apuesta quién gana.{preParty && bettable.length > 0 ? ` Apuestas: ${betsMade} de ${bettable.length}.` : ''}
       </p>
-
-      {family.length > 0 && (
-        <div className="mt-5">
-          <SectionCard
-            href="/mas-probable"
-            title="¿Quién es más probable que…?"
-            subtitle="Toda la familia es candidata"
-            progress={familyOpen.length ? { done: familyDone, total: familyOpen.length } : null}
-            gradient="fw-g0"
-          />
-        </div>
-      )}
 
       {open.length > 0 && (
         <Group title="Categorías">
@@ -125,7 +110,7 @@ export default function PremiosPage() {
         </Group>
       )}
 
-      {awards.length === 0 && family.length === 0 && (
+      {awards.length === 0 && (
         <p className="mt-10 text-center text-white/50">El admin todavía no abre ninguna categoría. ¡Vuelve pronto!</p>
       )}
     </main>

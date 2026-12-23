@@ -77,7 +77,7 @@ export default function CategoryPage() {
 
   return (
     <main className={nominable ? 'pb-24' : ''}>
-      <BackLink href={category.section === 'family' ? '/mas-probable' : '/premios'} />
+      <BackLink href="/premios" />
       <header className="mb-2 mt-4">
         <span className="-ml-1 flex">
           <TitleLabel size="lg">{category.title}</TitleLabel>
