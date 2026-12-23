@@ -1,4 +1,4 @@
-import { db } from './client';
+import { transaction } from './client';
 
 export interface ResetResult {
   categories: number;
@@ -22,8 +22,8 @@ export interface ResetResult {
  * Mantiene: integrantes, preguntas, juegos y ajustes.
  */
 export async function resetData(): Promise<ResetResult> {
-  return db().begin(async (t) => {
-    const count = async (q: Promise<unknown[]>) => (await q).length;
+  return transaction(async (t) => {
+    const count = async (q: PromiseLike<readonly unknown[]>) => (await q).length;
     const paths = (await t<{ path: string }[]>`select path from images where path is not null`).map((r) => r.path);
 
     const votes = await count(t`delete from votes returning 1`);
@@ -51,5 +51,5 @@ export async function resetData(): Promise<ResetResult> {
     await t`update members set completion = member_completion(id)`;
 
     return { categories, options, votes, nominations, bets, events, answers, photos, paths };
-  }) as Promise<ResetResult>;
+  });
 }
