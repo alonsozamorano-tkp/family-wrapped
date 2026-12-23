@@ -58,9 +58,20 @@ function Answers({ id }: { id: number }) {
   );
 }
 
-function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQuestionInput; submitLabel: string; onSubmit: (v: ProfileQuestionInput) => Promise<void> }) {
-  const [v, setV] = useState(initial);
-  const [choicesText, setChoicesText] = useState(initial.choices.join(', '));
+function QuestionEditor({
+  initial,
+  submitLabel,
+  onSubmit,
+  numbersOnly,
+}: {
+  initial: ProfileQuestionInput;
+  submitLabel: string;
+  onSubmit: (v: ProfileQuestionInput) => Promise<void>;
+  /** Mis números: siempre de número y nunca en la sección Yo */
+  numbersOnly?: boolean;
+}) {
+  const [v, setV] = useState(numbersOnly ? { ...initial, kind: 'number' as const, section: initial.section === 'basic' ? ('year' as const) : initial.section } : initial);
+  const [choicesText, setChoicesText] = useState(Array.isArray(initial.choices) ? initial.choices.join(', ') : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit() {
@@ -80,9 +91,9 @@ function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQu
         <Input value={v.prompt} onChange={(e) => setV({ ...v, prompt: e.target.value })} placeholder="¿A cuántas fiestas fuiste este año?" maxLength={200} />
       </Field>
       <div className="grid gap-3 md:grid-cols-4">
-        <Field label="Tipo" hint={QUESTION_KIND_INFO[v.kind].help}>
-          <Select value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as QuestionKind })}>
-            {QUESTION_KINDS.map((k) => (
+        <Field label="Tipo" hint={numbersOnly ? 'En Mis números todas las respuestas son números.' : QUESTION_KIND_INFO[v.kind].help}>
+          <Select value={v.kind} disabled={numbersOnly} onChange={(e) => setV({ ...v, kind: e.target.value as QuestionKind })}>
+            {(numbersOnly ? (['number'] as const) : QUESTION_KINDS).map((k) => (
               <option key={k} value={k}>
                 {QUESTION_KIND_INFO[k].label}
               </option>
@@ -104,7 +115,7 @@ function QuestionEditor({ initial, submitLabel, onSubmit }: { initial: ProfileQu
         </Field>
         <Field label="Sección" hint={QUESTION_SECTION_INFO[v.section].help}>
           <Select value={v.section} onChange={(e) => setV({ ...v, section: e.target.value as QuestionSection, inParty: e.target.value !== 'basic' })}>
-            {QUESTION_SECTIONS.map((s) => (
+            {QUESTION_SECTIONS.filter((s) => !numbersOnly || s !== 'basic').map((s) => (
               <option key={s} value={s}>
                 {QUESTION_SECTION_INFO[s].label}
               </option>
@@ -164,6 +175,7 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
           <QuestionEditor
             initial={{ ...EMPTY, sortOrder: data.length + 1, ...(scope === 'basic' ? { section: 'basic' as const, inParty: false, kind: 'text' as const } : {}) }}
             submitLabel="Crear pregunta"
+            numbersOnly={scope === 'numbers'}
             onSubmit={async (v) => {
               await api('/api/admin/questions', { body: v });
               setCreating(false);
@@ -199,6 +211,7 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
             {editing === q.id && (
               <QuestionEditor
                 initial={{ prompt: q.prompt, kind: q.kind, unit: q.unit, choices: q.choices, phase: q.phase, sortOrder: q.sortOrder, section: q.section, clue: q.clue, inParty: q.inParty }}
+                numbersOnly={scope === 'numbers'}
                 submitLabel="Guardar"
                 onSubmit={async (v) => {
                   await api(`/api/admin/questions/${q.id}`, { method: 'PATCH', body: v });

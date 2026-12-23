@@ -141,12 +141,16 @@ else {
 // CRUD pregunta (admin) + responder (integrante)
 const q = await call('crear pregunta', '/api/admin/questions', {
   method: 'POST', cookie: A, expect: (s, j) => is2xx(s) && j?.id,
-  body: { prompt: '¿Pregunta de humo?', kind: 'song', unit: '', choices: [], phase: 'open', sortOrder: 999, section: 'year', clue: '', inParty: true },
+  body: { prompt: '¿Pregunta de humo?', kind: 'number', unit: 'veces', choices: [], phase: 'open', sortOrder: 999, section: 'year', clue: '', inParty: true },
+});
+await call('Mis números solo acepta número', '/api/admin/questions', {
+  method: 'POST', cookie: A, expect: (s) => s === 400,
+  body: { prompt: '¿Texto?', kind: 'text', unit: '', choices: [], phase: 'open', sortOrder: 999, section: 'year', clue: '', inParty: true },
 });
 if (q.json?.id) {
   await call('editar pregunta', `/api/admin/questions/${q.json.id}`, { method: 'PATCH', cookie: A, body: { prompt: '¿Pregunta de humo 2?' } });
-  const song = { kind: 'track', source: 'deezer', id: '3135556', title: 'Harder', subtitle: 'Daft Punk', year: null, image: null, wide: null, preview: null };
-  await call('responder canción', '/api/profile', { method: 'PUT', cookie: M, body: { answers: [{ questionId: q.json.id, valueNum: null, valueText: 'Harder', valueMedia: song }] } });
+  await call('responder número', '/api/profile', { method: 'PUT', cookie: M, expect: is2xx, body: { answers: [{ questionId: q.json.id, valueNum: 12, valueText: '' }] } });
+  await call('editar a texto (no permitido)', `/api/admin/questions/${q.json.id}`, { method: 'PATCH', cookie: A, body: { kind: 'text' }, expect: (s) => s === 400 });
   await call('borrar pregunta', `/api/admin/questions/${q.json.id}`, { method: 'DELETE', cookie: A, expect: is2xx });
 }
 

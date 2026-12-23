@@ -61,7 +61,17 @@ function AnswerSheet({
         <h2 className="text-xl font-black leading-tight">{q.prompt}</h2>
         {q.kind === 'number' && (
           <div className="flex items-center gap-2">
-            <Input inputMode="decimal" autoFocus disabled={!open} value={num} onChange={(e) => setNum(e.target.value)} placeholder="Tu número" className="max-w-44 text-2xl font-black" />
+            <Input
+              inputMode="decimal"
+              pattern="[0-9]*[.,]?[0-9]*"
+              autoFocus
+              disabled={!open}
+              value={num}
+              // Solo números (con un decimal opcional): lo demás no se puede escribir
+              onChange={(e) => setNum(onlyNumber(e.target.value))}
+              placeholder="Tu número"
+              className="max-w-44 text-2xl font-black"
+            />
             {q.unit && <span className="text-white/60">{q.unit}</span>}
           </div>
         )}
@@ -121,6 +131,13 @@ function AnswerSheet({
       </div>
     </div>
   );
+}
+
+/** Deja solo dígitos y un separador decimal (coma o punto). */
+function onlyNumber(raw: string) {
+  const clean = raw.replace(/[^\d.,]/g, '');
+  const i = clean.search(/[.,]/);
+  return (i < 0 ? clean : clean.slice(0, i + 1) + clean.slice(i + 1).replace(/[.,]/g, '')).slice(0, 12);
 }
 
 export default function MyNumbersPage() {

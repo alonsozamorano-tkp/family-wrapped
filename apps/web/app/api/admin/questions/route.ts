@@ -1,6 +1,6 @@
 import { profile } from '@fw/db';
 import { questionInputSchema } from '@fw/shared';
-import { handler, readBody } from '@/lib/api';
+import { ApiError, handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 
 export const GET = handler(async () => {
@@ -10,5 +10,8 @@ export const GET = handler(async () => {
 
 export const POST = handler(async (req) => {
   await requireAdmin();
-  return profile.createQuestion({ ...(await readBody(req, questionInputSchema)), phase: 'open' });
+  const body = await readBody(req, questionInputSchema);
+  // "Mis números del 2026": solo preguntas de número.
+  if (body.section !== 'basic' && body.kind !== 'number') throw new ApiError(400, 'Las preguntas de Mis números solo pueden ser de número');
+  return profile.createQuestion({ ...body, phase: 'open' });
 });
