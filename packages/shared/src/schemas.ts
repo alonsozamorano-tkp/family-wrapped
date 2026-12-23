@@ -227,7 +227,10 @@ export const gameGuessSchema = z.object({ gameId: id, choice: id });
 // ── Línea del año ──
 export const timelineEventSchema = z.object({
   title: z.string().trim().min(1, 'Ponle un nombre al evento').max(80),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
+  date: z
+    .string()
+    .regex(/^2026-\d{2}-\d{2}$/, 'La fecha tiene que ser del 2026')
+    .refine((v) => !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && new Date(`${v}T12:00:00Z`).toISOString().startsWith(v), 'Fecha inválida'),
   photoUrl: imageUrl,
 });
 export const timelineCommentSchema = z.object({ text: z.string().trim().min(1, 'Escribe algo').max(280) });

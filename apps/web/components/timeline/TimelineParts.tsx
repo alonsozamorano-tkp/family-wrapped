@@ -5,9 +5,51 @@ import type { TimelineCommentItem, TimelineEvent } from '@fw/shared';
 import { api } from '@/lib/client';
 import { Avatar } from '../Avatar';
 import { ImageUpload } from '../ImageUpload';
-import { Button, cn, Field, Input, Notice } from '../ui';
+import { Button, cn, Field, Input, Notice, Select } from '../ui';
 
 export const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+/** Año fijo de la línea del tiempo. */
+export const TIMELINE_YEAR = 2026;
+const daysIn = (month: number) => new Date(Date.UTC(TIMELINE_YEAR, month, 0)).getUTCDate();
+
+/** Fecha del 2026: solo día y mes (el año queda fijo). */
+function DayMonthInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(value);
+  const month = m ? Number(m[1]) : 0;
+  const day = m ? Number(m[2]) : 0;
+  const emit = (d: number, mo: number) => {
+    if (!d || !mo) return onChange(d || mo ? `${TIMELINE_YEAR}-${String(mo || 0).padStart(2, '0')}-${String(d || 0).padStart(2, '0')}` : '');
+    const dd = Math.min(d, daysIn(mo));
+    onChange(`${TIMELINE_YEAR}-${String(mo).padStart(2, '0')}-${String(dd).padStart(2, '0')}`);
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <Select value={day || ''} onChange={(e) => emit(Number(e.target.value), month)} className="w-20" aria-label="Día">
+        <option value="">Día</option>
+        {Array.from({ length: month ? daysIn(month) : 31 }, (_, i) => (
+          <option key={i + 1} value={i + 1}>
+            {i + 1}
+          </option>
+        ))}
+      </Select>
+      <Select value={month || ''} onChange={(e) => emit(day, Number(e.target.value))} className="w-36" aria-label="Mes">
+        <option value="">Mes</option>
+        {MONTHS.map((name, i) => (
+          <option key={name} value={i + 1}>
+            {name}
+          </option>
+        ))}
+      </Select>
+      <span className="rounded-[12px] bg-white/5 px-3 py-2.5 font-extrabold text-white/70">{TIMELINE_YEAR}</span>
+    </div>
+  );
+}
+
+const validDate = (v: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  return !!m && Number(m[1]) === TIMELINE_YEAR && Number(m[2]) >= 1 && Number(m[3]) >= 1;
+};
 
 export function formatDay(date: string) {
   const [y, m, d] = date.split('-').map(Number);
@@ -40,38 +82,39 @@ export function TimelineCard({
   onOpen: () => void;
 }) {
   return (
-    <article className="overflow-hidden rounded-[22px] bg-[#121212]">
-      <button type="button" onClick={onOpen} className="block w-full text-left">
+    <article className="flex items-center gap-3 rounded-[18px] bg-[#121212] p-2 pr-2.5">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={e.photoUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
-        <div className="space-y-1 px-4 pt-3">
-          <span className="inline-flex rounded-lg bg-[#1ED760] px-2 py-0.5 text-[11px] font-extrabold text-black">{formatDay(e.date)}</span>
-          <p className="text-lg font-black leading-tight">{e.title}</p>
+        <img src={e.photoUrl} alt="" loading="lazy" className="h-[72px] w-[72px] shrink-0 rounded-[14px] object-cover" />
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="inline-flex rounded-md bg-[#1ED760] px-1.5 py-px text-[10px] font-extrabold text-black">{formatDay(e.date)}</span>
+          <span className="line-clamp-2 block font-black leading-tight">{e.title}</span>
           {e.author && (
-            <p className="flex items-center gap-1.5 text-xs text-white/55">
-              <Avatar emoji={e.author.emoji} color={e.author.color} photo={e.author.photoUrl} size={18} /> {e.author.name}
-            </p>
+            <span className="flex items-center gap-1 truncate text-[11px] text-white/50">
+              <Avatar emoji={e.author.emoji} color={e.author.color} photo={e.author.photoUrl} size={14} /> {e.author.name}
+            </span>
           )}
-        </div>
+        </span>
       </button>
-      <div className="flex items-center gap-2 px-3 py-3">
+      <div className="flex shrink-0 flex-col gap-1.5">
         <button
           type="button"
           onClick={onLike}
           className={cn(
-            'flex items-center gap-1.5 rounded-[12px] px-3 py-2 text-sm font-extrabold transition active:scale-90',
+            'flex min-w-14 items-center justify-center gap-1 rounded-[10px] px-2 py-1.5 text-xs font-extrabold transition active:scale-90',
             e.likedByMe ? 'bg-[#F037A5]/15 text-[#F037A5]' : 'bg-white/5 text-white/80',
           )}
           aria-label={e.likedByMe ? 'Quitar like' : 'Me gusta'}
         >
           <Heart filled={e.likedByMe} /> {e.likes}
         </button>
-        <button type="button" onClick={onComment} className="flex items-center gap-1.5 rounded-[12px] bg-white/5 px-3 py-2 text-sm font-extrabold text-white/80 active:scale-90">
+        <button
+          type="button"
+          onClick={onComment}
+          aria-label="Comentar"
+          className="flex min-w-14 items-center justify-center gap-1 rounded-[10px] bg-white/5 px-2 py-1.5 text-xs font-extrabold text-white/80 active:scale-90"
+        >
           <span aria-hidden>💬</span> {e.comments}
-        </button>
-        <span className="flex-1" />
-        <button type="button" onClick={onOpen} className="text-xs font-bold text-white/45">
-          Ver más
         </button>
       </div>
     </article>
@@ -91,7 +134,8 @@ export function EventForm({
   onDelete?: () => Promise<void>;
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [date, setDate] = useState(initial?.date ?? '');
+  // Si un evento antiguo quedó con otro año, lo pasamos al 2026 (mismo día y mes).
+  const [date, setDate] = useState(initial?.date ? `${TIMELINE_YEAR}${initial.date.slice(4)}` : '');
   const [photoUrl, setPhotoUrl] = useState(initial?.photoUrl ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,15 +154,17 @@ export function EventForm({
       <Field label="¿Qué pasó?">
         <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Ej: Nació la Antonia" autoFocus />
       </Field>
-      <Field label="Fecha">
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-52" />
-      </Field>
+      <div className="space-y-1.5">
+        <span className="text-sm font-semibold text-white/80">¿Cuándo fue?</span>
+        <DayMonthInput value={date} onChange={setDate} />
+        <p className="text-xs text-white/50">¿No te acuerdas del día exacto? Pon uno aproximado, no pasa nada.</p>
+      </div>
       <div className="space-y-1.5">
         <span className="text-sm font-semibold text-white/80">Foto</span>
         <ImageUpload value={photoUrl || null} onChange={(u) => setPhotoUrl(u ?? '')} size={120} />
       </div>
       {error && <Notice tone="red">{error}</Notice>}
-      <Button size="lg" className="w-full" disabled={busy || !title.trim() || !date || !photoUrl} onClick={save}>
+      <Button size="lg" className="w-full" disabled={busy || !title.trim() || !validDate(date) || !photoUrl} onClick={save}>
         {busy ? 'Guardando…' : initial ? 'Guardar cambios' : 'Agregar a la línea'}
       </Button>
       {onDelete && (

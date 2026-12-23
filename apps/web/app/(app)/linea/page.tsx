@@ -130,7 +130,7 @@ export default function TimelinePage() {
 
       <div className="space-y-8">
         {groups.map(([key, events]) => (
-          <section key={key} id={`m-${key}`} data-month={key} className="scroll-mt-4 space-y-3">
+          <section key={key} id={`m-${key}`} data-month={key} className="scroll-mt-4 space-y-2">
             <h2 className="sticky top-0 z-10 -mx-1 bg-black/85 px-1 py-2 text-xl font-black backdrop-blur">{monthLabel(key)}</h2>
             {events.map((e) => (
               <TimelineCard
