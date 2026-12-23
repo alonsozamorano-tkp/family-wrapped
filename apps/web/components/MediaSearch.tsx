@@ -259,10 +259,10 @@ function shuffle<T>(list: T[]): T[] {
 }
 
 /**
- * 9 recomendaciones del 2026 (las mejor valoradas en TMDB/IGDB, o el ranking de Deezer), al azar.
+ * 6 ideas del 2026 (las mejor valoradas en TMDB/IGDB, o el ranking de Deezer), al azar.
  * "Ver otras" baraja de nuevo sin volver a pedir nada al servidor. Lo ya nominado no aparece.
  */
-export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 9 }: { kind: MediaKind; onPick: (m: MediaItem) => void; excludeIds?: string[]; count?: number }) {
+export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 6 }: { kind: MediaKind; onPick: (m: MediaItem) => void; excludeIds?: string[]; count?: number }) {
   const [pool, setPool] = useState<MediaItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
@@ -287,7 +287,7 @@ export function MediaSuggestions({ kind, onPick, excludeIds = [], count = 9 }: {
   return (
     <div className="space-y-2 pt-1">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-extrabold text-white/80">{kind === 'track' || kind === 'artist' ? 'Lo más escuchado ahora' : 'Recomendados del 2026'}</p>
+        <p className="text-sm font-extrabold text-white/80">Algunas ideas</p>
         {pool && pool.length > count && (
           <button type="button" className="text-xs font-bold text-white/55 underline" onClick={() => setRound((r) => r + 1)}>
             Ver otras
