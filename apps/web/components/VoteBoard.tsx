@@ -124,11 +124,6 @@ export function VoteBoard({
               const allowed = canVoteFor(category, o, meId);
               return (
                 <CandidateCard key={o.id} option={o} badges={betBadge(o)}>
-                  {category.optionKind === 'text' && o.nominationCount > 0 && (
-                    <p className="text-[11px] font-semibold text-white/70">
-                      {o.nominationCount} {o.nominationCount === 1 ? 'nominación' : 'nominaciones'}
-                    </p>
-                  )}
                   {(open || betsOpen) && (
                     <div className="mt-auto flex gap-1.5">
                       {open && (
