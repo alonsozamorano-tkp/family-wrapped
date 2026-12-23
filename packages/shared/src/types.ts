@@ -325,6 +325,8 @@ export interface Recommendation {
   /** para votar/apostar: la categoría (se muestra con su tarjeta) */
   categoryId?: number;
   coverUrl?: string | null;
+  /** lo que falta en esa categoría (votar, apostar o ambas): una sola tarjeta con sus etiquetas */
+  actions?: ('vote' | 'bet')[];
 }
 
 export interface CategoryDetail {

@@ -28,8 +28,8 @@ function toItem(r: PendingRow): Recommendation {
 }
 
 /**
- * "Te recomendamos por hacer": un dato que falte del perfil + 2 categorías para votar, al azar.
- * Si no queda de alguno, se completa con apuestas. Se pide aparte para no demorar el inicio.
+ * "Te recomendamos por hacer": un dato que falte del perfil + 2 categorías, al azar.
+ * Cada categoría va en una sola tarjeta con lo que falte (votar, apostar o ambas). Se pide aparte para no demorar el inicio.
  */
 export const GET = handler(async (): Promise<{ items: Recommendation[] }> => {
   const me = await requireMember();
@@ -37,10 +37,31 @@ export const GET = handler(async (): Promise<{ items: Recommendation[] }> => {
   if (s.partyUnlocked) return { items: [] };
 
   const data = rows.filter((r) => r.kind === 'question' || r.kind === 'music' || r.kind === 'photo');
-  const votes = rows.filter((r) => r.kind === 'vote');
-  const bets = rows.filter((r) => r.kind === 'bet');
 
-  const chosen = [...pickRandom(data, 1), ...pickRandom(votes, 2)];
-  if (chosen.length < 3) chosen.push(...pickRandom(bets, 3 - chosen.length));
-  return { items: chosen.map(toItem) };
+  // Una tarjeta por categoría, con lo que falte en ella (votar, apostar o ambas)
+  const byCat = new Map<number, { row: PendingRow; vote: boolean; bet: boolean }>();
+  for (const r of rows) {
+    if (r.kind !== 'vote' && r.kind !== 'bet') continue;
+    const cur = byCat.get(r.id) ?? { row: r, vote: false, bet: false };
+    if (r.kind === 'vote') cur.vote = true;
+    else cur.bet = true;
+    if (!cur.row.cover && r.cover) cur.row = { ...cur.row, cover: r.cover };
+    byCat.set(r.id, cur);
+  }
+  const cats = [...byCat.values()];
+  // Primero las que falta votar; si no alcanzan, las que solo falta apostar
+  const pickedCats = [...pickRandom(cats.filter((c) => c.vote), 2)];
+  if (pickedCats.length < 2) pickedCats.push(...pickRandom(cats.filter((c) => !c.vote), 2 - pickedCats.length));
+  const chosenData = pickRandom(data, 1);
+  if (chosenData.length + pickedCats.length < 3) {
+    const left = cats.filter((c) => !pickedCats.includes(c));
+    pickedCats.push(...pickRandom(left, 3 - chosenData.length - pickedCats.length));
+  }
+
+  const catItems = pickedCats.map(({ row, vote, bet }): Recommendation => {
+    const actions = [...(vote ? (['vote'] as const) : []), ...(bet ? (['bet'] as const) : [])];
+    const subtitle = vote && bet ? 'Vota y apuesta quién gana' : vote ? 'Vota en esta categoría' : `Apuesta quién gana (+${POINTS.bet} puntos si aciertas)`;
+    return { kind: vote ? 'vote' : 'bet', title: row.title, subtitle, href: `/c/${row.id}`, categoryId: row.id, coverUrl: row.cover, actions };
+  });
+  return { items: [...chosenData.map(toItem), ...catItems] };
 });

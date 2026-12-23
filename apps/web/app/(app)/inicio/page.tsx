@@ -80,7 +80,15 @@ function RecommendationCard() {
                 title={r.title}
                 coverUrl={r.coverUrl ?? null}
                 gradientIndex={r.categoryId!}
-                topLeft={<Badge tone={r.kind === 'vote' ? 'amber' : 'red'}>{KIND_LABEL[r.kind]}</Badge>}
+                topLeft={
+                  <span className="flex flex-col items-start gap-1">
+                    {(r.actions ?? [r.kind as 'vote' | 'bet']).map((a) => (
+                      <Badge key={a} tone={a === 'vote' ? 'amber' : 'red'}>
+                        {KIND_LABEL[a]}
+                      </Badge>
+                    ))}
+                  </span>
+                }
               />
             ))}
           </div>

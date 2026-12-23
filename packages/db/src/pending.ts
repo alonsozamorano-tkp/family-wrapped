@@ -29,7 +29,7 @@ export async function forMember(memberId: number): Promise<PendingRow[]> {
     union all
     select 'photo', 0, '', '', null where not exists (select 1 from member_photos p where p.member_id = ${memberId})
     union all
-    select 'bet', c.id, c.title, '', null from categories c
+    select 'bet', c.id, c.title, '', category_cover(c.id) from categories c
     where c.phase <> 'revealed' and not c.is_demo
       and exists (select 1 from options o where o.category_id = c.id)
       and not exists (select 1 from bets b where b.member_id = ${memberId} and b.target_kind = 'category' and b.target_id = c.id)`;
