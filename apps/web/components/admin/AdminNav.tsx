@@ -5,23 +5,48 @@ import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { cn } from '../ui';
 
-const LINKS = [
-  { href: '/admin', label: 'Resumen' },
-  { href: '/admin/categorias', label: 'Categorías' },
-  { href: '/admin/integrantes', label: 'Integrantes' },
-  { href: '/admin/fotos', label: 'Fotos' },
-  { href: '/admin/datos', label: 'Yo y Mis números' },
-  { href: '/admin/musica', label: 'Música' },
-  { href: '/admin/juegos', label: 'Juegos' },
-  { href: '/admin/ia', label: '✨ Claude' },
-  { href: '/admin/fiesta', label: '🎉 Control fiesta' },
-  { href: '/admin/qr', label: 'QR' },
-  { href: '/admin/registro', label: 'Registro' },
+/** Secciones del admin, en el orden en que se usan: preparar → integrantes → juegos → fiesta → general. */
+const GROUPS: { label: string; links: { href: string; label: string }[] }[] = [
+  { label: 'Inicio', links: [{ href: '/admin', label: 'Resumen' }] },
+  {
+    label: 'Preguntas',
+    links: [
+      { href: '/admin/categorias', label: 'Premios' },
+      { href: '/admin/yo', label: 'Yo' },
+      { href: '/admin/numeros', label: 'Mis números' },
+      { href: '/admin/musica', label: 'Música' },
+    ],
+  },
+  { label: 'Integrantes', links: [{ href: '/admin/integrantes', label: 'Integrantes' }] },
+  {
+    label: 'Juegos',
+    links: [
+      { href: '/admin/juegos', label: 'Juegos y trofeos' },
+      { href: '/admin/ia', label: 'Sorpresas de Claude' },
+    ],
+  },
+  {
+    label: 'Fiesta',
+    links: [
+      { href: '/admin/fiesta', label: 'Control fiesta' },
+      { href: '/admin/qr', label: 'QR' },
+    ],
+  },
+  {
+    label: 'General',
+    links: [
+      { href: '/admin/fotos', label: 'Fotos de la app' },
+      { href: '/admin/registro', label: 'Registro de errores' },
+    ],
+  },
 ];
+
+const isActive = (href: string, path: string) => (href === '/admin' ? path === '/admin' : path.startsWith(href));
 
 export function AdminNav() {
   const path = usePathname();
   const router = useRouter();
+  const current = GROUPS.find((g) => g.links.some((l) => isActive(l.href, path)));
   async function logout() {
     await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
     router.replace('/admin/login');
@@ -31,18 +56,15 @@ export function AdminNav() {
     <nav className="sticky top-0 z-20 border-b border-white/10 bg-black/80 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto px-4 py-3 md:px-8">
         <span className="mr-3 shrink-0 font-black text-[#1ED760]">Admin</span>
-        {LINKS.map((l) => {
-          const active = l.href === '/admin' ? path === '/admin' : path.startsWith(l.href);
+        {GROUPS.map((g) => {
+          const active = g.links.some((l) => isActive(l.href, path));
           return (
             <Link
-              key={l.href}
-              href={l.href}
-              className={cn(
-                'shrink-0 rounded-[10px] px-3 py-1.5 text-sm font-semibold',
-                active ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10',
-              )}
+              key={g.label}
+              href={g.links[0]!.href}
+              className={cn('shrink-0 rounded-[10px] px-3 py-1.5 text-sm font-bold', active ? 'bg-white text-black' : 'text-white/70 hover:bg-white/10')}
             >
-              {l.label}
+              {g.label}
             </Link>
           );
         })}
@@ -53,6 +75,23 @@ export function AdminNav() {
           Salir
         </button>
       </div>
+      {/* Sub-pestañas de la sección actual */}
+      {current && current.links.length > 1 && (
+        <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2 md:px-8">
+          {current.links.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className={cn(
+                'shrink-0 rounded-[10px] px-3 py-1 text-sm font-semibold',
+                isActive(l.href, path) ? 'bg-[#1ED760] text-black' : 'text-white/60 hover:bg-white/10',
+              )}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }

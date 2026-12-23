@@ -37,6 +37,22 @@ export default function AdminHome() {
     <main className="space-y-6">
       <h1 className="text-3xl font-black">Resumen</h1>
 
+      {/* Atajos, en el orden lógico de preparación */}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {[
+          ['/admin/categorias', '1. Preguntas', 'Premios, Yo, Mis números y música'],
+          ['/admin/integrantes', '2. Integrantes', 'Fichas, fotos y sesiones'],
+          ['/admin/juegos', '3. Juegos', 'Adivina quién es, trofeos y Claude'],
+          ['/admin/fiesta', '4. Fiesta', 'Control de la noche y QR'],
+          ['/admin/fotos', 'General', 'Fotos de la app y registro de errores'],
+        ].map(([href, title, sub]) => (
+          <Link key={href} href={href!} className="rounded-[14px] bg-[#121212] p-3 transition hover:bg-white/10">
+            <span className="block font-black">{title}</span>
+            <span className="block text-xs text-white/50">{sub}</span>
+          </Link>
+        ))}
+      </div>
+
       <Card className={unlocked ? 'bg-party text-black' : ''}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>

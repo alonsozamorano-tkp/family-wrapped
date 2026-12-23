@@ -71,7 +71,7 @@ export default function AdminGames() {
       <h1 className="text-3xl font-black">Juegos</h1>
       <p className="text-sm text-white/60">
         Se lanzan desde <b>Control fiesta</b> cuando se cumplen sus condiciones. Las pistas de “Adivina quién es” salen de las
-        preguntas de <Link href="/admin/datos" className="font-bold text-[#1ED760]">Yo del 2026</Link> que tienen “pista”.
+        preguntas de <Link href="/admin/yo" className="font-bold text-[#1ED760]">Yo</Link> y <Link href="/admin/numeros" className="font-bold text-[#1ED760]">Mis números</Link> que tienen “pista”.
       </p>
 
       <div className="grid gap-3 md:grid-cols-2">
