@@ -9,7 +9,7 @@ import { api, useApi } from '@/lib/client';
 
 type Data = { events: TimelineEvent[]; comments: (TimelineCommentItem & { eventId: number })[] };
 
-/** Admin: editar o borrar cualquier evento de la línea del año y sus comentarios. */
+/** Admin: editar o borrar cualquier evento de Nuestro 2026 y sus comentarios. */
 export default function AdminTimeline() {
   const { data, error, reload } = useApi<Data>('/api/admin/timeline', { loginPath: '/admin/login' });
   const [editing, setEditing] = useState<number | null>(null);
@@ -18,10 +18,10 @@ export default function AdminTimeline() {
 
   return (
     <main className="space-y-6">
-      <h1 className="text-3xl font-black">Línea del año</h1>
+      <h1 className="text-3xl font-black">Nuestro 2026</h1>
       <p className="text-sm text-white/60">
         Los momentos que sube la familia, ordenados por fecha. Aquí puedes corregir el nombre, la fecha o la foto, o borrar eventos y comentarios.
-        En la fiesta se muestra desde Control fiesta (“🗓️ Línea del año”) o sola en el Modo automático.
+        En la fiesta se muestra desde Control fiesta (“🗓️ Nuestro 2026”) o sola en el Modo automático.
       </p>
       {data.events.length === 0 && <p className="text-white/50">Todavía no hay eventos.</p>}
       <div className="space-y-3">

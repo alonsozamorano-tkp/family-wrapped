@@ -180,7 +180,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
               <option value="demo">Solo eventos de PRUEBA</option>
             </Select>
           </Field>
-          <Field label="Línea del año">
+          <Field label="Nuestro 2026">
             <Select value={data.settings.timeline} onChange={(e) => save({ timeline: e.target.value as AutoData['settings']['timeline'] })}>
               <option value="middle">A mitad de los premios</option>
               <option value="after_intro">Después de la presentación</option>

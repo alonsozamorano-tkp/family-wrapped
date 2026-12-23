@@ -1,4 +1,4 @@
-import { defaultPhotos, members, state, timeline } from '@fw/db';
+import { defaultPhotos, members, state } from '@fw/db';
 import type { HomeData } from '@fw/shared';
 import { handler } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
@@ -13,7 +13,7 @@ export const GET = handler(async (): Promise<HomeData> => {
     defaultPhotos.urls('family'),
     defaultPhotos.urls('numbers'),
     members.photoUrls(me.id),
-    timeline.photoUrls(),
+    defaultPhotos.urls('timeline'),
   ]);
   return {
     me,

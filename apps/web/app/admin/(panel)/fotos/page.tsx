@@ -7,7 +7,7 @@ import { api, useApi } from '@/lib/client';
 type Data = { photos: { id: number; url: string }[] };
 
 /** Una galería de fotos predeterminadas para un uso (family o numbers). */
-function Gallery({ kind, title, help }: { kind: 'family' | 'numbers'; title: string; help: string }) {
+function Gallery({ kind, title, help }: { kind: 'family' | 'numbers' | 'timeline'; title: string; help: string }) {
   const url = `/api/admin/default-photos?kind=${kind}`;
   const { data, error, reload, setData } = useApi<Data>(url, { loginPath: '/admin/login' });
   return (
@@ -42,6 +42,7 @@ export default function AdminPhotos() {
         help="Portada de “Premios” y de las categorías cuyos candidatos no tienen foto."
       />
       <Gallery kind="numbers" title="Mis números del 2026" help="Portada de la tarjeta “Mis números del 2026” del inicio." />
+      <Gallery kind="timeline" title="Nuestro 2026" help="Portada de la tarjeta “Nuestro 2026” (la línea del tiempo) del inicio." />
     </main>
   );
 }

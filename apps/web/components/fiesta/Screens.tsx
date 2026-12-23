@@ -883,7 +883,7 @@ function Family({ view }: { view: Extract<ScreenView, { type: 'family' }> }) {
   const s = view.stats;
   return (
     <Stage className="gap-8">
-      <h1 className="anim-rise text-6xl font-black">📊 Nuestro 2026 en números</h1>
+      <h1 className="anim-rise text-6xl font-black">📊 La familia en números</h1>
       <div className="grid w-full max-w-6xl grid-cols-4 gap-4">
         <StatCard label="Minutos de música" value={formatNumber(s.totals.minutes)} at={0.3} />
         <StatCard label="Votos" value={formatNumber(s.totals.votes)} at={0.6} />

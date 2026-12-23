@@ -693,7 +693,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
       phoneGame = g.game;
     }
   } else if (screen.type === 'timeline') {
-    title = 'Mira la pantalla: ¡la línea del año!';
+    title = 'Mira la pantalla: ¡Nuestro 2026!';
   } else if (screen.type === 'intro') {
     title = '¡Mira la pantalla! Empieza la fiesta';
   } else if (screen.type === 'lobby') {

@@ -99,7 +99,7 @@ export default function PartyControl() {
       case 'intro':
         return `🎬 Presentación (${s.slide + 1})`;
       case 'timeline':
-        return '🗓️ Línea del año';
+        return '🗓️ Nuestro 2026';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -231,7 +231,7 @@ export default function PartyControl() {
         {quick({ type: 'lobby' }, '🚪 Sala de espera')}
         {quick({ type: 'intro', slide: 0 }, '🎬 Presentación')}
         <Button variant="secondary" onClick={() => void show({ type: 'timeline', startedAt: new Date().toISOString() })}>
-          🗓️ Línea del año
+          🗓️ Nuestro 2026
         </Button>
         {quick({ type: 'leaderboard' }, '🏅 Tabla de puntuaciones')}
         {quick({ type: 'family' }, '📊 Estadísticas familia')}

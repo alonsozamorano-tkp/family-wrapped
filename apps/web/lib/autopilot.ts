@@ -20,7 +20,7 @@ export interface AutoSettings {
   include: 'all' | 'categories' | 'questions' | 'demo';
   /** mostrar la tabla de puntos después de cada juego */
   leaderboardAfterGame: boolean;
-  /** cuándo mostrar la línea del año (una vez por fiesta) */
+  /** cuándo mostrar Nuestro 2026 (una vez por fiesta) */
   timeline: 'middle' | 'after_intro' | 'off';
 }
 
@@ -71,7 +71,7 @@ async function launchGame(): Promise<boolean> {
 }
 
 /** Lo siguiente "nuevo": un juego si toca, si no la ruleta con un premio al azar; o la tabla final. */
-/** ¿Toca la línea del año? (una vez: justo después de la presentación, o a mitad de los premios) */
+/** ¿Toca Nuestro 2026? (una vez: justo después de la presentación, o a mitad de los premios) */
 async function timelineDue(cfg: AutoSettings, pendingCount: number) {
   if (cfg.timeline === 'off' || (await settings.get('auto_timeline_done')) === '1') return false;
   if (!(await timeline.photoUrls()).length) return false;
@@ -226,7 +226,7 @@ export async function advance() {
   }
 }
 
-/** Lo que sale una sola vez por fiesta (presentación, línea del año) vuelve a estar pendiente. */
+/** Lo que sale una sola vez por fiesta (presentación, Nuestro 2026) vuelve a estar pendiente. */
 async function resetOnce() {
   await settings.set('auto_intro_done', '0');
   await settings.set('auto_timeline_done', '0');

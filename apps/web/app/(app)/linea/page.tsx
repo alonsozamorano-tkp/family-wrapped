@@ -122,7 +122,7 @@ export default function TimelinePage() {
       <BackLink href="/inicio" />
       <header className="mb-5 mt-4">
         <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#1ED760]">{data.events.length} momentos</p>
-        <h1 className="text-3xl font-black leading-tight">Línea del año</h1>
+        <h1 className="text-3xl font-black leading-tight">Nuestro 2026</h1>
         <p className="mt-1 text-sm text-white/60">Los momentos importantes del 2026. Dale like, comenta y suma los tuyos con el +.</p>
       </header>
 

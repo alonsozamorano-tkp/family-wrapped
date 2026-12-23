@@ -4,7 +4,7 @@ import { ApiError, handler, readBody } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
 import { eventsFor } from '@/lib/timeline';
 
-/** Línea del año: todos los eventos (ordenados por fecha). */
+/** Nuestro 2026: todos los eventos (ordenados por fecha). */
 export const GET = handler(async () => {
   const me = await requireMember();
   return { events: await eventsFor(me.id) };

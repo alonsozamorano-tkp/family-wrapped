@@ -5,7 +5,7 @@ import { ApiError, handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 import { eventsFor, toComment } from '@/lib/timeline';
 
-/** Admin: todos los eventos y comentarios de la línea del año. */
+/** Admin: todos los eventos y comentarios de Nuestro 2026. */
 export const GET = handler(async () => {
   await requireAdmin();
   const [events, comments] = await Promise.all([eventsFor(null), timeline.allComments()]);

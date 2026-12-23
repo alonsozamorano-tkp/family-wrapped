@@ -16,7 +16,7 @@ function fmt(date: string) {
 }
 
 /**
- * Tele: la línea del año recorre lentamente cada momento (foto, nombre y fecha),
+ * Tele: Nuestro 2026 recorre lentamente cada momento (foto, nombre y fecha),
  * con sus likes y los comentarios cayendo desde arriba como mensajes.
  */
 export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[]; startedAt: string }) {
@@ -30,7 +30,7 @@ export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[];
   if (!events.length) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-10 text-center">
-        <p className="text-4xl font-black text-white/60">Todavía no hay momentos en la línea del año</p>
+        <p className="text-4xl font-black text-white/60">Todavía no hay momentos en Nuestro 2026</p>
       </div>
     );
   }
@@ -56,7 +56,7 @@ export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[];
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden">
       <header className="z-10 pt-8 text-center">
-        <h1 className="fw-title text-6xl font-black">Línea del año</h1>
+        <h1 className="fw-title text-6xl font-black">Nuestro 2026</h1>
         <p className="mt-1 text-2xl text-white/60">{finished ? '¡Qué año!' : idx < 0 ? 'Recorramos el 2026…' : `${focus + 1} de ${events.length}`}</p>
       </header>
 
