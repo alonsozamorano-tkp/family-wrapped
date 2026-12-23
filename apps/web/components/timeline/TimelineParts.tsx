@@ -163,7 +163,7 @@ export function EventForm({
       </div>
       <div className="space-y-1.5">
         <span className="text-sm font-semibold text-white/80">Foto</span>
-        <ImageUpload value={photoUrl || null} onChange={(u) => setPhotoUrl(u ?? '')} size={120} />
+        <ImageUpload value={photoUrl || null} onChange={(u) => setPhotoUrl(u ?? '')} size={120} aspect={4 / 3} />
       </div>
       {error && <Notice tone="red">{error}</Notice>}
       <Button size="lg" className="w-full" disabled={busy || !title.trim() || !validDate(date) || !photoUrl} onClick={save}>

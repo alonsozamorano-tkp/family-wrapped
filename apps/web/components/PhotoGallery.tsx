@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { uploadImage } from '@/lib/image';
+import { cropImage, uploadImage } from '@/lib/image';
+import { useCropper } from './ImageCropper';
 
 /**
  * Galería de fotos de un integrante: agregar varias de una vez y borrar.
@@ -24,6 +25,7 @@ export function PhotoGallery({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const left = max - photos.length;
+  const { crop, element: cropper } = useCropper();
 
   async function pick(files: FileList | null) {
     if (!files?.length) return;
@@ -31,8 +33,13 @@ export function PhotoGallery({
     const list = Array.from(files).slice(0, left);
     try {
       for (let i = 0; i < list.length; i++) {
+        // Cada foto se recorta antes de subirla (cancelar = saltarse esa foto)
+        const file = list[i]!;
+        const r = await crop(file, { aspect: 1, round: true });
+        if (!r) continue;
         setBusy(list.length > 1 ? `Subiendo ${i + 1} de ${list.length}…` : 'Subiendo…');
-        await onAdd(await uploadImage(list[i]!, 1024));
+        await onAdd(await uploadImage(r === 'original' ? file : await cropImage(file, r.rect, 1024), 1024));
+        setBusy(null);
       }
       if (files.length > left) setError(`Solo caben ${max} fotos; se subieron las primeras ${list.length}.`);
     } catch (e) {
@@ -92,6 +99,7 @@ export function PhotoGallery({
         )}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => pick(e.target.files)} />
+      {cropper}
       <p className="text-xs text-white/45">
         {photos.length} de {max}. {hint}
       </p>

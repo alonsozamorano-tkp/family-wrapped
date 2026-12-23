@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { uploadImage } from '@/lib/image';
+import { cropImage, uploadImage } from '@/lib/image';
+import { useCropper } from './ImageCropper';
 import { cn } from './ui';
 
 /**
@@ -17,6 +18,7 @@ export function ImageUpload({
   max = 1024,
   disabled = false,
   className,
+  aspect,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
@@ -26,17 +28,24 @@ export function ImageUpload({
   max?: number;
   disabled?: boolean;
   className?: string;
+  /** forma sugerida del recorte (1 = cuadrada, 4/3 = horizontal…) */
+  aspect?: number;
 }) {
+  const { crop, element: cropper } = useCropper();
   const input = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    if (input.current) input.current.value = '';
+    // Primero se recorta (o se sube tal cual); si cancela, no se sube nada.
+    const r = await crop(file, { aspect: aspect ?? 1, round: shape === 'circle' });
+    if (!r) return;
     setBusy(true);
     setError(null);
     try {
-      onChange(await uploadImage(file, max));
+      onChange(await uploadImage(r === 'original' ? file : await cropImage(file, r.rect, max), max));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -85,6 +94,7 @@ export function ImageUpload({
         {error && <p className="text-xs text-red-300">{error}</p>}
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+      {cropper}
     </div>
   );
 }
