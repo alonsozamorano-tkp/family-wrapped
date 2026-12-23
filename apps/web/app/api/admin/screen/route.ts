@@ -10,8 +10,8 @@ export const GET = handler(async (): Promise<ScreenData> => {
   const [s, people, participants, pending] = await Promise.all([
     state.get(),
     members.listPublic(),
-    party.participants(),
-    pendingItems(),
+    party.participants().catch(() => []),
+    pendingItems().catch(() => []),
   ]);
   return {
     state: s,

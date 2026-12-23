@@ -501,7 +501,23 @@ export async function applyScreen(screen: PartyScreen) {
   statsCache = null;
 }
 
+/**
+ * Lo que se dibuja en la tele. Si algo falla, la tele muestra el error en vez de caerse
+ * (y queda en el registro del admin).
+ */
 export async function buildScreenView(screen: PartyScreen): Promise<ScreenView> {
+  try {
+    const view = await buildScreenViewInner(screen);
+    return view ?? { type: 'missing', message: `Pantalla desconocida: ${(screen as { type?: string })?.type ?? '(vacía)'}` };
+  } catch (e) {
+    const err = e as Error & { code?: string };
+    console.error('[pantalla]', JSON.stringify(screen), err);
+    return { type: 'missing', message: `Error al mostrar esta pantalla (${(screen as { type?: string })?.type}): ${err.code ? `[${err.code}] ` : ''}${err.message}` };
+  }
+}
+
+async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | undefined> {
+  if (!screen || typeof screen !== 'object') return { type: 'welcome' };
   switch (screen.type) {
     case 'welcome':
       return { type: 'welcome' };

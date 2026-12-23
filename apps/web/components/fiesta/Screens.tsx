@@ -44,6 +44,7 @@ function Stage({ children, className }: { children: ReactNode; className?: strin
 
 export function ScreenRenderer({ data }: { data: ScreenData }) {
   const { view, members } = data;
+  if (!view) return <Stage><p className="text-3xl text-white/50">Cargando pantalla…</p></Stage>;
   switch (view.type) {
     case 'welcome':
       return <Welcome members={members} />;
