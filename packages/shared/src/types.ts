@@ -339,6 +339,15 @@ export interface CategoryDetail {
   voters: number | null;
   myBet: number | null;
   betsLocked: boolean;
+  /** opciones que otros agregaron desde la última vez que el integrante abrió este premio */
+  newOptionIds?: number[];
+}
+
+/** Panel "Novedades" del inicio. */
+export interface NewsData {
+  categories: { categoryId: number; title: string; cover: string | null; isNew: boolean; newOptions: number; voted: boolean }[];
+  /** momentos nuevos de otros en Nuestro 2026 */
+  timeline: number;
 }
 
 export interface PhoneRound {

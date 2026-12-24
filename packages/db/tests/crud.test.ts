@@ -22,6 +22,7 @@ import {
   options,
   profile,
   reset,
+  seen,
   timeline,
   votes,
 } from '../src/index';
@@ -308,6 +309,26 @@ describe('fotos de la app y caché de búsquedas', () => {
     assert.ok(Array.isArray(got), `la caché devolvió ${typeof got}`);
     assert.equal(got?.length, 2);
     assert.equal(await mediaCache.get(key, 0), null);
+  });
+});
+
+describe('novedades (lo que no has visto)', () => {
+  test('premio nuevo, opciones nuevas de otros y marcar como visto', async () => {
+    const c = await categories.create(category());
+    let n = await seen.news(m1);
+    assert.ok(n.categories.some((x) => x.categoryId === c.id && x.isNew), 'el premio nuevo debía salir como novedad');
+    assert.equal(await seen.touch(m1, `cat:${c.id}`), null);
+    n = await seen.news(m1);
+    assert.ok(!n.categories.some((x) => x.categoryId === c.id), 'tras abrirlo ya no es novedad');
+    await new Promise((r) => setTimeout(r, 20));
+    const optId = await options.nominate({ categoryId: c.id, memberId: m2, target: { kind: 'text', label: `Nueva ${uid()}`, description: '', imageUrl: null }, reason: '' });
+    n = await seen.news(m1);
+    assert.equal(n.categories.find((x) => x.categoryId === c.id)?.newOptions, 1);
+    const prev = await seen.touch(m1, `cat:${c.id}`);
+    assert.deepEqual(await seen.newOptionIds(c.id, m1, prev), [optId]);
+    // Lo que nomino yo no es novedad para mí
+    assert.deepEqual(await seen.newOptionIds(c.id, m2, prev), []);
+    await categories.remove(c.id);
   });
 });
 

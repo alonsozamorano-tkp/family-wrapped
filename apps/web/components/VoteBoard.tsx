@@ -22,6 +22,7 @@ export function VoteBoard({
   open,
   betsOpen,
   onSaved,
+  newIds = [],
 }: {
   category: Category;
   options: OptionItem[];
@@ -33,6 +34,8 @@ export function VoteBoard({
   /** Se puede apostar */
   betsOpen: boolean;
   onSaved: () => void;
+  /** opciones nuevas desde la última visita (se marcan con "Nueva") */
+  newIds?: number[];
 }) {
   const [voted, setVoted] = useState<number[]>(() => myVotes.map((v) => v.optionId));
   const betState = useCategoryBet(category.id, myBet);
@@ -74,7 +77,12 @@ export function VoteBoard({
     return saveVotes([...voted, id]);
   }
 
-  const betBadge = (o: OptionItem) => bet === o.id && <BetTag label="Tu apuesta" />;
+  const betBadge = (o: OptionItem) => (
+    <>
+      {newIds.includes(o.id) && <span className="rounded-md bg-[#CDF564] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nueva</span>}
+      {bet === o.id && <BetTag label="Tu apuesta" />}
+    </>
+  );
 
   return (
     <div className="space-y-6">

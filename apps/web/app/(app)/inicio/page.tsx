@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { HomeData, Recommendation } from '@fw/shared';
+import type { HomeData, NewsData, Recommendation } from '@fw/shared';
 import { CategoryCard, TitleLabel } from '@/components/CategoryCard';
 import { Countdown } from '@/components/Countdown';
 import { SectionCard } from '@/components/SectionCard';
@@ -40,6 +40,57 @@ const KIND_LABEL: Record<Recommendation['kind'], string> = {
   photo: 'Tu foto',
   bet: 'Apostar',
 };
+
+/** "Novedades": lo que no has visto (premios nuevos, opciones nuevas, momentos nuevos). Se carga aparte. */
+function NewsCard() {
+  const { data } = useApi<NewsData>('/api/news', { refresh: 30000 });
+  if (!data || (data.categories.length === 0 && data.timeline === 0)) return null;
+  const cats = data.categories.slice(0, 4);
+  const more = data.categories.length - cats.length;
+  return (
+    <section className="rounded-[22px] bg-[#121212] p-4 pl-0">
+      <div className="space-y-3">
+        <span className="-ml-2.5 flex items-center gap-2">
+          <TitleLabel size="lg">Novedades</TitleLabel>
+          <span className="rounded-full bg-[#CDF564] px-2 py-0.5 text-xs font-black text-black">{data.categories.length + (data.timeline ? 1 : 0)}</span>
+        </span>
+        {data.timeline > 0 && (
+          <Link href="/linea" className="ml-4 mr-3 flex items-center gap-3 rounded-[14px] bg-black p-3 transition active:scale-[0.98]">
+            <span className="text-2xl">🗓️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{data.timeline === 1 ? '1 momento nuevo' : `${data.timeline} momentos nuevos`} en Nuestro 2026</span>
+              <span className="block text-xs text-white/55">Dale like o comenta</span>
+            </span>
+            <span className="text-xl font-black text-[#1ED760]">→</span>
+          </Link>
+        )}
+        {cats.length > 0 && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-5 pr-3">
+            {cats.map((c) => (
+              <CategoryCard
+                key={c.categoryId}
+                href={`/c/${c.categoryId}`}
+                title={c.title}
+                coverUrl={c.cover}
+                gradientIndex={c.categoryId}
+                topLeft={
+                  <Badge tone={c.isNew ? 'green' : 'amber'}>
+                    {c.isNew ? 'Nuevo premio' : `+${c.newOptions} ${c.newOptions === 1 ? 'opción' : 'opciones'}${c.voted ? ' · ya votaste' : ''}`}
+                  </Badge>
+                }
+              />
+            ))}
+          </div>
+        )}
+        {more > 0 && (
+          <Link href="/premios" className="ml-5 block text-sm font-bold text-white/60 underline">
+            Ver {more} más en Premios
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** "Te recomendamos por hacer": un dato que falta + 2 categorías para votar. Se carga aparte. */
 function RecommendationCard() {
@@ -187,6 +238,7 @@ export default function HomePage() {
         <SectionCard href="/yo" title="Yo" subtitle="Tus datos, tu música y tus fotos" progress={null} gradient="fw-g5 fw-speed-1" cover={myCover} />
         <SectionCard href="/numeros" title="Mis números del 2026" subtitle="Fiestas, viajes, éxitos y desastres del año" progress={null} gradient="fw-g6 fw-speed-2" cover={numbersCover} />
         <SectionCard href="/linea" title="Nuestro 2026" subtitle="Los momentos del 2026: likes y comentarios" progress={null} gradient="fw-g7 fw-speed-3" cover={timelineCover} />
+        {!data.party.unlocked && <NewsCard />}
         {!data.party.unlocked && <RecommendationCard />}
       </div>
     </main>

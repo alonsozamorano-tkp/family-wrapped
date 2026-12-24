@@ -1,4 +1,4 @@
-import { timeline } from '@fw/db';
+import { seen, timeline } from '@fw/db';
 import { isOwnImageUrl, timelineEventSchema } from '@fw/shared';
 import { ApiError, handler, readBody } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
@@ -7,7 +7,7 @@ import { eventsFor, ideasFor } from '@/lib/timeline';
 /** Nuestro 2026: todos los eventos (ordenados por fecha) y las ideas que me faltan. */
 export const GET = handler(async () => {
   const me = await requireMember();
-  const events = await eventsFor(me.id);
+  const [events] = await Promise.all([eventsFor(me.id), seen.touch(me.id, 'timeline')]);
   return { events, ideas: await ideasFor(me.id, me.name, events) };
 });
 

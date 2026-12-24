@@ -1,4 +1,4 @@
-import { bets, categories, options, state, votes } from '@fw/db';
+import { bets, categories, options, seen, state, votes } from '@fw/db';
 import type { CategoryDetail } from '@fw/shared';
 import { handler, idParam, notFound, type IdCtx } from '@/lib/api';
 import { requireMember } from '@/lib/auth';
@@ -13,13 +13,16 @@ export const GET = handler(async (_req, ctx: IdCtx): Promise<CategoryDetail> => 
   // Durante una prueba, solo los testers ven lo revelado.
   const category = hideReveals([found!], await canSeeReveals(me.id), 'voting')[0]!;
 
-  const [myVotes, myNominations, myBet, s] = await Promise.all([
+  const [myVotes, myNominations, myBet, s, prevSeen] = await Promise.all([
     votes.mine(id, me.id),
     options.myNominations(id, me.id),
     bets.getMine(me.id, 'category', id),
     state.get(),
+    seen.touch(me.id, `cat:${id}`),
   ]);
-  const betInfo = { myBet, betsLocked: s.partyUnlocked };
+  // Lo que otros nominaron desde su última visita (para el aviso "opciones nuevas")
+  const newOptionIds = await seen.newOptionIds(id, me.id, prevSeen);
+  const betInfo = { myBet, betsLocked: s.partyUnlocked, newOptionIds };
 
   // Los resultados solo salen del servidor cuando la categoría está revelada.
   if (category.phase === 'revealed') {

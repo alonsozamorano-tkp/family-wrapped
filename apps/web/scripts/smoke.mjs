@@ -61,7 +61,7 @@ if (!M) failures.push('entrar: no llegó la cookie de sesión');
 for (const page of ['/', '/entrar', '/inicio', '/premios', '/yo', '/numeros', '/linea', '/jugar', '/fiesta', '/perfil', '/datos', '/musica']) {
   await call('pantalla', page, { cookie: M });
 }
-for (const api of ['/api/home', '/api/premios', '/api/profile', '/api/music', '/api/recommendation', '/api/party', '/api/me/photos']) {
+for (const api of ['/api/home', '/api/premios', '/api/profile', '/api/music', '/api/recommendation', '/api/party', '/api/me/photos', '/api/news']) {
   await call('api celular', api, { cookie: M });
 }
 const tl = await call('Nuestro 2026', '/api/timeline', {
@@ -115,7 +115,7 @@ if (catId) {
   await call('editar premio', `/api/admin/categories/${catId}`, { method: 'PATCH', body: { ...newCat, title: 'Premio de humo 2' }, cookie: A, expect: is2xx });
   await call('pantalla premio (admin)', `/admin/categorias/${catId}`, { cookie: A });
   await call('pantalla premio', `/c/${catId}`, { cookie: M });
-  await call('ver premio (celular)', `/api/categories/${catId}`, { cookie: M, expect: is2xx });
+  await call('ver premio (celular)', `/api/categories/${catId}`, { cookie: M, expect: (s, j) => is2xx(s) && Array.isArray(j?.newOptionIds) });
   const nom = await call('nominar', `/api/categories/${catId}/nominations`, { method: 'POST', body: { label: 'Pan amasado', imageUrl: PHOTO('nom') }, cookie: M, expect: is2xx });
   const optionId = nom.json?.optionId;
   if (optionId) {

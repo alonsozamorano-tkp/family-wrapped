@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { canNominate, MODE_INFO, POINTS, stageOf, type CategoryDetail, type OptionItem } from '@fw/shared';
 import { BetButton, BetStrip, useCategoryBet } from '@/components/BetStrip';
 import { TitleLabel } from '@/components/CategoryCard';
@@ -62,6 +62,11 @@ export default function CategoryPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, reload } = useApi<CategoryDetail>(`/api/categories/${id}`);
   const [nominating, setNominating] = useState(false);
+  // Opciones nuevas desde la última visita: se fijan con la primera carga (al votar no desaparecen)
+  const [newIds, setNewIds] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (data && newIds === null) setNewIds(data.newOptionIds ?? []);
+  }, [data, newIds]);
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
@@ -99,6 +104,21 @@ export default function CategoryPage() {
             </div>
           )}
 
+          {open && (newIds?.length ?? 0) > 0 && (
+            <div className="fw-anim-border mt-4 rounded-[18px] p-[2px]">
+              <div className="flex items-center gap-3 rounded-[16px] bg-black px-4 py-3">
+                <span className="text-2xl">🆕</span>
+                <p className="text-sm">
+                  <b>
+                    {newIds!.length === 1 ? 'Se agregó 1 opción nueva' : `Se agregaron ${newIds!.length} opciones nuevas`}
+                  </b>{' '}
+                  desde tu última visita.
+                  {myVotes.length > 0 ? ' Ya votaste: revísalas por si quieres cambiar tu voto.' : ' Están marcadas con “Nueva”.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {options.length === 0 ? (
             <div className="mt-6">
               <Notice>{nominable ? 'Todavía no hay nominaciones. ¡Toca el + para nominar la primera!' : 'Todavía no hay candidatos.'}</Notice>
@@ -115,6 +135,7 @@ export default function CategoryPage() {
                 open={open}
                 betsOpen={!data.betsLocked}
                 onSaved={reload}
+                newIds={newIds ?? []}
               />
             </div>
           ) : (
