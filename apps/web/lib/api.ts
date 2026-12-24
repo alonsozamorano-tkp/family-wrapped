@@ -50,7 +50,6 @@ function neverSent(e: unknown) {
 function isConnectionError(e: unknown) {
   const err = e as { code?: string; message?: string };
   return (
-    e instanceof HangError ||
     ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNREFUSED', 'CONNECTION_CLOSED', 'CONNECTION_ENDED', 'CONNECTION_DESTROYED', 'CONNECT_TIMEOUT'].includes(err?.code ?? '') ||
     /terminat|connection|socket|timeout/i.test(err?.message ?? '')
   );

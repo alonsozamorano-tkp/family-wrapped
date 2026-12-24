@@ -2,7 +2,7 @@ import { logs, state } from '@fw/db';
 import type { PartyScreen } from '@fw/shared';
 import { z } from 'zod';
 import { achievements } from '@fw/db';
-import { advance, getAutoSettings, nextLabel, saveAutoSettings, showTrophies, startParty, startTestParty } from '@/lib/autopilot';
+import { advance, getAutoSettings, goBack, nextLabel, pushHistory, saveAutoSettings, showTrophies, startParty, startTestParty } from '@/lib/autopilot';
 import { endTest, getTest } from '@/lib/testMode';
 import { handler, readBody } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
@@ -16,7 +16,7 @@ export const GET = handler(async () => {
 });
 
 const actionSchema = z.object({
-  action: z.enum(['start', 'next', 'test', 'endTest', 'trophies']),
+  action: z.enum(['start', 'next', 'back', 'test', 'endTest', 'trophies']),
   memberIds: z.array(z.number().int().positive()).max(20).optional(),
 });
 
@@ -33,7 +33,12 @@ export const POST = handler(async (req) => {
   const { action, memberIds } = await readBody(req, actionSchema);
   const before = (await state.get()).screen;
   const started = action === 'start' ? await startParty() : null;
-  if (action === 'next') await advance();
+  if (action === 'next') {
+    await advance();
+    const after = (await state.get()).screen;
+    if (JSON.stringify(after) !== JSON.stringify(before)) await pushHistory(before);
+  }
+  if (action === 'back') await goBack();
   if (action === 'test') await startTestParty(memberIds?.length ? memberIds : []);
   if (action === 'endTest') await endTest();
   if (action === 'trophies') await showTrophies('next');

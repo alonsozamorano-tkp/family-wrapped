@@ -202,6 +202,7 @@ for (let i = 0; i < 40; i++) {
   if (scr.json?.view?.type) seenScreens.add(scr.json.view.type);
   if (st.status === 400) break; // terminó la fiesta
 }
+await call('volver atrás', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'back' }, expect: (s) => s < 500 });
 console.log('pantallas vistas en la prueba:', [...seenScreens].join(', '));
 if (!seenScreens.has('intro')) failures.push('la prueba no mostró la presentación');
 if (testCat.json?.id) {

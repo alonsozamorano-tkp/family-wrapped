@@ -108,6 +108,7 @@ export async function endTest() {
   await party.resetParticipants();
   await settings.set('auto_since_game', '0');
   await saveTest(EMPTY);
+  await settings.set('auto_history', '[]');
   await state.setScreen({ type: 'welcome' });
 }
 

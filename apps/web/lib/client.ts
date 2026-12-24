@@ -65,17 +65,30 @@ export function useApi<T>(url: string | null, opts: { refresh?: number; loginPat
   const urlRef = useRef(url);
   urlRef.current = url;
   const loginPath = opts.loginPath ?? '/entrar';
+  // Nunca dos pedidos a la vez del mismo dato, y si el servidor falla, esperamos más entre intentos
+  const inFlight = useRef(false);
+  const failures = useRef(0);
+  const lastTry = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fromTimer = false) => {
     const current = urlRef.current;
     if (!current) return;
+    if (inFlight.current) return;
+    if (fromTimer && failures.current > 0) {
+      const wait = Math.min(15000, (opts.refresh ?? 2000) * 2 ** failures.current);
+      if (Date.now() - lastTry.current < wait) return;
+    }
+    inFlight.current = true;
+    lastTry.current = Date.now();
     try {
       const d = await api<T>(current);
+      failures.current = 0;
       if (urlRef.current === current) {
         setData(d);
         setError(null);
       }
     } catch (e) {
+      failures.current = Math.min(failures.current + 1, 4);
       const err = e as Error & { status?: number };
       if (err.status === 401 && typeof window !== 'undefined') {
         window.location.href = loginPath;
@@ -83,9 +96,11 @@ export function useApi<T>(url: string | null, opts: { refresh?: number; loginPat
       }
       setError(err.message);
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
-  }, [loginPath]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loginPath, opts.refresh]);
 
   useEffect(() => {
     if (!url) return;
@@ -93,7 +108,7 @@ export function useApi<T>(url: string | null, opts: { refresh?: number; loginPat
     void load();
     if (!opts.refresh) return;
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
+      if (document.visibilityState === 'visible') void load(true);
     }, opts.refresh);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
@@ -111,5 +126,6 @@ export function useApi<T>(url: string | null, opts: { refresh?: number; loginPat
     };
   }, [url, opts.refresh, load]);
 
-  return { data, error, loading, reload: load, setData };
+  const reload = useCallback(() => load(false), [load]);
+  return { data, error, loading, reload, setData };
 }

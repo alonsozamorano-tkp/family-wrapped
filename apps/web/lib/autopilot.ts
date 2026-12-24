@@ -266,8 +266,35 @@ export async function advance() {
   }
 }
 
+// ───────── Volver atrás: historial de pantallas (para ver algo de nuevo) ─────────
+const HISTORY = 'auto_history';
+async function readHistory(): Promise<PartyScreen[]> {
+  try {
+    const list = JSON.parse((await settings.get(HISTORY)) ?? '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+/** Guarda la pantalla que se deja (máx. 80). */
+export async function pushHistory(screen: PartyScreen) {
+  const list = await readHistory();
+  const last = list[list.length - 1];
+  if (last && JSON.stringify(last) === JSON.stringify(screen)) return;
+  await settings.set(HISTORY, JSON.stringify([...list, screen].slice(-80)));
+}
+/** Vuelve a la pantalla anterior tal cual estaba (no deshace revelaciones ni puntos). */
+export async function goBack() {
+  const list = await readHistory();
+  const prev = list.pop();
+  if (!prev) throw new ApiError(400, 'No hay una diapositiva anterior');
+  await settings.set(HISTORY, JSON.stringify(list));
+  await state.setScreen(prev);
+}
+
 /** Lo que sale una sola vez por fiesta (presentación, Nuestro 2026) vuelve a estar pendiente. */
 async function resetOnce() {
+  await settings.set(HISTORY, '[]');
   await settings.set('auto_intro_done', '0');
   await settings.set('auto_timeline_done', '0');
   await settings.set('auto_total', '0');

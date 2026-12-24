@@ -5,7 +5,7 @@ import { api } from '@/lib/client';
 
 /**
  * Control de la fiesta desde la misma tele (como un PowerPoint):
- * → / Espacio / Enter / Página siguiente = Siguiente.  F = pantalla completa.
+ * → / Espacio / Enter / Página siguiente = Siguiente.  ← / Retroceso / Página anterior = Atrás.  F = pantalla completa.
  * También hay botones en la esquina (se esconden solos si no mueves el mouse).
  * Si algo falla, se muestra el error en la tele para saber qué pasó.
  */
@@ -32,12 +32,12 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
     void refresh();
   }, [screenKey, refresh]);
 
-  const next = useCallback(async () => {
+  const step = useCallback(async (action: 'next' | 'back') => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await api<{ label: string }>('/api/admin/auto', { body: { action: 'next' } });
+      const r = await api<{ label: string }>('/api/admin/auto', { body: { action } });
       setLabel(r.label);
       setToast(null);
     } catch (e) {
@@ -48,6 +48,8 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
       onChanged();
     }
   }, [onChanged]);
+  const next = useCallback(() => step('next'), [step]);
+  const back = useCallback(() => step('back'), [step]);
 
   // Teclado
   useEffect(() => {
@@ -55,6 +57,9 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
       if (['ArrowRight', ' ', 'Enter', 'PageDown'].includes(e.key)) {
         e.preventDefault();
         void next();
+      } else if (['ArrowLeft', 'Backspace', 'PageUp'].includes(e.key)) {
+        e.preventDefault();
+        void back();
       } else if (e.key === 'f' || e.key === 'F') {
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen();
@@ -62,7 +67,7 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next]);
+  }, [next, back]);
 
   // Los botones se esconden si no se mueve el mouse
   useEffect(() => {
@@ -97,6 +102,15 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
       <div
         className={`fixed right-4 top-4 z-50 flex items-center gap-2 transition-opacity duration-500 ${visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
+        <button
+          type="button"
+          disabled={busy || !running}
+          onClick={() => void back()}
+          className="fw-b-secondary rounded-[14px] px-4 py-3 text-lg font-extrabold disabled:opacity-40"
+          title="Volver a la anterior (flecha ←)"
+        >
+          ◀ Atrás
+        </button>
         <button
           type="button"
           disabled={busy || !running}

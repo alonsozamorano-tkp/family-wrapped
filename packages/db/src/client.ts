@@ -5,7 +5,7 @@ export type Sql = postgres.Sql<{}>;
 const globalForDb = globalThis as unknown as { __fwSql?: Sql; __fwLastUse?: number; __fwGen?: number };
 
 /** Al descartar un cliente, se le da tiempo para terminar lo que está en curso (otras peticiones). */
-const DRAIN_S = 15;
+const DRAIN_S = 5;
 
 /**
  * En Vercel (Fluid compute) la función se "congela" entre peticiones. Mientras está congelada
@@ -29,7 +29,7 @@ function createClient(): Sql {
     prepare: false,
     // Supabase exige SSL; en Postgres local (Docker) no hay.
     ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
-    max: Number(process.env.DATABASE_POOL_MAX ?? 8),
+    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     // Una consulta a la vez por conexión. Por defecto postgres.js "encadena" consultas en una
     // conexión ocupada (pipelining) y el Transaction pooler de Supabase (Supavisor) se queda
     // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
