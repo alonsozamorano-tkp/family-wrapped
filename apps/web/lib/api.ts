@@ -116,11 +116,10 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
             .filter(Boolean)
             .join('\n\n'),
         });
-        // El admin ve el error real (para depurar); los celulares, un mensaje simple
-        const isAdmin = new URL(req.url).pathname.startsWith('/api/admin');
         return Response.json(
           {
-            error: e instanceof HangError ? 'El servidor tardó demasiado. Intenta de nuevo.' : isAdmin ? `Error interno: ${message}` : 'Error interno del servidor',
+            // App familiar: mostramos el error real también en los celulares (ayuda a depurar en vivo)
+            error: e instanceof HangError ? 'El servidor tardó demasiado. Intenta de nuevo.' : `Error interno: ${message}`,
           },
           { status: e instanceof HangError ? 504 : 500 },
         );
