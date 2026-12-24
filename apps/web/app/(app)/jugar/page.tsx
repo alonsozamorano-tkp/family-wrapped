@@ -34,7 +34,16 @@ function useWakeLock(active: boolean) {
 }
 
 export default function PlayPage() {
-  const { data, error, reload, setData } = useApi<PartyPhoneData>('/api/party', { refresh: 2000 });
+  // Pulso liviano cada 2 s; los datos completos solo cuando algo cambia (y cada 20 s por si acaso)
+  const pulse = useApi<{ open: boolean; key: string }>('/api/party/pulse', { refresh: 2000 });
+  const { data, error, reload, setData } = useApi<PartyPhoneData>('/api/party', { refresh: 20000 });
+  const lastKey = useRef<string | null>(null);
+  const pulseKey = pulse.data?.key ?? null;
+  useEffect(() => {
+    if (!pulseKey) return;
+    if (lastKey.current !== null && lastKey.current !== pulseKey) void reload();
+    lastKey.current = pulseKey;
+  }, [pulseKey, reload]);
   const [offline, setOffline] = useState(false);
   const seenRound = useRef<number | null>(null);
 

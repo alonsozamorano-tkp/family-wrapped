@@ -61,7 +61,7 @@ if (!M) failures.push('entrar: no llegó la cookie de sesión');
 for (const page of ['/', '/entrar', '/inicio', '/premios', '/yo', '/numeros', '/linea', '/jugar', '/fiesta', '/perfil', '/datos', '/musica']) {
   await call('pantalla', page, { cookie: M });
 }
-for (const api of ['/api/home', '/api/premios', '/api/profile', '/api/music', '/api/recommendation', '/api/party', '/api/me/photos', '/api/news']) {
+for (const api of ['/api/home', '/api/premios', '/api/profile', '/api/music', '/api/recommendation', '/api/party', '/api/me/photos', '/api/news', '/api/party/pulse']) {
   await call('api celular', api, { cookie: M });
 }
 const tl = await call('Nuestro 2026', '/api/timeline', {

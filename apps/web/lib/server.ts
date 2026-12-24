@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 // Lógica de negocio del servidor que combina varias consultas.
 import { achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
@@ -672,7 +673,9 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   if (!s.partyUnlocked && !(await isTester(me.id))) return { unlocked: false, partyAt: s.partyAt };
 
   // En paralelo: entrar a la sala, tabla de puntajes y categorías reveladas.
-  const extras = Promise.all([party.join(me.id), computeStats(), categories.listAll()]);
+  // Entrar a la sala se anota después de responder (nunca hace esperar al celular)
+  after(() => party.join(me.id).catch(() => {}));
+  const extras = Promise.all([Promise.resolve(), computeStats(), categories.listAll()]);
   const screen = s.screen;
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
