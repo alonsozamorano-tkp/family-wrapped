@@ -24,12 +24,18 @@ function createClient(): Sql {
   // y el pooler de Supabase se queda esperando. El SSL se configura abajo.
   const parsed = new URL(raw);
   parsed.search = '';
+  // Supabase: usamos el SESSION pooler (5432) en vez del transaction pooler (6543).
+  // Medido con /api/health?deep: en 6543 las consultas que tardan un poco se cuelgan al reutilizar
+  // una conexión (de ahí los 504 y CONNECTION_DESTROYED); en 5432 todo responde normal.
+  // Se puede forzar otro puerto con DATABASE_PORT.
+  if (/pooler\.supabase\.com$/.test(parsed.hostname)) parsed.port = process.env.DATABASE_PORT || '5432';
   const url = parsed.toString();
   return postgres(url, {
     prepare: false,
     // Supabase exige SSL; en Postgres local (Docker) no hay.
     ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
-    max: Number(process.env.DATABASE_POOL_MAX ?? 5),
+    // En session mode cada conexión abierta ocupa una de la base (el plan gratis tiene pocas): pocas por instancia.
+    max: Number(process.env.DATABASE_POOL_MAX ?? 3),
     // Una consulta a la vez por conexión. Por defecto postgres.js "encadena" consultas en una
     // conexión ocupada (pipelining) y el Transaction pooler de Supabase (Supavisor) se queda
     // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
@@ -38,7 +44,9 @@ function createClient(): Sql {
     // Sin temporizadores por conexión: en Vercel la función se congela entre pedidos y, al despertar,
     // esos temporizadores atrasados cerraban una conexión justo cuando un pedido nuevo la tomaba
     // ("write CONNECTION_DESTROYED"). En su lugar, el cliente entero se renueva si estuvo quieto (STALE_MS).
-    idle_timeout: 0,
+    // En session mode las conexiones quietas ocupan cupos de la base: se cierran a los 20 s.
+    // (Si la función estuvo congelada, el cliente entero ya se renovó antes de usarse: ver STALE_MS.)
+    idle_timeout: 20,
     ...({ max_lifetime: null } as object),
     connect_timeout: 8,
     keep_alive: 10,
