@@ -103,12 +103,12 @@ export async function closeDb() {
 export const toJson = (value: unknown) => JSON.stringify(value ?? null);
 
 /** Cliente aparte, de una sola conexión, para pruebas de diagnóstico (/api/health?deep). */
-export function createProbeClient(url: string, ssl: unknown, maxPipeline = 1) {
+export function createProbeClient(url: string, ssl: unknown, maxPipeline = 1, max = 1) {
   return postgres(url, {
     ...({ max_pipeline: maxPipeline } as object),
     ssl: ssl as 'require',
     prepare: false,
-    max: 1,
+    max,
     connect_timeout: 6,
     idle_timeout: 1,
     onnotice: () => {},

@@ -195,6 +195,43 @@ async function deepProbe(raw: string | undefined) {
     }
   }
 
+  // ¿Aguanta varias consultas seguidas por la MISMA conexión? (una tras otra, esperando cada una)
+  for (const port of ['6543', '5432']) {
+    const u = new URL(base.toString());
+    u.port = port;
+    const c = createProbeClient(u.toString(), 'require', 1);
+    const name = `${port}: 1 conexión, 3 consultas seguidas`;
+    const times: number[] = [];
+    try {
+      for (let i = 0; i < 3; i++) {
+        const t = Date.now();
+        await withTimeout(c`select ${i}::int as n`, 5000, `${name} (#${i + 1})`);
+        times.push(Date.now() - t);
+      }
+      result[name] = { ok: true, ms: times };
+    } catch (e) {
+      result[name] = { ok: false, ms: times, error: (e as Error).message };
+    } finally {
+      c.end({ timeout: 0 }).catch(() => {});
+    }
+  }
+  // 5432 como la app: 6 en paralelo, dos rondas (la segunda reusa las conexiones)
+  {
+    const u = new URL(base.toString());
+    u.port = '5432';
+    const c = createProbeClient(u.toString(), 'require', 1, 5);
+    for (const round of ['5432: 6 en paralelo (1)', '5432: 6 en paralelo (2, conexiones ya abiertas)']) {
+      const t = Date.now();
+      try {
+        await withTimeout(Promise.all(Array.from({ length: 6 }, () => c`select pg_sleep(0.05)`)), 8000, round);
+        result[round] = { ok: true, ms: Date.now() - t };
+      } catch (e) {
+        result[round] = { ok: false, ms: Date.now() - t, error: (e as Error).message };
+      }
+    }
+    c.end({ timeout: 0 }).catch(() => {});
+  }
+
   // ¿Quién está ocupando la base? (conexiones colgadas o transacciones abiertas)
   const probe = createProbeClient(base.toString(), 'require');
   try {
