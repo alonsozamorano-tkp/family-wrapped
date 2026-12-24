@@ -1,4 +1,6 @@
 import { achievements, db, game, party, partyGames, settings, state } from '@fw/db';
+import type { GuessWhoPlan } from '@fw/shared';
+import { requeueGuessWho } from './gamePlan';
 
 /**
  * Modo prueba: la fiesta se abre SOLO para algunos integrantes (los "testers").
@@ -104,7 +106,13 @@ export async function endTest() {
     await achievements.clear();
   }
   for (const id of t.roundIds) await game.requeue(id);
-  for (const id of t.gameIds) await partyGames.remove(id);
+  for (const id of t.gameIds) {
+    // Un "Adivina quién es" preparado por Claude vuelve a su cola
+    const g = await partyGames.get(id);
+    const plan = (g?.state as { plan?: GuessWhoPlan } | undefined)?.plan;
+    if (plan) await requeueGuessWho(plan);
+    await partyGames.remove(id);
+  }
   await party.resetParticipants();
   await settings.set('auto_since_game', '0');
   await saveTest(EMPTY);

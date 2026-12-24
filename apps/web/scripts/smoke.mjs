@@ -197,6 +197,25 @@ const testCat = await call('premio para la prueba', '/api/admin/categories', {
   method: 'POST', cookie: A, expect: (s, j) => is2xx(s) && j?.id,
   body: { ...newCat, title: 'Premio de prueba (fiesta)', optionKind: 'member', membersCanNominate: false },
 });
+// Juegos de Claude (import): Adivina quién es con pistas elegidas, conclusión y ¿quién dijo esto?, en orden
+const fam = await call('integrantes', '/api/members', { cookie: M, expect: is2xx });
+const names = Array.isArray(fam.json) ? fam.json.map((m) => m.name) : [];
+if (names.length >= 3) {
+  const plan = { games: [
+    { type: 'guess_who', target: names[0], clues: ['Pista difícil', 'Pista media', 'Pista fácil'] },
+    { type: 'conclusion', question: '¿Quién es el más entretenido?', answerType: 'choice', choices: names.slice(0, 3), correctChoice: names[1], explanation: 'porque sí' },
+    { type: 'who_said', quote: 'Me encanta el pan amasado', context: '¿Tu comida favorita?', answer: names[2], choices: names.slice(0, 3), explanation: 'lo dijo en Yo' },
+    { type: 'guess_who', target: 'Nadie Inexistente', clues: ['a', 'b', 'c'] },
+  ] };
+  await call('importar juegos de Claude', '/api/admin/ai/import', {
+    method: 'POST', cookie: A, body: { text: '```json\n' + JSON.stringify(plan) + '\n```' },
+    expect: (s, j) => is2xx(s) && j?.count === 3 && j?.guessWho === 1 && j?.discarded === 1,
+  });
+  await call('cola de juegos en orden', '/api/admin/ai', {
+    cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j.guessWho[0].order === 1 && j?.queued?.length === 2 && j.queued[0].sortOrder === 2,
+  });
+}
+await call('estado del modo automático', '/api/admin/auto', { cookie: A, expect: (s, j) => is2xx(s) && typeof j?.canFinish === 'boolean' });
 await call('empezar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'test', memberIds: [me.id] }, expect: is2xx });
 const seenScreens = new Set();
 for (let i = 0; i < 40; i++) {
@@ -222,7 +241,11 @@ await call('final: logros', '/api/admin/screen', { method: 'PUT', cookie: A, bod
 await call('tele: 8 logros', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.type === 'final' && j.view.step === 'awards' && j.view.awards?.length === 8 });
 await call('siguiente: tabla completa', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'next' }, expect: is2xx });
 await call('tele: tabla', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.step === 'table' });
+await call('terminar fiesta (salta a resultados)', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'finish' }, expect: (s) => s < 500 });
 await call('terminar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'endTest' }, expect: is2xx });
+if (names.length >= 3) {
+  await call('la prueba devuelve los juegos a la cola', '/api/admin/ai', { cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j?.queued?.length === 2 });
+}
 
 // Reiniciar datos (al final): sin la palabra no hace nada; con ella, borra
 await call('reiniciar sin confirmar', '/api/admin/reset', { method: 'POST', cookie: A, body: { confirm: 'no' }, expect: (s) => s === 400 });

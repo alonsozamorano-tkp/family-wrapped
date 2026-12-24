@@ -326,3 +326,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fw-spark, .fw-ach-crown, .fw-ach-dart, .fw-ach-ballot, .fw-ach-star, .fw-ach-poop, .fw-ach-eagle, .fw-ach-game, .fw-ach-sweat { animation: none; }
 }
+
+/* Columnas de resultados que suben desde abajo */
+.fw-col-grow { animation: fwColGrow 2.8s cubic-bezier(0.25, 1, 0.3, 1) both; transform-origin: 50% 100%; }
+@keyframes fwColGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .fw-col-grow { animation: none; } }

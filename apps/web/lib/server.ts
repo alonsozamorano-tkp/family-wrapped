@@ -651,6 +651,8 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
         surprise = {
           aiName: (await getAiSettings()).aiName,
           answerType: d.answerType,
+          style: d.style ?? null,
+          context: d.context ?? '',
           correctNumber: d.answerType === 'number' && round.status === 'revealed' ? round.correctChoice : null,
           explanation: round.status === 'revealed' ? d.explanation : '',
           unit: d.unit ?? '',

@@ -1,5 +1,5 @@
 import type { GameGuess, PartyGame } from '@fw/db';
-import type { GameControl, GameKind, GameTvView, Member, PhoneGame } from '@fw/shared';
+import type { GameControl, GameKind, GameTvView, GuessWhoPlan, Member, PhoneGame } from '@fw/shared';
 
 /** Lo que cualquier juego necesita saber de la fiesta en este momento. */
 export interface GameContext {
@@ -24,8 +24,8 @@ export interface GameDefinition<S = Record<string, unknown>> {
   points: number;
   /** ¿Se cumplen las condiciones para jugarlo? */
   availability(): Promise<{ available: boolean; reason: string }>;
-  /** Prepara una partida nueva (el estado inicial). */
-  start(ctx: GameContext): Promise<S>;
+  /** Prepara una partida nueva (el estado inicial). `plan`: lo que preparó Claude (si hay). */
+  start(ctx: GameContext, opts?: { plan?: GuessWhoPlan }): Promise<S>;
   /** Título corto (para listas y el celular). */
   title(game: PartyGame<S>, ctx: GameContext): string;
   /** Botones y datos del admin (puede incluir la respuesta). */

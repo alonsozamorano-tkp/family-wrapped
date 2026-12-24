@@ -25,6 +25,7 @@ import { TrophyScreen } from './TrophyScreen';
 import { JoinQr } from '../JoinQr';
 import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
+import { RevealView, revealDuration, useRevealStyle, type RevealItem } from './Reveals';
 import { cn } from '../ui';
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
@@ -354,23 +355,7 @@ function Nominees({ view }: { view: CategoryView }) {
   );
 }
 
-type RevealStyle = 'bars' | 'tie' | 'suspense' | 'podium';
-
-/** Elige la animación según cómo vinieron los votos. */
-function pickRevealStyle(results: ResultRow[]): RevealStyle {
-  const top = results.filter((r) => r.rank === 1);
-  if (top.length > 1) return 'tie';
-  const [a, b, c] = results.map((r) => r.score);
-  if (!b || b <= 0 || a! >= b * 1.8) return 'bars'; // paliza: barras donde se note la diferencia
-  if (c !== undefined && c > 0 && a! - c <= Math.max(1, a! * 0.3)) return 'suspense'; // reñido: uno por uno
-  return 'podium';
-}
-
-const REVEAL_DURATION: Record<RevealStyle, number> = { bars: 5.8, tie: 6.5, suspense: 11, podium: 7.5 };
-
 function Results({ view }: { view: CategoryView }) {
-  const t = useElapsed();
-  const style = pickRevealStyle(view.results);
   if (view.voters === 0) {
     return (
       <Stage>
@@ -379,136 +364,31 @@ function Results({ view }: { view: CategoryView }) {
       </Stage>
     );
   }
-  const done = t > REVEAL_DURATION[style];
-  const bars = view.results.slice(0, 8).map((r) => ({
+  return <CategoryReveal view={view} />;
+}
+
+function CategoryReveal({ view }: { view: CategoryView }) {
+  const t = useElapsed();
+  const items: RevealItem[] = view.results.map((r) => ({
     key: r.option.id,
-    visual: <OptionVisual option={r.option} size={56} />,
     label: r.option.label,
     value: r.score,
     display: r.display,
-    winner: r.rank === 1,
+    rank: r.rank,
+    render: (size, className) => <OptionVisual option={r.option} size={size} className={className} />,
   }));
-
+  const style = useRevealStyle(items, `cat-${view.category.id}`);
+  const done = t > revealDuration(style, items.length);
   return (
     <Stage className="justify-start gap-6 pt-10">
       <h1 className="anim-rise text-4xl font-black text-white/80">
         {view.category.emoji} {view.category.title}
       </h1>
       <div className="flex w-full flex-1 flex-col items-center justify-center">
-        {(style === 'bars' || style === 'tie') && <BarsReveal rows={bars} tie={style === 'tie'} t={t} />}
-        {style === 'suspense' && <SuspenseReveal results={view.results} t={t} />}
-        {style === 'podium' && <PodiumReveal results={view.results} />}
+        <RevealView style={style} items={items} t={t} />
       </div>
       {done && view.reveal && <RevealPanel reveal={view.reveal} />}
     </Stage>
-  );
-}
-
-interface BarRow {
-  key: number | string;
-  visual: ReactNode;
-  label: string;
-  value: number;
-  display: string;
-  winner: boolean;
-}
-
-function BarsReveal({ rows, tie, t, title }: { rows: BarRow[]; tie: boolean; t: number; title?: string }) {
-  const max = Math.max(...rows.map((r) => r.value), 0.0001);
-  const showWinner = t > 4.4;
-  return (
-    <div className="w-full max-w-6xl space-y-4">
-      {title && <p className="mb-6 text-3xl text-white/60">{title}</p>}
-      {rows.map((r, i) => (
-        <div key={r.key} className="anim-rise flex items-center gap-4" style={delay(i * 0.08)}>
-          <div className={cn('flex w-72 shrink-0 items-center gap-3 text-left', showWinner && r.winner && 'anim-pop')}>
-            {r.visual}
-            <span className={cn('truncate text-2xl font-bold', showWinner && r.winner && 'text-[#1ED760]')}>
-              {showWinner && r.winner ? '👑 ' : ''}
-              {r.label}
-            </span>
-          </div>
-          <div className="h-12 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-            <div
-              className={cn('anim-grow h-full rounded-full', r.winner ? 'bg-party' : 'bg-white/35', showWinner && r.winner && 'anim-glow')}
-              style={{ '--w': `${Math.max(2, (r.value / max) * 100)}%`, animationDelay: `${0.3 + i * 0.08}s` } as CSSProperties}
-            />
-          </div>
-          <span className={cn('w-44 shrink-0 text-left text-xl font-bold transition-opacity', t > 4 ? 'opacity-100' : 'opacity-0')}>{r.display}</span>
-        </div>
-      ))}
-      {tie && t > 5 && <p className="anim-pop pt-6 text-7xl font-black text-amber-300">🤝 ¡EMPATE!</p>}
-    </div>
-  );
-}
-
-function SuspenseReveal({ results, t }: { results: ResultRow[]; t: number }) {
-  const [first, second, third] = results;
-  const slots: { row: ResultRow | undefined; place: number; at: number }[] = [
-    { row: second, place: 2, at: 4 },
-    { row: first, place: 1, at: 9 },
-    { row: third, place: 3, at: 1.5 },
-  ];
-  return (
-    <div className="flex flex-col items-center gap-10">
-      <p className={cn('text-4xl font-black', t < 9 ? 'text-white/80' : 'text-[#1ED760]')}>
-        {t < 6.5 ? 'Esto estuvo reñido… 😬' : t < 9 ? '🥁 Y el ganador es…' : `🎉 ¡${first?.option.label}! 🎉`}
-      </p>
-      <div className="flex items-end justify-center gap-10">
-        {slots.map(({ row, place, at }) => {
-          const shown = t >= at;
-          const size = place === 1 ? 220 : 160;
-          return (
-            <div key={place} className="flex w-80 flex-col items-center gap-4">
-              {shown && row ? (
-                <div className="anim-flip flex flex-col items-center gap-3">
-                  <OptionVisual option={row.option} size={size} className={place === 1 ? 'anim-glow' : ''} />
-                  <p className={cn('font-black leading-tight', place === 1 ? 'text-5xl' : 'text-3xl')}>{row.option.label}</p>
-                  <p className="text-xl text-white/60">{row.display}</p>
-                </div>
-              ) : (
-                <div
-                  className={cn('flex items-center justify-center rounded-3xl bg-white/10 text-8xl font-black text-white/40', place === 1 && t > 6.5 && 'anim-shake')}
-                  style={{ width: size, height: size }}
-                >
-                  ?
-                </div>
-              )}
-              <div className={cn('w-full rounded-t-2xl pt-3 text-6xl', place === 1 ? 'h-40 bg-party' : place === 2 ? 'h-28 bg-white/15' : 'h-20 bg-white/10')}>
-                {medal(place)}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function Podium({ row, place, at }: { row: ResultRow | undefined; place: 1 | 2 | 3; at: number }) {
-  if (!row) return <div className="w-72" />;
-  const height = { 1: 'h-64', 2: 'h-48', 3: 'h-36' }[place];
-  const size = place === 1 ? 200 : 150;
-  return (
-    <div className="anim-rise flex w-72 flex-col items-center" style={delay(at)}>
-      <OptionVisual option={row.option} size={size} className={place === 1 ? 'anim-glow' : ''} />
-      <p className={cn('mt-4 font-black leading-tight', place === 1 ? 'text-5xl' : 'text-3xl')}>{row.option.label}</p>
-      <p className="mt-1 text-xl text-white/60">{row.display}</p>
-      <div className={cn('mt-4 flex w-full items-start justify-center rounded-t-2xl pt-4 text-6xl', height, place === 1 ? 'bg-party' : 'bg-white/10')}>
-        {medal(row.rank)}
-      </div>
-    </div>
-  );
-}
-
-function PodiumReveal({ results }: { results: ResultRow[] }) {
-  const [first, second, third] = results;
-  return (
-    <div className="flex items-end justify-center gap-6">
-      <Podium row={second} place={2} at={3} />
-      <Podium row={first} place={1} at={5.5} />
-      <Podium row={third} place={3} at={1} />
-    </div>
   );
 }
 
@@ -620,53 +500,60 @@ function QuestionResults({ view }: { view: QuestionView }) {
     );
   }
 
-  if (q.kind === 'choice') {
-    const counts = q.choices.map((c) => ({ c, people: view.rows.filter((r) => r.valueText === c) })).sort((a, b) => b.people.length - a.people.length);
-    const top = counts[0]?.people.length ?? 0;
-    return (
-      <Stage className="justify-start gap-8 pt-10">
-        <h1 className="text-4xl font-black text-white/80">📋 {q.prompt}</h1>
-        <BarsReveal
-          t={t}
-          tie={false}
-          rows={counts.map((x, i) => ({
-            key: i,
-            visual: (
-              <span className="flex -space-x-2">
-                {x.people.slice(0, 3).map((p) => (
-                  <Avatar key={p.member.id} emoji={p.member.emoji} color={p.member.color} photo={p.member.photoUrl} size={36} />
-                ))}
-              </span>
-            ),
-            label: x.c,
-            value: x.people.length,
-            display: `${x.people.length} · ${x.people.map((p) => p.member.name.split(' ')[0]).join(', ')}`,
-            winner: x.people.length === top && top > 0,
-          }))}
-        />
-      </Stage>
-    );
-  }
+  if (q.kind === 'choice') return <ChoiceQuestionReveal view={view} />;
+  return <NumberQuestionReveal view={view} />;
+}
 
+function ChoiceQuestionReveal({ view }: { view: QuestionView }) {
+  const t = useElapsed();
+  const q = view.question;
+  const counts = q.choices.map((c) => ({ c, people: view.rows.filter((r) => r.valueText === c) })).sort((a, b) => b.people.length - a.people.length);
+  const items: RevealItem[] = counts.map((x, i) => ({
+    key: i,
+    label: x.c,
+    value: x.people.length,
+    display: `${x.people.length} · ${x.people.map((p) => p.member.name.split(' ')[0]).join(', ')}`,
+    rank: 1 + counts.filter((y) => y.people.length > x.people.length).length,
+    render: (size) => (
+      <span className="flex -space-x-3">
+        {x.people.slice(0, 3).map((p) => (
+          <Avatar key={p.member.id} emoji={p.member.emoji} color={p.member.color} photo={p.member.photoUrl} size={Math.round(size * 0.6)} />
+        ))}
+        {!x.people.length && <span style={{ fontSize: size * 0.5 }}>🤷</span>}
+      </span>
+    ),
+  }));
+  const style = useRevealStyle(items, `q-${q.id}`);
+  return (
+    <Stage className="justify-start gap-8 pt-10">
+      <h1 className="text-4xl font-black text-white/80">📋 {q.prompt}</h1>
+      <div className="flex w-full flex-1 flex-col items-center justify-center">
+        <RevealView style={style} items={items} t={t} />
+      </div>
+    </Stage>
+  );
+}
+
+function NumberQuestionReveal({ view }: { view: QuestionView }) {
+  const t = useElapsed();
+  const q = view.question;
   const unit = q.unit ? ` ${q.unit}` : '';
+  const items: RevealItem[] = view.rows.slice(0, 10).map((r) => ({
+    key: r.member.id,
+    label: r.member.name,
+    value: r.valueNum ?? 0,
+    display: `${formatNumber(r.valueNum ?? 0)}${unit}`,
+    rank: r.rank,
+    render: (size, className) => <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={size} className={className} />,
+  }));
+  const style = useRevealStyle(items, `q-${q.id}`);
   return (
     <Stage className="justify-start gap-6 pt-10">
       <h1 className="text-4xl font-black text-white/80">📈 {q.prompt}</h1>
       <div className="flex w-full flex-1 flex-col items-center justify-center">
-        <BarsReveal
-          t={t}
-          tie={view.rows.filter((r) => r.rank === 1).length > 1}
-          rows={view.rows.slice(0, 10).map((r) => ({
-            key: r.member.id,
-            visual: <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={52} />,
-            label: r.member.name,
-            value: r.valueNum ?? 0,
-            display: `${formatNumber(r.valueNum ?? 0)}${unit}`,
-            winner: r.rank === 1,
-          }))}
-        />
+        <RevealView style={style} items={items} t={t} />
       </div>
-      {t > 6 && view.reveal && <RevealPanel reveal={view.reveal} />}
+      {t > revealDuration(style, items.length) && view.reveal && <RevealPanel reveal={view.reveal} />}
     </Stage>
   );
 }
@@ -1053,18 +940,19 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
   const t = useElapsed();
   const { round, counts, answeredMemberIds, eligible, surprise } = view;
   const revealed = round.status === 'revealed';
-  const name = surprise?.aiName ?? 'Sorpresa';
   const isNumber = surprise?.answerType === 'number';
+  const whoSaid = surprise?.style === 'who_said';
+  const name = whoSaid ? '¿Quién dijo esto?' : surprise?.style === 'conclusion' ? 'Claude concluye' : (surprise?.aiName ?? 'Sorpresa');
   const answered = members.filter((m) => answeredMemberIds.includes(m.id));
 
   // Al abrir: pantalla de "¡SORPRESA!" por unos segundos.
   if (round.status === 'open' && t < 3.5 && answeredMemberIds.length === 0) {
     return (
       <Stage className="bg-party text-black">
-        <p className="anim-pop text-[10rem] leading-none">✨</p>
+        <p className="anim-pop text-[10rem] leading-none">{whoSaid ? '🗣️' : surprise?.style === 'conclusion' ? '🧠' : '✨'}</p>
         <h1 className="anim-pop text-9xl font-black uppercase tracking-tight">¡{name}!</h1>
         <p className="anim-rise mt-6 text-4xl font-bold" style={delay(1)}>
-          Una pregunta que nadie vio venir…
+          {whoSaid ? 'Alguien de la familia respondió esto en la app…' : surprise?.style === 'conclusion' ? 'Claude cruzó los datos y sacó una conclusión…' : 'Una pregunta que nadie vio venir…'}
         </p>
       </Stage>
     );
@@ -1073,7 +961,10 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
   const correct = !isNumber ? round.choices.find((c) => c.id === round.correctChoice) : null;
   return (
     <Stage className="gap-8 bg-gradient-to-b from-fuchsia-600/25 to-transparent">
-      <p className="rounded-full bg-party px-6 py-2 text-2xl font-black uppercase text-black">✨ {name}</p>
+      <p className="rounded-full bg-party px-6 py-2 text-2xl font-black uppercase text-black">
+        {whoSaid ? '🗣️' : surprise?.style === 'conclusion' ? '🧠' : '✨'} {name}
+      </p>
+      {whoSaid && surprise?.context && <p className="anim-rise text-3xl font-bold text-white/60">A la pregunta “{surprise.context}”</p>}
       <h1 className="anim-rise max-w-6xl text-6xl font-black leading-tight">{round.prompt}</h1>
 
       {!revealed && !isNumber && (

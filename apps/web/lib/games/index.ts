@@ -1,5 +1,5 @@
 import { members, party, partyGames, state, type PartyGame } from '@fw/db';
-import type { GameControl, GameInfo, GameKind, GameSummary, GameTvView, Member, PhoneGame } from '@fw/shared';
+import type { GameControl, GameInfo, GameKind, GameSummary, GameTvView, GuessWhoPlan, Member, PhoneGame } from '@fw/shared';
 import { ApiError } from '../api';
 import { recordTestGame } from '../testMode';
 import { guessWho } from './guessWho';
@@ -55,11 +55,14 @@ export async function recentGames(): Promise<GameSummary[]> {
 }
 
 /** Empieza una partida y la pone en la tele. */
-export async function startGame(kind: GameKind): Promise<PartyGame> {
+export async function startGame(kind: GameKind, opts?: { plan?: GuessWhoPlan }): Promise<PartyGame> {
   const def = definition(kind);
-  const avail = await def.availability();
-  if (!avail.available) throw new ApiError(400, avail.reason);
-  const initial = await def.start(await context());
+  // Si lo preparó Claude, no hace falta cumplir las condiciones del modo automático
+  if (!opts?.plan) {
+    const avail = await def.availability();
+    if (!avail.available) throw new ApiError(400, avail.reason);
+  }
+  const initial = await def.start(await context(), opts);
   const game = await partyGames.create(kind, initial, def.points);
   await recordTestGame(game.id); // si es una prueba, se borra al terminarla
   await state.setScreen({ type: 'game', gameId: game.id });

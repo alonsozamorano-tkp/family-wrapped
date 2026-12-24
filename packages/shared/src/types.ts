@@ -282,6 +282,8 @@ export interface GameRound {
   status: RoundStatus;
   points: number;
   createdAt: string;
+  /** orden en la cola (los juegos que armó Claude) */
+  sortOrder?: number;
 }
 
 export interface GameRoundWithCount extends GameRound {
@@ -647,11 +649,27 @@ export interface SurpriseDetail {
   /** cómo se llegó a la respuesta (se muestra al revelar) */
   explanation: string;
   unit?: string;
+  /** tipo de juego: conclusión de Claude o "¿Quién dijo esto?" */
+  style?: SurpriseStyle;
+  /** "¿Quién dijo esto?": a qué pregunta respondió */
+  context?: string;
+}
+
+export type SurpriseStyle = 'conclusion' | 'who_said';
+
+/** "Adivina quién es" preparado por Claude: a quién y qué pistas (de la más difícil a la más fácil). */
+export interface GuessWhoPlan {
+  /** posición en el orden de juegos que armó Claude */
+  order: number;
+  targetId: number;
+  clues: string[];
 }
 
 export interface SurpriseResult {
   aiName: string;
   answerType: 'choice' | 'number';
+  style: SurpriseStyle | null;
+  context: string;
   correctNumber: number | null;
   explanation: string;
   unit: string;
@@ -675,6 +693,8 @@ export interface AiAdminData {
   defaultPrompt: string;
   hasKey: boolean;
   queued: GameRound[];
+  /** "Adivina quién es" preparados por Claude (en cola) */
+  guessWho: (GuessWhoPlan & { target: Member | null })[];
   revealedCount: number;
   nextAt: number | null;
 }

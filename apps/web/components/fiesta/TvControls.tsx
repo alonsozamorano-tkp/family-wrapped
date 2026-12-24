@@ -12,6 +12,7 @@ import { api } from '@/lib/client';
 export function TvControls({ screenKey, onChanged }: { screenKey: string; onChanged: () => void }) {
   const [label, setLabel] = useState<string>('');
   const [running, setRunning] = useState(false);
+  const [canFinish, setCanFinish] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const [visible, setVisible] = useState(true);
@@ -22,9 +23,10 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
 
   const refresh = useCallback(async () => {
     try {
-      const d = await api<{ label: string; unlocked: boolean; test: { active: boolean } }>('/api/admin/auto');
+      const d = await api<{ label: string; unlocked: boolean; test: { active: boolean }; canFinish?: boolean }>('/api/admin/auto');
       setLabel(d.label);
       setRunning(d.unlocked || d.test.active);
+      setCanFinish(!!d.canFinish);
     } catch {
       /* se reintenta con el próximo cambio */
     }
@@ -34,7 +36,7 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
     void refresh();
   }, [screenKey, refresh]);
 
-  const step = useCallback(async (action: 'next' | 'back') => {
+  const step = useCallback(async (action: 'next' | 'back' | 'finish') => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -62,6 +64,9 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
     }
   }, [onChanged]);
   const next = useCallback(() => step('next'), [step]);
+  const finish = useCallback(() => {
+    if (confirm('¿Terminar la fiesta ahora? Se salta lo que queda y se pasa directo al anuncio de resultados.')) void step('finish');
+  }, [step]);
   const back = useCallback(() => step('back'), [step]);
 
   // Teclado
@@ -115,6 +120,17 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
       <div
         className={`fixed right-4 top-4 z-50 flex items-center gap-2 transition-opacity duration-500 ${visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
+        {canFinish && running && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={finish}
+            className="rounded-[14px] bg-[#E22134] px-4 py-3 text-lg font-extrabold text-white disabled:opacity-40"
+            title="Saltar directo al anuncio de resultados"
+          >
+            🏁 Terminar fiesta
+          </button>
+        )}
         <button
           type="button"
           disabled={busy || !running}

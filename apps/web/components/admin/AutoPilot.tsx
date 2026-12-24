@@ -11,6 +11,7 @@ interface AutoData {
   pendingTrophies: number;
   screen: PartyScreen;
   label: string;
+  canFinish?: boolean;
   settings: { gameEvery: number; include: 'all' | 'categories' | 'questions' | 'demo'; leaderboardAfterGame: boolean; timeline: 'middle' | 'after_intro' | 'off' };
 }
 
@@ -27,7 +28,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
   const [tester, setTester] = useState<number | null>(null);
   const busyRef = useRef(false);
 
-  async function run(action: 'start' | 'next' | 'back' | 'test' | 'endTest' | 'trophies') {
+  async function run(action: 'start' | 'next' | 'back' | 'test' | 'endTest' | 'trophies' | 'finish') {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -39,7 +40,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
       if (r.needsAi) {
         setMsg({ text: 'Fiesta abierta. Claude está preparando las sorpresas en segundo plano…', ok: true });
         void api<{ count: number }>('/api/admin/ai/generate', { body: { party: true } })
-          .then((x) => setMsg({ text: `${x.count} sorpresas de Claude listas.`, ok: true }))
+          .then((x) => setMsg({ text: `${x.count} juegos de Claude listos.`, ok: true }))
           .catch((e) => setMsg({ text: `No se pudieron generar las sorpresas: ${(e as Error).message}`, ok: false }));
       }
     } catch (e) {
@@ -121,7 +122,18 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
             {busy ? 'Avanzando…' : finished ? 'La fiesta terminó' : `Siguiente ▶  ${data.label}`}
           </Button>
         </div>
-      ) : (
+      ) : null}
+      {running && data.canFinish ? (
+        <Button
+          variant="danger"
+          className="w-full"
+          disabled={busy}
+          onClick={() => confirm('¿Terminar la fiesta ahora? Se salta lo que queda y se pasa directo al anuncio de resultados.') && run('finish')}
+        >
+          🏁 Terminar fiesta (ir a los resultados)
+        </Button>
+      ) : null}
+      {running ? null : (
         <div className="space-y-3">
         <Button
           size="lg"
@@ -167,12 +179,12 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
 
       {showSettings && (
         <div className="grid gap-3 md:grid-cols-3">
-          <Field label="Un juego cada…">
+          <Field label="Un juego cada…" hint="Al azar dentro del rango. Los juegos y su orden los arma Claude (en IA)">
             <Select value={data.settings.gameEvery} onChange={(e) => save({ gameEvery: Number(e.target.value) })}>
               <option value={0}>Sin juegos</option>
               {[2, 3, 4, 5, 6].map((n) => (
                 <option key={n} value={n}>
-                  {n} premios
+                  {Math.max(1, n - 1)}–{n} premios
                 </option>
               ))}
             </Select>

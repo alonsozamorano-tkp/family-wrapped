@@ -1,5 +1,5 @@
 import { partyGames, profile, type GameGuess, type PartyGame } from '@fw/db';
-import { POINTS, type GuessWhoPhone, type GuessWhoTv, type Member } from '@fw/shared';
+import { POINTS, type GuessWhoPhone, type GuessWhoPlan, type GuessWhoTv, type Member } from '@fw/shared';
 import { ApiError } from '../api';
 import { evaluateGameAchievements } from '../achievements';
 import { getTest } from '../testMode';
@@ -19,6 +19,8 @@ interface State {
   winnerClue: number | null;
   /** partida de prueba: el tester puede adivinar aunque sea sobre él */
   testMode?: boolean;
+  /** si la preparó Claude (para devolverla a la cola al terminar una prueba) */
+  plan?: GuessWhoPlan;
 }
 
 const shuffle = <T,>(a: T[]) => {
@@ -64,7 +66,15 @@ export const guessWho: GameDefinition<State> = {
     };
   },
 
-  async start() {
+  async start(ctx, opts) {
+    // Preparado por Claude: él eligió a quién y qué pistas (de la más difícil a la más fácil)
+    const plan = opts?.plan;
+    if (plan) {
+      if (!ctx.byId.has(plan.targetId)) throw new ApiError(400, 'La persona de este "Adivina quién es" ya no está');
+      const clues = plan.clues.map((c) => c.trim()).filter(Boolean).slice(0, MAX_CLUES);
+      if (!clues.length) throw new ApiError(400, 'Este "Adivina quién es" no tiene pistas');
+      return { targetId: plan.targetId, clues, shown: 1, winnerClue: null, testMode: (await getTest()).active, plan };
+    }
     const pool = await qualifying();
     if (!(await this.availability()).available) throw new ApiError(400, (await this.availability()).reason);
     // Preferimos a alguien que todavía no haya salido en otra partida.

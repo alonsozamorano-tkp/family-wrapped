@@ -1,4 +1,4 @@
-import { achievements, defaultPhotos, game, settings, state, timeline } from '@fw/db';
+import { achievements, categories, defaultPhotos, game, profile, settings, state, timeline } from '@fw/db';
 import type { PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
@@ -6,7 +6,8 @@ import { FINAL_TIMES } from './finalShow';
 import { gameAction, gameControl, listGames, startGame } from './games';
 import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
 import { INTRO_SLIDES } from './intro';
-import { getTest, startTest } from './testMode';
+import { getTest, startTest, withTestReveals } from './testMode';
+import { guessWhoQueue, takeGuessWho } from './gamePlan';
 
 /**
  * Presentación (diapositivas: nada avanza solo, cada "Siguiente" pasa a la próxima):
@@ -75,29 +76,54 @@ async function sinceGame() {
 }
 const setSinceGame = (n: number) => settings.set('auto_since_game', String(n));
 
-/** Juegos que se pueden lanzar ahora (en orden aleatorio, evitando repetir el último tipo). */
-async function availableGames(): Promise<('guess_who' | 'surprise')[]> {
-  const [games, ai, queue, last] = await Promise.all([listGames(), getAiSettings(), game.queued(), settings.get('auto_last_game')]);
-  const out: ('guess_who' | 'surprise')[] = [];
-  if (games.find((g) => g.kind === 'guess_who')?.available) out.push('guess_who');
-  if (ai.enabled && queue.length > 0) out.push('surprise');
-  out.sort(() => Math.random() - 0.5);
-  // Si hay de los dos, no repetimos el mismo tipo dos veces seguidas.
-  if (out.length > 1 && out[0] === last) out.reverse();
-  return out;
+/** Cada cuántas revelaciones toca el próximo juego (al azar entre gameEvery-1 y gameEvery: 3 → cada 2 o 3). */
+async function gameGap(cfg: AutoSettings): Promise<number> {
+  const saved = Number(await settings.get('auto_game_gap'));
+  if (Number.isFinite(saved) && saved > 0) return saved;
+  return Math.max(1, cfg.gameEvery - 1);
 }
 
+async function afterGameLaunched() {
+  const cfg = await getAutoSettings();
+  const min = Math.max(1, cfg.gameEvery - 1);
+  const gap = min + Math.floor(Math.random() * (Math.max(min, cfg.gameEvery) - min + 1));
+  await Promise.all([setSinceGame(0), settings.set('auto_game_gap', String(gap))]);
+}
+
+/**
+ * Lanza el siguiente juego en el orden que armó Claude (Adivina quién es, conclusiones, ¿quién dijo esto?).
+ * Si no hay juegos de Claude, un "Adivina quién es" automático (si se cumplen las condiciones).
+ */
 async function launchGame(): Promise<boolean> {
-  for (const kind of await availableGames()) {
-    try {
-      if (kind === 'guess_who') await startGame('guess_who');
-      else if (!(await launchSurprise())) continue;
-      await settings.set('auto_last_game', kind);
-      await setSinceGame(0);
-      return true;
-    } catch {
-      /* si uno falla, probamos el otro */
+  const ai = await getAiSettings();
+  if (ai.enabled) {
+    for (let tries = 0; tries < 6; tries++) {
+      const [rounds, plans] = await Promise.all([game.queued(), guessWhoQueue()]);
+      const r = rounds[0];
+      const p = plans[0];
+      if (!r && !p) break;
+      try {
+        if (p && (!r || p.order < (r.sortOrder ?? Infinity))) {
+          await takeGuessWho(p.order);
+          await startGame('guess_who', { plan: p });
+        } else if (!(await launchSurprise())) {
+          continue;
+        }
+        await afterGameLaunched();
+        return true;
+      } catch {
+        /* un juego que no cuadra (ya salió de la cola): probamos el siguiente */
+      }
     }
+  }
+  try {
+    if ((await listGames()).find((g) => g.kind === 'guess_who')?.available) {
+      await startGame('guess_who');
+      await afterGameLaunched();
+      return true;
+    }
+  } catch {
+    /* sin juego esta vez */
   }
   return false;
 }
@@ -106,7 +132,7 @@ async function launchGame(): Promise<boolean> {
 async function nextItem() {
   const cfg = await getAutoSettings();
   const pending = await pendingItems(cfg.include);
-  if (cfg.gameEvery > 0 && (await sinceGame()) >= cfg.gameEvery && (await launchGame())) return;
+  if (cfg.gameEvery > 0 && (await sinceGame()) >= (await gameGap(cfg)) && (await launchGame())) return;
   if (!pending.length) {
     await applyScreen({ type: 'final' });
     return;
@@ -333,4 +359,22 @@ export async function startTestParty(memberIds: number[]) {
   // La prueba usa los datos reales (si quedó en "Solo eventos de PRUEBA", vuelve a todo)
   if ((await getAutoSettings()).include === 'demo') await saveAutoSettings({ include: 'all' });
   await applyScreen({ type: 'lobby' });
+}
+
+/** Premios + preguntas revelados en esta fiesta (en una prueba, los de la prueba). */
+export async function revealedSoFar(): Promise<number> {
+  const [cats, qs] = await Promise.all([categories.listAll(), profile.listQuestions()]);
+  const [c, q] = await Promise.all([withTestReveals(cats, 'category'), withTestReveals(qs, 'question')]);
+  return c.filter((x) => x.phase === 'revealed').length + q.filter((x) => x.phase === 'revealed').length;
+}
+
+/** Desde cuántas rondas aparece el botón "Terminar fiesta". */
+export const FINISH_AFTER = 2;
+
+/** "Terminar fiesta": salta directo al anuncio de resultados. */
+export async function finishParty() {
+  const s = await state.get();
+  if (!s.partyUnlocked && !(await getTest()).active) throw new ApiError(400, 'La fiesta no ha empezado');
+  if (s.screen.type === 'final') throw new ApiError(400, 'Ya estamos en los resultados');
+  await applyScreen({ type: 'final' });
 }
