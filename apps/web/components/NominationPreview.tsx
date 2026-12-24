@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { OptionItem, OptionReactionKind, OptionReactions } from '@fw/shared';
 import { api } from '@/lib/client';
@@ -133,22 +133,42 @@ function PreviewOverlay({
   onClose: () => void;
 }) {
   const pic = option.imageUrl ?? option.memberPhoto ?? option.media?.image ?? null;
+  // Ojo: onClose cambia en cada render (al reaccionar); se guarda en una ref para que el bloqueo del scroll
+  // se ponga una sola vez y se quite bien al cerrar.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = prev === 'hidden' ? '' : prev;
     };
-  }, [onClose]);
+  }, []);
+  // El emoji grande desaparece solo y nunca bloquea los toques
+  const [showBurst, setShowBurst] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    setShowBurst(true);
+    const id = setTimeout(() => setShowBurst(false), 900);
+    return () => clearTimeout(id);
+  }, [burst]);
 
   const superDisabled = busy || (mine !== 'super' && superLeft <= 0);
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 overflow-y-auto bg-black/92 p-4 backdrop-blur" onClick={onClose}>
-      <button type="button" aria-label="Cerrar" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-xl font-black" onClick={onClose}>
+      <button
+        type="button"
+        aria-label="Cerrar"
+        className="fixed right-3 top-3 z-[80] flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-2xl font-black backdrop-blur active:scale-90"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+      >
         ✕
       </button>
       <div className="anim-pop relative flex max-h-[58dvh] w-full max-w-lg items-center justify-center" onClick={(e) => e.stopPropagation()}>
@@ -158,7 +178,7 @@ function PreviewOverlay({
         ) : (
           <OptionVisual option={option} size={220} />
         )}
-        {burst && (
+        {burst && showBurst && (
           <span key={burst.n} className="fw-heart-pop pointer-events-none absolute text-[7rem] drop-shadow-2xl">
             {burst.kind === 'super' ? SUPER_ICON : POOP_ICON}
           </span>
@@ -204,6 +224,9 @@ function PreviewOverlay({
           </>
         )}
         {error && <p className="text-sm font-bold text-red-400">{error}</p>}
+        <button type="button" onClick={onClose} className="mx-auto mt-1 block rounded-full bg-white/10 px-6 py-2 text-sm font-bold active:scale-95">
+          Cerrar
+        </button>
       </div>
     </div>,
     document.body,
