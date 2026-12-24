@@ -75,6 +75,22 @@ export async function nextSortOrder(): Promise<number> {
 }
 
 /** Al cambiar el modo, los votos anteriores pierden sentido: se borran. */
+/**
+ * Al cambiar el tipo de candidatos (integrantes ↔ cosas) o cómo se nomina (nombre y foto ↔ búsqueda),
+ * se quitan las opciones que ya no calzan (con sus nominaciones y votos) y las apuestas del premio.
+ */
+export async function alignOptionsToType(id: number, optionKind: 'member' | 'text', mediaKind: string | null) {
+  await db().begin(async (t) => {
+    if (optionKind === 'member') await t`delete from options where category_id = ${id} and member_id is null`;
+    else await t`delete from options where category_id = ${id} and member_id is not null`;
+    if (optionKind === 'text' && mediaKind) {
+      await t`delete from options where category_id = ${id} and (media is null or media->>'kind' <> ${mediaKind})`;
+    }
+    await t`delete from votes where category_id = ${id}`;
+    await t`delete from bets where target_kind = 'category' and target_id = ${id}`;
+  });
+}
+
 export async function clearVotes(id: number) {
   await db()`delete from votes where category_id = ${id}`;
 }

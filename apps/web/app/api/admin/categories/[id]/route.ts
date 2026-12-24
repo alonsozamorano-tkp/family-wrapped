@@ -20,9 +20,13 @@ export const PATCH = handler(async (req, ctx: IdCtx) => {
   const before = await categories.get(id);
   if (!before) notFound('Categoría no encontrada');
   const after = await categories.update(id, normalizeCategory(patch, before));
-  if (after) await ensureFamilyOptions(after);
+  if (!after) notFound('Categoría no encontrada');
+  // Cambió el tipo de candidatos o cómo se nomina: fuera las opciones que ya no calzan
+  const typeChanged = before.optionKind !== after.optionKind || (before.mediaKind ?? null) !== (after.mediaKind ?? null);
+  if (typeChanged) await categories.alignOptionsToType(id, after.optionKind, after.mediaKind ?? null);
+  await ensureFamilyOptions(after);
   // Si cambia el modo, los votos anteriores ya no significan lo mismo.
-  if (after && before.mode !== after.mode) await categories.clearVotes(id);
+  if (!typeChanged && before.mode !== after.mode) await categories.clearVotes(id);
   return after;
 });
 

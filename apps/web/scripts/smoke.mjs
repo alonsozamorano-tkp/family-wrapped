@@ -122,6 +122,17 @@ if (catId) {
     await call('votar', `/api/categories/${catId}/votes`, { method: 'POST', body: { optionIds: [optionId] }, cookie: M });
     await call('apostar', '/api/bets', { method: 'POST', body: { targetKind: 'category', targetId: catId, choice: optionId }, cookie: M });
   }
+  // Cambiar tipo de candidatos y forma de votar: el celular debe verlo al tiro, sin las opciones viejas
+  await call('cambiar a integrantes + tinder', `/api/admin/categories/${catId}`, { method: 'PATCH', body: { ...newCat, optionKind: 'member', mode: 'swipe' }, cookie: A, expect: is2xx });
+  await call('celular ve el cambio', `/api/categories/${catId}`, {
+    cookie: M,
+    expect: (s, j) => is2xx(s) && j?.category?.mode === 'swipe' && j?.category?.optionKind === 'member' && j.options.length > 0 && j.options.every((o) => o.memberId),
+  });
+  await call('volver a cosas + votación', `/api/admin/categories/${catId}`, { method: 'PATCH', body: { ...newCat, optionKind: 'text', mode: 'vote' }, cookie: A, expect: is2xx });
+  await call('celular ve cosas sin integrantes', `/api/categories/${catId}`, {
+    cookie: M,
+    expect: (s, j) => is2xx(s) && j?.category?.optionKind === 'text' && j?.category?.membersCanNominate === true && j.options.every((o) => !o.memberId),
+  });
   await call('borrar premio', `/api/admin/categories/${catId}`, { method: 'DELETE', cookie: A, expect: is2xx });
 }
 

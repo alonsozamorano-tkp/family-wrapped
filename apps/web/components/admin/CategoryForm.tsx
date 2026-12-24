@@ -38,6 +38,8 @@ export function CategoryForm({
 
   async function submit() {
     if (hasVotes && v.mode !== initial.mode && !confirm('Cambiar el modo borra los votos que ya existen. ¿Seguir?')) return;
+    const typeChanged = initial.title !== '' && (v.optionKind !== initial.optionKind || (v.mediaKind ?? null) !== (initial.mediaKind ?? null));
+    if (typeChanged && !confirm('Cambiar el tipo de candidatos o cómo se nomina quita las opciones que ya no calzan, junto con sus votos y apuestas. ¿Seguir?')) return;
     setBusy(true);
     setError(null);
     try {
