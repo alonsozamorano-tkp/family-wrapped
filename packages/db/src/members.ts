@@ -165,3 +165,8 @@ export async function progressAll(): Promise<MemberProgress[]> {
     from members m
     order by m.sort_order, m.id`;
 }
+
+/** Recalcula el progreso de todos (botón del admin). */
+export async function recomputeCompletion(): Promise<void> {
+  await db()`update members set completion = member_completion(id)`;
+}

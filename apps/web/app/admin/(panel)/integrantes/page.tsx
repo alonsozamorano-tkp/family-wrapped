@@ -90,7 +90,16 @@ function MemberRow({ m, onChange, progress }: { m: MemberAdmin; onChange: () => 
 export default function AdminMembers() {
   const { data, error, reload } = useApi<MemberAdmin[]>('/api/admin/members', { loginPath: '/admin/login' });
   // El progreso se refresca solo (cada 10 s): si agregas premios o preguntas, las barras se ajustan
-  const { data: progress } = useApi<MemberProgress[]>('/api/admin/members/progress', { refresh: 10000, loginPath: '/admin/login' });
+  const { data: progress, setData: setProgress } = useApi<MemberProgress[]>('/api/admin/members/progress', { refresh: 10000, loginPath: '/admin/login' });
+  const [recomputing, setRecomputing] = useState(false);
+  async function recompute() {
+    setRecomputing(true);
+    try {
+      setProgress(await api<MemberProgress[]>('/api/admin/members/progress', { method: 'POST' }));
+    } finally {
+      setRecomputing(false);
+    }
+  }
   const byId = new Map((progress ?? []).map((p) => [p.memberId, p]));
   const avg = progress?.length ? Math.round(progress.reduce((a, p) => a + p.completion, 0) / progress.length) : null;
   const [name, setName] = useState('');
@@ -140,7 +149,12 @@ export default function AdminMembers() {
         <Card className="space-y-2">
           <div className="flex items-baseline justify-between">
             <p className="font-black">Progreso de la familia</p>
-            <p className="text-2xl font-black text-[#1ED760]">{avg}%</p>
+            <span className="flex items-center gap-3">
+              <Button size="sm" variant="secondary" disabled={recomputing} onClick={recompute}>
+                {recomputing ? 'Recalculando…' : '↻ Recalcular'}
+              </Button>
+              <p className="text-2xl font-black text-[#1ED760]">{avg}%</p>
+            </span>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-[#1ED760] transition-all duration-700" style={{ width: `${avg}%` }} />
