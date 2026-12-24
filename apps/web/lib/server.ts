@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 // Lógica de negocio del servidor que combina varias consultas.
-import { achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { logs, achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { getTexts } from './partyTexts';
@@ -160,15 +160,20 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   // Los puntos solo cambian al revelar algo (ahí se borra la caché), así que 10 s es suficiente.
   if (!force && statsCache && Date.now() - statsCache.at < 10_000) return statsCache.rows;
-  // Si ya hay un cálculo en curso (varios celulares a la vez), todos esperan ese mismo
-  if (!force && statsInFlight) return statsInFlight;
-  statsInFlight = computeStatsNow().finally(() => {
-    statsInFlight = null;
-  });
-  return statsInFlight;
+  // Si ya hay un cálculo en curso y es reciente (< 3 s), lo compartimos. Si es más viejo, probablemente
+  // se quedó colgado en una conexión muerta: NO lo esperamos (antes todos quedaban pegados a ese cálculo).
+  if (!force && statsInFlight && Date.now() - statsInFlight.at < 3000) return statsInFlight.promise;
+  const mine = { at: Date.now(), promise: computeStatsNow() };
+  statsInFlight = mine;
+  mine.promise
+    .finally(() => {
+      if (statsInFlight === mine) statsInFlight = null;
+    })
+    .catch(() => {});
+  return mine.promise;
 }
 
-let statsInFlight: Promise<FinalRow[]> | null = null;
+let statsInFlight: { at: number; promise: Promise<FinalRow[]> } | null = null;
 
 async function computeStatsNow(): Promise<FinalRow[]> {
 
@@ -669,7 +674,9 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
 // ───────────── Celular durante la fiesta ─────────────
 
 export async function phoneParty(me: Member): Promise<PartyPhoneData> {
+  const t0 = Date.now();
   const s = await state.get();
+  const tState = Date.now() - t0;
   if (!s.partyUnlocked && !(await isTester(me.id))) return { unlocked: false, partyAt: s.partyAt };
 
   // En paralelo: entrar a la sala, tabla de puntajes y categorías reveladas.
@@ -745,7 +752,16 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     title = '¡Estás en la sala! Espera a que empiece 🎉';
   }
 
+  const tScreen = Date.now() - t0;
   const [, board, allCats] = await extras;
+  const total = Date.now() - t0;
+  // Si tarda, dejamos en el registro qué parte fue (para depurar)
+  if (total > 2500) {
+    void logs.record({
+      source: 'server', level: 'slow', method: 'GET', path: '/api/party (detalle)', status: 200, ms: total, memberId: me.id,
+      message: `estado ${tState} ms · pantalla ${screen.type} ${tScreen - tState} ms · puntos y premios ${total - tScreen} ms`,
+    });
+  }
   const mine = board.find((r) => r.id === me.id) ?? null;
   const myPoints = mine?.total ?? 0;
   const position = 1 + board.filter((r) => r.total > myPoints).length;
