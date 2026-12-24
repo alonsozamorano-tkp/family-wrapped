@@ -143,8 +143,8 @@ function Columns({ items, t }: { items: RevealItem[]; t: number }) {
         const winner = r.rank === 1;
         return (
           <div key={r.key} className="flex h-full flex-1 flex-col items-center justify-end" style={{ maxWidth: 200 }}>
-            <div className={cn('anim-pop mb-2 flex flex-col items-center gap-1', showWinner && winner && 'fw-ach-crown')} style={delay(0.2 + i * 0.1)}>
-              {showWinner && winner && <span className="text-5xl">👑</span>}
+            <div className="anim-pop mb-2 flex flex-col items-center gap-1" style={delay(0.2 + i * 0.1)}>
+              {showWinner && winner && <span className="fw-ach-crown text-5xl">👑</span>}
               {r.render(size, showWinner && winner ? 'anim-glow' : '')}
             </div>
             <span className={cn('mb-2 text-2xl font-black tabular-nums transition-opacity', t > 3.6 ? 'opacity-100' : 'opacity-0', winner && showWinner && 'text-[#1ED760]')}>

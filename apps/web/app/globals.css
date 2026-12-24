@@ -302,26 +302,26 @@ body {
   70% { opacity: 1; }
   100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.2); opacity: 0; }
 }
-.fw-ach-crown { animation: fwAchDrop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchFloat 2.4s ease-in-out 1s infinite; }
+.fw-ach-crown { animation: fwAchDrop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchFloat 2.4s ease-in-out 1s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchDrop { 0% { transform: translateY(-160px) rotate(-25deg); opacity: 0; } 100% { transform: translateY(0) rotate(0); opacity: 1; } }
 @keyframes fwAchFloat { 0%, 100% { transform: translateY(0) rotate(-4deg); filter: drop-shadow(0 0 10px #F5C542); } 50% { transform: translateY(-10px) rotate(4deg); filter: drop-shadow(0 0 28px #F5C542); } }
-.fw-ach-dart { animation: fwAchHit 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchThunk 2.2s ease-in-out 1s infinite; }
+.fw-ach-dart { animation: fwAchHit 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchThunk 2.2s ease-in-out 1s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchHit { 0% { transform: translateX(-260px) scale(0.3) rotate(-90deg); opacity: 0; } 80% { transform: translateX(8px) scale(1.15); opacity: 1; } 100% { transform: translateX(0) scale(1); } }
 @keyframes fwAchThunk { 0%, 80%, 100% { transform: scale(1); } 85% { transform: scale(1.2) rotate(-6deg); } 92% { transform: scale(0.95) rotate(4deg); } }
-.fw-ach-ballot { animation: fwAchDrop 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchStamp 1.8s ease-in-out 1s infinite; }
+.fw-ach-ballot { animation: fwAchDrop 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchStamp 1.8s ease-in-out 1s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchStamp { 0%, 60%, 100% { transform: translateY(0) scaleY(1); } 70% { transform: translateY(-18px) scaleY(1.05); } 80% { transform: translateY(4px) scaleY(0.85); } }
-.fw-ach-star { animation: fwAchSpin 1.1s cubic-bezier(0.2, 1.2, 0.4, 1) both, fwAchTwinkle 1.6s ease-in-out 1.1s infinite; }
+.fw-ach-star { animation: fwAchSpin 1.1s cubic-bezier(0.2, 1.2, 0.4, 1) both, fwAchTwinkle 1.6s ease-in-out 1.1s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchSpin { 0% { transform: rotate(-540deg) scale(0); opacity: 0; } 100% { transform: rotate(0) scale(1); opacity: 1; } }
 @keyframes fwAchTwinkle { 0%, 100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 6px #9CF0E1); } 50% { transform: scale(1.18) rotate(18deg); filter: drop-shadow(0 0 26px #9CF0E1); } }
-.fw-ach-poop { animation: fwAchSplat 1s cubic-bezier(0.5, 0, 0.6, 1.4) both, fwAchWobble 1.4s ease-in-out 1s infinite; transform-origin: 50% 100%; }
+.fw-ach-poop { animation: fwAchSplat 1s cubic-bezier(0.5, 0, 0.6, 1.4) both, fwAchWobble 1.4s ease-in-out 1s infinite; transform-origin: 50% 100%; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchSplat { 0% { transform: translateY(-220px); opacity: 0; } 55% { transform: translateY(0) scale(1); opacity: 1; } 70% { transform: scale(1.35, 0.6); } 85% { transform: scale(0.9, 1.12); } 100% { transform: scale(1); } }
 @keyframes fwAchWobble { 0%, 100% { transform: rotate(-5deg) scale(1, 1); } 50% { transform: rotate(5deg) scale(1.06, 0.94); } }
-.fw-ach-eagle { animation: fwAchSwoop 1.1s cubic-bezier(0.25, 1, 0.5, 1) both, fwAchSoar 2.6s ease-in-out 1.1s infinite; }
+.fw-ach-eagle { animation: fwAchSwoop 1.1s cubic-bezier(0.25, 1, 0.5, 1) both, fwAchSoar 2.6s ease-in-out 1.1s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchSwoop { 0% { transform: translate(240px, -200px) rotate(35deg) scale(0.4); opacity: 0; } 60% { transform: translate(-20px, 12px) rotate(-12deg) scale(1.1); opacity: 1; } 100% { transform: translate(0, 0) rotate(0) scale(1); } }
 @keyframes fwAchSoar { 0%, 100% { transform: translate(0, 0) rotate(-3deg); } 25% { transform: translate(14px, -10px) rotate(6deg); } 75% { transform: translate(-14px, -6px) rotate(-8deg); } }
-.fw-ach-game { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchShake 0.9s ease-in-out 0.8s infinite; }
+.fw-ach-game { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchShake 0.9s ease-in-out 0.8s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchShake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg) translateX(-4px); } 40% { transform: rotate(12deg) translateX(4px); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(6deg); } }
-.fw-ach-sweat { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchNervous 2s ease-in-out 0.8s infinite; }
+.fw-ach-sweat { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchNervous 2s ease-in-out 0.8s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 1.15s); }
 @keyframes fwAchNervous { 0%, 100% { transform: translateX(0) rotate(0); } 10% { transform: translateX(-6px) rotate(-8deg); } 20% { transform: translateX(6px) rotate(8deg); } 30% { transform: translateX(-4px) rotate(-5deg); } 40% { transform: translateX(0) rotate(0); } 70% { transform: translateY(6px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) {
   .fw-spark, .fw-ach-crown, .fw-ach-dart, .fw-ach-ballot, .fw-ach-star, .fw-ach-poop, .fw-ach-eagle, .fw-ach-game, .fw-ach-sweat { animation: none; }
@@ -331,3 +331,33 @@ body {
 .fw-col-grow { animation: fwColGrow 2.8s cubic-bezier(0.25, 1, 0.3, 1) both; transform-origin: 50% 100%; }
 @keyframes fwColGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .fw-col-grow { animation: none; } }
+
+
+/* ── Partículas de cada logro (alrededor del emoji) ── */
+.fw-p { position: absolute; pointer-events: none; animation-delay: calc(var(--d, 0s) + var(--pd, 0s)); animation-fill-mode: both; }
+.fw-p-twinkle { animation-name: fwPTwinkle; animation-duration: 1.4s; animation-iteration-count: infinite; }
+@keyframes fwPTwinkle { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1.2) rotate(90deg); opacity: 1; } }
+.fw-p-ring { border: 4px solid currentColor; border-radius: 9999px; animation-name: fwPRing; animation-duration: 2.2s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+@keyframes fwPRing { 0% { transform: scale(0.3); opacity: 0.9; } 100% { transform: scale(1.8); opacity: 0; } }
+.fw-p-paper { animation-name: fwPPaper; animation-duration: 1.8s; animation-iteration-count: infinite; animation-timing-function: ease-in; }
+@keyframes fwPPaper { 0% { transform: translateY(-70px) rotate(-20deg); opacity: 0; } 20% { opacity: 1; } 75% { transform: translateY(6px) rotate(10deg); opacity: 1; } 100% { transform: translateY(14px) scale(0.4); opacity: 0; } }
+.fw-p-orbit { animation-name: fwPOrbit; animation-duration: 2.4s; animation-iteration-count: infinite; animation-timing-function: linear; }
+@keyframes fwPOrbit { from { transform: rotate(0deg) translateX(58px) rotate(0deg); } to { transform: rotate(360deg) translateX(58px) rotate(-360deg); } }
+.fw-p-buzz { animation-name: fwPBuzz; animation-duration: 1.6s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+@keyframes fwPBuzz { 0% { transform: translate(-46px, -30px) rotate(-20deg); } 25% { transform: translate(40px, -46px) rotate(25deg); } 50% { transform: translate(50px, 10px) rotate(-10deg); } 75% { transform: translate(-40px, 20px) rotate(15deg); } 100% { transform: translate(-46px, -30px) rotate(-20deg); } }
+.fw-p-stink { animation-name: fwPStink; animation-duration: 2s; animation-iteration-count: infinite; }
+@keyframes fwPStink { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateY(-60px) scale(1.2); opacity: 0; } }
+.fw-p-feather { animation-name: fwPFeather; animation-duration: 3s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+@keyframes fwPFeather { 0% { transform: translate(0, -50px) rotate(0); opacity: 0; } 15% { opacity: 1; } 50% { transform: translate(24px, 10px) rotate(40deg); } 100% { transform: translate(-10px, 70px) rotate(-20deg); opacity: 0; } }
+.fw-p-up { animation-name: fwPUp; animation-duration: 1.5s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+@keyframes fwPUp { 0% { transform: translateY(10px) scale(0.6); opacity: 0; } 25% { opacity: 1; transform: translateY(-10px) scale(1.1); } 100% { transform: translateY(-60px) scale(0.9); opacity: 0; } }
+.fw-p-drop { animation-name: fwPDrop; animation-duration: 1.3s; animation-iteration-count: infinite; animation-timing-function: ease-in; }
+@keyframes fwPDrop { 0% { transform: translateY(-6px) scale(0.5); opacity: 0; } 20% { opacity: 1; transform: scale(1); } 100% { transform: translateY(60px) scale(0.8); opacity: 0; } }
+/* El sobre de los Oscars y la entrada desde arriba de los finalistas */
+.fw-drop-in { animation: fwDropIn 1.1s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+@keyframes fwDropIn { 0% { transform: translateY(-110vh) scale(0.7); } 100% { transform: translateY(0) scale(1); } }
+.fw-envelope-shake { animation: fwEnvShake 0.5s ease-in-out infinite; }
+@keyframes fwEnvShake { 0%, 100% { transform: rotate(-2deg) scale(1); } 50% { transform: rotate(2deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) {
+  .fw-p, .fw-drop-in, .fw-envelope-shake { animation: none; }
+}
