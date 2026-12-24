@@ -35,14 +35,12 @@ export default function AdminPhotos() {
   return (
     <main className="space-y-6">
       <h1 className="text-3xl font-black">Fotos predeterminadas</h1>
-      <p className="text-sm text-white/60">Fotos que se eligen al azar para las tarjetas del inicio. Puedes subir varias a la vez.</p>
+      <p className="text-sm text-white/60">Fotos de la familia que van rotando en las tarjetas del inicio. Puedes subir varias a la vez.</p>
       <Gallery
         kind="family"
-        title="Familia (tarjeta Premios)"
-        help="Portada de “Premios” y de las categorías cuyos candidatos no tienen foto."
+        title="Familia"
+        help="Se van mostrando en las tarjetas Premios, Mis números del 2026 y Nuestro 2026, y en las categorías cuyos candidatos no tienen foto."
       />
-      <Gallery kind="numbers" title="Mis números del 2026" help="Portada de la tarjeta “Mis números del 2026” del inicio." />
-      <Gallery kind="timeline" title="Nuestro 2026" help="Portada de la tarjeta “Nuestro 2026” (la línea del tiempo) del inicio." />
     </main>
   );
 }

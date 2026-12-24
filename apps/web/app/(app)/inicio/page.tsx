@@ -98,6 +98,33 @@ function RecommendationCard() {
   );
 }
 
+/**
+ * Va rotando las fotos de la familia: cada tarjeta parte en una distinta y cambia a su propio ritmo
+ * (así nunca cambian todas a la vez ni muestran la misma foto).
+ */
+function useRotatingPick(list: string[] | undefined, slot: number, everyMs: number) {
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [tick, setTick] = useState(0);
+  const key = list?.join('|');
+  useEffect(() => {
+    if (!list) return;
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j]!, a[i]!];
+    }
+    setOrder(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    if (!order || order.length < 2) return;
+    const t = setInterval(() => setTick((x) => x + 1), everyMs);
+    return () => clearInterval(t);
+  }, [order, everyMs]);
+  if (!order || !order.length) return null;
+  return order[(tick + slot) % order.length]!;
+}
+
 /** Elige una foto al azar una sola vez (no cambia con las recargas del inicio). */
 function useRandomPick(list: string[] | undefined) {
   const [pick, setPick] = useState<string | null | undefined>(undefined);
@@ -112,10 +139,11 @@ export default function HomePage() {
   const router = useRouter();
   const { data, error, reload } = useApi<HomeData>('/api/home', { refresh: 15000 });
   const unlocked = data?.party.unlocked;
-  const familyCover = useRandomPick(data?.covers.family);
+  // Premios, Mis números y Nuestro 2026 usan las fotos de la familia (Admin → Fotos de la app)
+  const familyCover = useRotatingPick(data?.covers.family, 0, 7000);
+  const numbersCover = useRotatingPick(data?.covers.family, 1, 8000);
+  const timelineCover = useRotatingPick(data?.covers.family, 2, 9000);
   const myCover = useRandomPick(data?.covers.mine);
-  const numbersCover = useRandomPick(data?.covers.numbers);
-  const timelineCover = useRandomPick(data?.covers.timeline);
 
   // Si empezó la fiesta, entramos solos a la sala (salvo que la persona haya salido a mirar el inicio).
   useEffect(() => {

@@ -40,7 +40,7 @@ export function SectionCard({
         >
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={cover} alt="" className="h-full w-full object-cover" />
+            <img key={cover} src={cover} alt="" className="fw-fade-in h-full w-full object-cover" />
           )}
         </span>
       )}
