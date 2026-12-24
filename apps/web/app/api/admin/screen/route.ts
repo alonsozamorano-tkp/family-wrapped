@@ -14,7 +14,10 @@ async function pendingCount() {
   return n;
 }
 
-/** Datos para la pantalla grande (/fiesta). */
+/**
+ * Datos para la pantalla grande (/fiesta). Corte más corto (5 s): si una conexión muerta la cuelga,
+ * se descarta y se reintenta al tiro con una nueva, en vez de esperar 9 s y fallar.
+ */
 export const GET = handler(async (): Promise<ScreenData> => {
   await requireAdmin();
   const [s, people, participants, pending] = await Promise.all([
@@ -30,7 +33,7 @@ export const GET = handler(async (): Promise<ScreenData> => {
     participants: participants.filter((p) => p.online).length,
     pendingCount: pending,
   };
-});
+}, { timeoutMs: 5000 });
 
 /** Cambia lo que se ve en la pantalla grande. */
 export const PUT = handler(async (req) => {

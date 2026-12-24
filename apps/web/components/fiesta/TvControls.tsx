@@ -16,6 +16,8 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const [visible, setVisible] = useState(true);
   const busyRef = useRef(false);
+  const screenRef = useRef(screenKey);
+  screenRef.current = screenKey;
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refresh = useCallback(async () => {
@@ -36,8 +38,19 @@ export function TvControls({ screenKey, onChanged }: { screenKey: string; onChan
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    const before = screenRef.current;
     try {
-      const r = await api<{ label: string }>('/api/admin/auto', { body: { action } });
+      let r: { label: string };
+      try {
+        r = await api<{ label: string }>('/api/admin/auto', { body: { action } });
+      } catch (e) {
+        // Si falló por el servidor (conexión colgada), revisamos si el paso alcanzó a hacerse:
+        // si la pantalla sigue igual, lo reintentamos una vez (no hay riesgo de saltarse una diapositiva).
+        if (((e as Error & { status?: number }).status ?? 0) < 500) throw e;
+        const now = await api<{ screen: unknown }>('/api/admin/auto').catch(() => null);
+        if (!now || JSON.stringify(now.screen) !== before) throw e;
+        r = await api<{ label: string }>('/api/admin/auto', { body: { action } });
+      }
       setLabel(r.label);
       setToast(null);
     } catch (e) {

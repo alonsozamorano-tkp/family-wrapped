@@ -50,6 +50,9 @@ function neverSent(e: unknown) {
 function isConnectionError(e: unknown) {
   const err = e as { code?: string; message?: string };
   return (
+    // Una consulta colgada casi siempre es una conexión muerta (el pooler la cortó): hay que descartarla.
+    // Se descarta solo una vez por generación, así varias peticiones colgadas no se pisan.
+    e instanceof HangError ||
     ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ECONNREFUSED', 'CONNECTION_CLOSED', 'CONNECTION_ENDED', 'CONNECTION_DESTROYED', 'CONNECT_TIMEOUT'].includes(err?.code ?? '') ||
     /terminat|connection|socket|timeout/i.test(err?.message ?? '')
   );

@@ -13,7 +13,7 @@ export const GET = handler(async () => {
   const s = await state.get();
   const [label, settings, test, pending] = await Promise.all([nextLabel(s.screen), getAutoSettings(), getTest(), achievements.unshownKeys()]);
   return { unlocked: s.partyUnlocked, screen: s.screen, label, settings, test: { active: test.active, memberIds: test.memberIds }, pendingTrophies: pending.length };
-});
+}, { timeoutMs: 5000 });
 
 const actionSchema = z.object({
   action: z.enum(['start', 'next', 'back', 'test', 'endTest', 'trophies']),
