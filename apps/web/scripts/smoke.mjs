@@ -98,7 +98,7 @@ for (const api of [
   '/api/admin/overview', '/api/admin/categories', '/api/admin/members', '/api/admin/questions', '/api/admin/music', '/api/admin/timeline',
   '/api/admin/logs', '/api/admin/achievements', '/api/admin/games', '/api/admin/auto', '/api/admin/state', '/api/admin/screen',
   '/api/admin/default-photos?kind=family', '/api/admin/default-photos?kind=numbers', '/api/admin/default-photos?kind=timeline',
-  '/api/admin/rounds', '/api/admin/demo', '/api/admin/export', '/api/admin/ai',
+  '/api/admin/rounds', '/api/admin/demo', '/api/admin/export', '/api/admin/ai', '/api/admin/members/progress',
 ]) {
   await call('api admin', api, { cookie: A });
 }

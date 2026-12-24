@@ -1,4 +1,4 @@
-import type { Member, MemberAdmin, MemberPublic } from '@fw/shared';
+import type { Member, MemberAdmin, MemberProgress, MemberPublic } from '@fw/shared';
 import { db } from './client';
 
 export interface MemberAuth extends Member {
@@ -139,4 +139,29 @@ export async function photoUrls(memberId: number): Promise<string[]> {
 /** Marca que la persona ya entró a la app alguna vez (se usa para "Ya entró" en el admin). */
 export async function markEntered(id: number) {
   await db()`update members set pin_hash = coalesce(pin_hash, 'entered'), failed_attempts = 0, locked_until = null where id = ${id}`;
+}
+
+
+/** Progreso de todos (para el admin), con el detalle de votos, apuestas y datos. Misma regla que member_completion. */
+export async function progressAll(): Promise<MemberProgress[]> {
+  return db()<MemberProgress[]>`
+    with cats as (
+      select c.id from categories c
+      where not c.is_demo and c.phase <> 'revealed' and exists (select 1 from options o where o.category_id = c.id)
+    ), qs as (
+      select q.id, q.kind, q.in_party, q.phase from profile_questions q where not q.is_demo and q.phase <> 'draft'
+    ), bet_qs as (
+      select id from qs where kind = 'number' and in_party and phase <> 'revealed'
+    )
+    select m.id as member_id, m.completion,
+      (select count(*)::int from cats where exists (select 1 from votes v where v.category_id = cats.id and v.member_id = m.id)) as voted,
+      (select count(*)::int from cats) as votable,
+      ((select count(*) from cats where exists (select 1 from bets b where b.member_id = m.id and b.target_kind = 'category' and b.target_id = cats.id))
+       + (select count(*) from bet_qs where exists (select 1 from bets b where b.member_id = m.id and b.target_kind = 'question' and b.target_id = bet_qs.id)))::int as bets,
+      ((select count(*) from cats) + (select count(*) from bet_qs))::int as bettable,
+      (select count(*)::int from qs where exists (
+        select 1 from profile_answers a where a.question_id = qs.id and a.member_id = m.id and (a.value_num is not null or a.value_text <> ''))) as answered,
+      (select count(*)::int from qs) as questions
+    from members m
+    order by m.sort_order, m.id`;
 }

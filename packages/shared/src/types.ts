@@ -776,3 +776,15 @@ export interface TimelineIdea {
   /** título preliminar del momento ("Halloween de Alonso") */
   example: string;
 }
+
+/** Progreso de un integrante (lista del admin). */
+export interface MemberProgress {
+  memberId: number;
+  completion: number;
+  voted: number;
+  votable: number;
+  bets: number;
+  bettable: number;
+  answered: number;
+  questions: number;
+}

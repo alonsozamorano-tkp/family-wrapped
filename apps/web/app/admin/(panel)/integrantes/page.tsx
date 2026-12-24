@@ -1,13 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import type { MemberAdmin } from '@fw/shared';
+import type { MemberAdmin, MemberProgress } from '@fw/shared';
 import Link from 'next/link';
 import { Avatar } from '@/components/Avatar';
 import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Notice } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
-function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
+/** Barra de progreso de un integrante, con el detalle de qué le falta. */
+function ProgressBar({ p }: { p: MemberProgress | undefined }) {
+  if (!p) return <div className="h-2 w-full animate-pulse rounded-full bg-white/10" />;
+  const pct = Math.max(0, Math.min(100, p.completion));
+  const color = pct >= 80 ? '#1ED760' : pct >= 40 ? '#F5B531' : '#F037A5';
+  return (
+    <div className="w-full space-y-1">
+      <div className="flex items-center gap-3">
+        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: color }} />
+        </div>
+        <span className="w-11 text-right text-sm font-black" style={{ color }}>
+          {pct}%
+        </span>
+      </div>
+      <p className="text-xs text-white/50">
+        Votó {p.voted}/{p.votable} · Apostó {p.bets}/{p.bettable} · Datos {p.answered}/{p.questions}
+      </p>
+    </div>
+  );
+}
+
+function MemberRow({ m, onChange, progress }: { m: MemberAdmin; onChange: () => void; progress?: MemberProgress }) {
   const [name, setName] = useState(m.name);
   const [emoji, setEmoji] = useState(m.emoji);
   const [color, setColor] = useState(m.color);
@@ -58,12 +80,19 @@ function MemberRow({ m, onChange }: { m: MemberAdmin; onChange: () => void }) {
       <Button size="sm" variant="danger" onClick={remove}>
         Borrar
       </Button>
+      <div className="basis-full pt-1">
+        <ProgressBar p={progress} />
+      </div>
     </Card>
   );
 }
 
 export default function AdminMembers() {
   const { data, error, reload } = useApi<MemberAdmin[]>('/api/admin/members', { loginPath: '/admin/login' });
+  // El progreso se refresca solo (cada 10 s): si agregas premios o preguntas, las barras se ajustan
+  const { data: progress } = useApi<MemberProgress[]>('/api/admin/members/progress', { refresh: 10000, loginPath: '/admin/login' });
+  const byId = new Map((progress ?? []).map((p) => [p.memberId, p]));
+  const avg = progress?.length ? Math.round(progress.reduce((a, p) => a + p.completion, 0) / progress.length) : null;
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🙂');
   const [color, setColor] = useState('#1ED760');
@@ -107,9 +136,25 @@ export default function AdminMembers() {
       </Card>
       {msg && <Notice tone="red">{msg}</Notice>}
 
+      {avg !== null && (
+        <Card className="space-y-2">
+          <div className="flex items-baseline justify-between">
+            <p className="font-black">Progreso de la familia</p>
+            <p className="text-2xl font-black text-[#1ED760]">{avg}%</p>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-[#1ED760] transition-all duration-700" style={{ width: `${avg}%` }} />
+          </div>
+          <p className="text-xs text-white/50">
+            Promedio de votar, apostar y completar datos. Se actualiza solo; si agregas premios con candidatos o preguntas, los porcentajes bajan hasta que
+            los completen.
+          </p>
+        </Card>
+      )}
+
       <div className="space-y-2">
         {data.map((m) => (
-          <MemberRow key={`${m.id}-${m.name}-${m.emoji}-${m.color}-${m.sortOrder}-${m.hasPin}-${m.photoUrl}-${m.photoCount}`} m={m} onChange={reload} />
+          <MemberRow key={`${m.id}-${m.name}-${m.emoji}-${m.color}-${m.sortOrder}-${m.hasPin}-${m.photoUrl}-${m.photoCount}`} m={m} onChange={reload} progress={byId.get(m.id)} />
         ))}
       </div>
     </main>
