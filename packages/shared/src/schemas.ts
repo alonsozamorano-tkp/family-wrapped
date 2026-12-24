@@ -204,7 +204,7 @@ export const aiSettingsSchema = z.object({
   enabled: z.boolean(),
   aiName: z.string().trim().min(1).max(40),
   prompt: z.string().trim().min(20, 'El prompt es muy corto').max(20000),
-  count: z.number().int().min(1).max(20),
+  count: z.number().int().min(1).max(30),
   everyMin: z.number().int().min(1).max(10),
   everyMax: z.number().int().min(1).max(10),
   model: z.string().trim().min(1).max(80),

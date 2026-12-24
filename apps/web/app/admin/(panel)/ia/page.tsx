@@ -40,7 +40,7 @@ function QueuedItem({ r, onDelete }: { r: GameRound; onDelete: () => void }) {
         {r.sortOrder != null && <span className="w-6 shrink-0 text-sm font-black text-white/40">{r.sortOrder}.</span>}
         <span className="min-w-0 flex-1 font-bold">{r.prompt}</span>
         <Badge tone={d.style === 'who_said' ? 'amber' : d.answerType === 'number' ? 'blue' : 'green'}>
-          {d.style === 'who_said' ? '🗣️ ¿Quién dijo esto?' : d.answerType === 'number' ? '🧠 Conclusión · número' : '🧠 Conclusión'}
+          {d.style === 'who_said' ? '🗣️ ¿Quién dijo esto?' : d.style === 'most_likely' ? '🤔 Más probable que…' : d.answerType === 'number' ? '🧠 Conclusión · número' : '🧠 Conclusión'}
         </Badge>
         <Button size="sm" variant="danger" onClick={onDelete}>
           ✕
@@ -142,7 +142,8 @@ export default function AdminAi() {
       <p className="text-sm text-white/60">
         Claude lee todo lo que respondió la familia (solo texto, sin fotos) y arma los juegos de la fiesta y su orden: <b>Adivina quién es</b> (él elige a
         quién y qué pistas dar, de la más difícil a la más fácil), <b>Claude concluye</b> (una pregunta nueva que saca cruzando los datos) y{' '}
-        <b>¿Quién dijo esto?</b> (una respuesta real y hay que adivinar de quién es). En la fiesta salen solos cada 2–3 premios (se ajusta en Fiesta →
+        <b>¿Quién dijo esto?</b> (una respuesta real y hay que adivinar de quién es) y <b>¿Quién es más probable que…?</b> (Claude decide quién según los
+        datos). Conviene pedir harto (18 o más): sobran para tener variedad. En la fiesta salen solos cada 2–3 premios (se ajusta en Fiesta →
         Modo automático).
       </p>
       {msg && <Notice tone={msg.ok ? 'green' : 'red'}>{msg.text}</Notice>}
@@ -207,7 +208,7 @@ export default function AdminAi() {
             <Input value={v.aiName} onChange={(e) => set('aiName', e.target.value)} maxLength={40} />
           </Field>
           <Field label="Cuántos juegos">
-            <Input type="number" min={1} max={20} value={v.count} onChange={(e) => set('count', Number(e.target.value) || 1)} />
+            <Input type="number" min={1} max={30} value={v.count} onChange={(e) => set('count', Number(e.target.value) || 1)} />
           </Field>
         </div>
         {data.hasKey && (

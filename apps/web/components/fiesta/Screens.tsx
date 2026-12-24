@@ -942,17 +942,25 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
   const revealed = round.status === 'revealed';
   const isNumber = surprise?.answerType === 'number';
   const whoSaid = surprise?.style === 'who_said';
-  const name = whoSaid ? '¿Quién dijo esto?' : surprise?.style === 'conclusion' ? 'Claude concluye' : (surprise?.aiName ?? 'Sorpresa');
+  const mostLikely = surprise?.style === 'most_likely';
+  const name = whoSaid ? '¿Quién dijo esto?' : mostLikely ? '¿Quién es más probable?' : surprise?.style === 'conclusion' ? 'Claude concluye' : (surprise?.aiName ?? 'Sorpresa');
+  const icon = whoSaid ? '🗣️' : mostLikely ? '🤔' : surprise?.style === 'conclusion' ? '🧠' : '✨';
   const answered = members.filter((m) => answeredMemberIds.includes(m.id));
 
   // Al abrir: pantalla de "¡SORPRESA!" por unos segundos.
   if (round.status === 'open' && t < 3.5 && answeredMemberIds.length === 0) {
     return (
       <Stage className="bg-party text-black">
-        <p className="anim-pop text-[10rem] leading-none">{whoSaid ? '🗣️' : surprise?.style === 'conclusion' ? '🧠' : '✨'}</p>
+        <p className="anim-pop text-[10rem] leading-none">{icon}</p>
         <h1 className="anim-pop text-9xl font-black uppercase tracking-tight">¡{name}!</h1>
         <p className="anim-rise mt-6 text-4xl font-bold" style={delay(1)}>
-          {whoSaid ? 'Alguien de la familia respondió esto en la app…' : surprise?.style === 'conclusion' ? 'Claude cruzó los datos y sacó una conclusión…' : 'Una pregunta que nadie vio venir…'}
+          {whoSaid
+            ? 'Alguien de la familia respondió esto en la app…'
+            : mostLikely
+              ? 'Claude revisó todo lo que respondieron y ya tiene su respuesta…'
+              : surprise?.style === 'conclusion'
+                ? 'Claude cruzó los datos y sacó una conclusión…'
+                : 'Una pregunta que nadie vio venir…'}
         </p>
       </Stage>
     );
@@ -962,7 +970,7 @@ function Surprise({ view, members }: { view: RoundView; members: MemberPublic[] 
   return (
     <Stage className="gap-8 bg-gradient-to-b from-fuchsia-600/25 to-transparent">
       <p className="rounded-full bg-party px-6 py-2 text-2xl font-black uppercase text-black">
-        {whoSaid ? '🗣️' : surprise?.style === 'conclusion' ? '🧠' : '✨'} {name}
+        {icon} {name}
       </p>
       {whoSaid && surprise?.context && <p className="anim-rise text-3xl font-bold text-white/60">A la pregunta “{surprise.context}”</p>}
       <h1 className="anim-rise max-w-6xl text-6xl font-black leading-tight">{round.prompt}</h1>

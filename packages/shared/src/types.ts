@@ -655,7 +655,7 @@ export interface SurpriseDetail {
   context?: string;
 }
 
-export type SurpriseStyle = 'conclusion' | 'who_said';
+export type SurpriseStyle = 'conclusion' | 'who_said' | 'most_likely';
 
 /** "Adivina quién es" preparado por Claude: a quién y qué pistas (de la más difícil a la más fácil). */
 export interface GuessWhoPlan {

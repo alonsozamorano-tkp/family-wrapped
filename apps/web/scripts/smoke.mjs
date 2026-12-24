@@ -206,13 +206,14 @@ if (names.length >= 3) {
     { type: 'conclusion', question: '¿Quién es el más entretenido?', answerType: 'choice', choices: names.slice(0, 3), correctChoice: names[1], explanation: 'porque sí' },
     { type: 'who_said', quote: 'Me encanta el pan amasado', context: '¿Tu comida favorita?', answer: names[2], choices: names.slice(0, 3), explanation: 'lo dijo en Yo' },
     { type: 'guess_who', target: 'Nadie Inexistente', clues: ['a', 'b', 'c'] },
+    { type: 'most_likely', question: '¿Quién es más probable que se coma todo el pan?', choices: names.slice(0, 3), correctChoice: names[0], explanation: 'pan' },
   ] };
   await call('importar juegos de Claude', '/api/admin/ai/import', {
     method: 'POST', cookie: A, body: { text: '```json\n' + JSON.stringify(plan) + '\n```' },
-    expect: (s, j) => is2xx(s) && j?.count === 3 && j?.guessWho === 1 && j?.discarded === 1,
+    expect: (s, j) => is2xx(s) && j?.count === 4 && j?.guessWho === 1 && j?.discarded === 1,
   });
   await call('cola de juegos en orden', '/api/admin/ai', {
-    cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j.guessWho[0].order === 1 && j?.queued?.length === 2 && j.queued[0].sortOrder === 2,
+    cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j.guessWho[0].order === 1 && j?.queued?.length === 3 && j.queued[0].sortOrder === 2 && j.queued[2].prompt === '¿Quién es más probable que se coma todo el pan?',
   });
 }
 await call('estado del modo automático', '/api/admin/auto', { cookie: A, expect: (s, j) => is2xx(s) && typeof j?.canFinish === 'boolean' });
@@ -244,7 +245,7 @@ await call('tele: tabla', '/api/admin/screen', { cookie: A, expect: (s, j) => is
 await call('terminar fiesta (salta a resultados)', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'finish' }, expect: (s) => s < 500 });
 await call('terminar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'endTest' }, expect: is2xx });
 if (names.length >= 3) {
-  await call('la prueba devuelve los juegos a la cola', '/api/admin/ai', { cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j?.queued?.length === 2 });
+  await call('la prueba devuelve los juegos a la cola', '/api/admin/ai', { cookie: A, expect: (s, j) => is2xx(s) && j?.guessWho?.length === 1 && j?.queued?.length === 3 });
 }
 
 // Reiniciar datos (al final): sin la palabra no hace nada; con ella, borra

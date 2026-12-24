@@ -34,7 +34,7 @@ export async function getAiSettings(): Promise<AiSettings> {
     enabled: s.ai_enabled !== 'false',
     aiName: s.ai_name || DEFAULT_AI_NAME,
     prompt: s.ai_prompt || DEFAULT_PROMPT,
-    count: num(s.ai_count, 9),
+    count: num(s.ai_count, 18),
     everyMin: num(s.ai_every_min, 3),
     everyMax: num(s.ai_every_max, 4),
     model: s.ai_model || process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
@@ -87,7 +87,7 @@ export async function surpriseDue(): Promise<boolean> {
 // ───────────── Generación ─────────────
 
 /** Reglas fijas del formato (no se editan: el importador depende de ellas). */
-const GAME_RULES = `TIPOS DE JUEGO (mezcla los 3 y nunca pongas dos del mismo tipo seguidos):
+const GAME_RULES = `TIPOS DE JUEGO (mezcla los 4, más o menos en partes iguales, y nunca pongas dos del mismo tipo seguidos):
 
 A) "guess_who" — Adivina quién es: eliges a UNA persona y escribes entre 6 y 10 pistas sobre ella, sacadas de SUS respuestas
    (Yo, Mis números, música, premios que ganó o en los que la nominaron). Ordénalas de la más difícil (vaga) a la más fácil
@@ -99,6 +99,12 @@ B) "conclusion" — Claude concluye: una pregunta nueva cuya respuesta deduces c
 C) "who_said" — ¿Quién dijo esto?: copias tal cual una respuesta de texto que alguien dio (en "quote"), la pregunta que
    respondió (en "context") y quién fue (en "answer"); das 3 a 5 opciones (nombres EXACTOS) incluyendo la correcta.
    Elige respuestas graciosas o sorprendentes, no obvias.
+D) "most_likely" — ¿Quién es más probable que…?: en "question" escribes cómo termina la frase (ej. "se quede dormido en la
+   cena de Navidad") y en "correctChoice" quién es según los datos (premios, encuestas, respuestas); da 3 a 5 opciones
+   (nombres EXACTOS) incluyendo la correcta. Que NO repita una encuesta "¿quién es más probable que…?" que ya existe en los datos:
+   saca una nueva cruzando información.
+
+VARIEDAD: no repitas temas ni personas seguidas; reparte las respuestas correctas entre muchos integrantes distintos.
 
 En todos, "explanation" es una línea que explica la respuesta (se muestra al revelarla).
 El orden de la lista "games" es el orden en que se jugarán: arma una buena progresión (empieza liviano y deja lo mejor para el final).`;
@@ -108,6 +114,7 @@ const JSON_FORMAT = `{
     { "type": "guess_who", "target": "Nombre", "clues": ["pista difícil", "…", "pista fácil"] },
     { "type": "conclusion", "question": "¿…?", "answerType": "choice", "choices": ["Nombre 1", "Nombre 2", "Nombre 3"], "correctChoice": "Nombre 2", "explanation": "…" },
     { "type": "who_said", "quote": "respuesta tal cual", "context": "la pregunta que respondió", "answer": "Nombre 3", "choices": ["Nombre 1", "Nombre 3", "Nombre 4"], "explanation": "…" },
+    { "type": "most_likely", "question": "se quede dormido en la cena de Navidad", "choices": ["Nombre 1", "Nombre 2", "Nombre 4"], "correctChoice": "Nombre 4", "explanation": "…" },
     { "type": "conclusion", "question": "¿…?", "answerType": "number", "correctNumber": 42, "unit": "piscolas", "explanation": "…" }
   ]
 }`;
@@ -141,10 +148,10 @@ const TOOL = {
         items: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['guess_who', 'conclusion', 'who_said'] },
+            type: { type: 'string', enum: ['guess_who', 'conclusion', 'who_said', 'most_likely'] },
             target: { type: 'string', description: 'guess_who: nombre exacto de la persona' },
             clues: { type: 'array', items: { type: 'string' }, description: 'guess_who: 6 a 10 pistas, de la más difícil a la más fácil' },
-            question: { type: 'string', description: 'conclusion: la pregunta' },
+            question: { type: 'string', description: 'conclusion: la pregunta · most_likely: cómo termina "¿Quién es más probable que…?"' },
             answerType: { type: 'string', enum: ['choice', 'number'] },
             choices: { type: 'array', items: { type: 'string' }, description: 'conclusion choice / who_said: 3 a 5 nombres exactos' },
             correctChoice: { type: 'string', description: 'conclusion choice: el nombre correcto' },
@@ -225,6 +232,16 @@ function toGames(raw: RawGame[], people: MemberPublic[]): GameDraft[] {
           choices: mc.choices,
           correctChoice: mc.correct.id,
         },
+      });
+    } else if (type === 'most_likely') {
+      // Acepta "se quede dormido…" o la pregunta completa
+      const rest = str(g.question, 170).replace(/^¿?\s*qui[eé]n es (el|la )?m[aá]s probable que\s*/i, '').replace(/\?+\s*$/, '');
+      if (!rest) continue;
+      const mc = memberChoices(people, g.choices, str(g.correctChoice, 80));
+      if (!mc) continue;
+      out.push({
+        kind: 'round',
+        round: { prompt: `¿Quién es más probable que ${rest}?`, detail: { answerType: 'choice', explanation, style: 'most_likely' }, choices: mc.choices, correctChoice: mc.correct.id },
       });
     } else if (type === 'conclusion') {
       const prompt = str(g.question, 200);
