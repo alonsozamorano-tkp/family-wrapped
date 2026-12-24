@@ -154,10 +154,22 @@ function votedForWinner(mode: Category['mode'], value: number) {
 /**
  * Estadísticas de cada integrante sobre lo ya revelado: categorías ganadas, apuestas ganadas y perdidas,
  * nominaciones ganadoras, votos al ganador, juegos y comentarios.
- * Se calcula con pocas consultas y se guarda 2 segundos (los celulares lo piden seguido).
+ * Se calcula con pocas consultas, se comparte entre los pedidos simultáneos y se guarda 10 s.
  */
 export async function computeStats(force = false): Promise<FinalRow[]> {
-  if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
+  // Los puntos solo cambian al revelar algo (ahí se borra la caché), así que 10 s es suficiente.
+  if (!force && statsCache && Date.now() - statsCache.at < 10_000) return statsCache.rows;
+  // Si ya hay un cálculo en curso (varios celulares a la vez), todos esperan ese mismo
+  if (!force && statsInFlight) return statsInFlight;
+  statsInFlight = computeStatsNow().finally(() => {
+    statsInFlight = null;
+  });
+  return statsInFlight;
+}
+
+let statsInFlight: Promise<FinalRow[]> | null = null;
+
+async function computeStatsNow(): Promise<FinalRow[]> {
 
   const [people, rawCats, allOptions, allVotes, allBets, rawQuestions, answers, rounds, noms, surprises, gameWinners, trophyRows] = await Promise.all([
     members.listPublic(),
