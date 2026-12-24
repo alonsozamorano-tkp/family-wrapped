@@ -20,6 +20,7 @@ import { APP_NAME } from '@/lib/config';
 import { formatNumber, medal } from '@/lib/format';
 import { Avatar, OptionVisual } from '../Avatar';
 import { IntroScreen } from './IntroScreen';
+import { BackScreen, KittyScreen } from './KittyScreen';
 import { TimelineShow } from './TimelineShow';
 import { TrophyScreen } from './TrophyScreen';
 import { JoinQr } from '../JoinQr';
@@ -82,7 +83,11 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
     case 'intro':
       return <IntroScreen slide={view.slide} photos={view.photos} />;
     case 'timeline':
-      return <TimelineShow events={view.events} startedAt={view.startedAt} />;
+      return <TimelineShow events={view.events} step={view.step} yearPhrase={view.yearPhrase} />;
+    case 'kitty':
+      return <KittyScreen photos={view.photos} title={view.title} text={view.text} />;
+    case 'back':
+      return <BackScreen title={view.title} text={view.text} />;
     case 'missing':
       return (
         <Stage>

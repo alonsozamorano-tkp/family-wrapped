@@ -181,9 +181,8 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
             </Select>
           </Field>
           <Field label="Nuestro 2026">
-            <Select value={data.settings.timeline} onChange={(e) => save({ timeline: e.target.value as AutoData['settings']['timeline'] })}>
-              <option value="middle">A mitad de los premios</option>
-              <option value="after_intro">Después de la presentación</option>
+            <Select value={data.settings.timeline === 'off' ? 'off' : 'after_intro'} onChange={(e) => save({ timeline: e.target.value as AutoData['settings']['timeline'] })}>
+              <option value="after_intro">En la presentación (día por día)</option>
               <option value="off">No mostrar</option>
             </Select>
           </Field>

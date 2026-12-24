@@ -16,6 +16,7 @@ import {
 } from '@fw/shared';
 import { Avatar } from '@/components/Avatar';
 import { AutoPilot } from '@/components/admin/AutoPilot';
+import { PartyTextsEditor } from '@/components/admin/PartyTextsEditor';
 import { DemoEvents } from '@/components/admin/DemoEvents';
 import { GamesControl } from '@/components/admin/GamesControl';
 import { Badge, Button, Card, cn, Field, Input, Loading, Notice, SectionTitle, Select } from '@/components/ui';
@@ -99,7 +100,11 @@ export default function PartyControl() {
       case 'intro':
         return `🎬 Presentación (${s.slide + 1})`;
       case 'timeline':
-        return '🗓️ Nuestro 2026';
+        return `🗓️ Nuestro 2026${(s.step ?? -1) >= 0 ? ` (paso ${(s.step ?? 0) + 1})` : ''}`;
+      case 'kitty':
+        return '🐾 Dedicatoria a Kitty';
+      case 'back':
+        return '🎉 De vuelta a la fiesta';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
@@ -199,6 +204,8 @@ export default function PartyControl() {
 
       <AutoPilot onChanged={() => void Promise.all([screen.reload(), cats.reload(), rounds.reload(), questions.reload(), ai.reload()])} />
 
+      <PartyTextsEditor />
+
       <DemoEvents onShow={(s) => void show(s)} />
 
       <details className="group">
@@ -230,7 +237,8 @@ export default function PartyControl() {
         {quick({ type: 'welcome' }, '👋 Bienvenida')}
         {quick({ type: 'lobby' }, '🚪 Sala de espera')}
         {quick({ type: 'intro', slide: 0 }, '🎬 Presentación')}
-        <Button variant="secondary" onClick={() => void show({ type: 'timeline', startedAt: new Date().toISOString() })}>
+        {quick({ type: 'kitty' }, '🐾 Kitty')}
+        <Button variant="secondary" onClick={() => void show({ type: 'timeline', step: -1 })}>
           🗓️ Nuestro 2026
         </Button>
         {quick({ type: 'leaderboard' }, '🏅 Tabla de puntuaciones')}

@@ -7,7 +7,7 @@ import { photoIdParam } from '@/lib/photos';
 /** Fotos predeterminadas: ?kind=family (Premios) o ?kind=numbers (Mis números del 2026). */
 function kindOf(req: Request): DefaultPhotoKind {
   const k = new URL(req.url).searchParams.get('kind') ?? 'family';
-  if (k !== 'family' && k !== 'numbers' && k !== 'timeline') throw new ApiError(400, 'Tipo de foto inválido');
+  if (k !== 'family' && k !== 'numbers' && k !== 'timeline' && k !== 'kitty') throw new ApiError(400, 'Tipo de foto inválido');
   return k;
 }
 

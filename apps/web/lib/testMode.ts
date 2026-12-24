@@ -2,8 +2,10 @@ import { achievements, db, game, party, partyGames, settings, state } from '@fw/
 
 /**
  * Modo prueba: la fiesta se abre SOLO para algunos integrantes (los "testers").
- * El resto sigue en pre-fiesta (votando, apostando) sin ver nada de lo que se revela.
- * Al terminar, se deshace todo: revelaciones, juegos, sorpresas usadas y la sala.
+ * Lo que se revela en la prueba NO se marca como revelado en la base: se anota aquí aparte
+ * (revealedCats / revealedQs). Así nadie pierde votaciones ni acciones: todos siguen votando,
+ * apostando y nominando. La tele, los puntos y los trofeos leen estas revelaciones "virtuales".
+ * Al terminar, se deshace todo: revelaciones, trofeos, juegos, sorpresas usadas y la sala.
  */
 export interface TestState {
   active: boolean;
@@ -12,9 +14,12 @@ export interface TestState {
   roundIds: number[];
   /** juegos jugados durante la prueba (se borran al terminar) */
   gameIds: number[];
+  /** premios y preguntas revelados en la prueba: id → cuándo (sin tocar la base) */
+  revealedCats: Record<string, string>;
+  revealedQs: Record<string, string>;
 }
 
-const EMPTY: TestState = { active: false, memberIds: [], roundIds: [], gameIds: [] };
+const EMPTY: TestState = { active: false, memberIds: [], roundIds: [], gameIds: [], revealedCats: {}, revealedQs: {} };
 
 export async function getTest(): Promise<TestState> {
   try {
@@ -44,8 +49,37 @@ export async function canSeeReveals(memberId: number) {
   return partyOpenFor(memberId);
 }
 
+/** ¿Hay una prueba en curso antes de la fiesta real? (ahí las revelaciones son virtuales) */
+export async function testRevealsActive() {
+  return (await getTest()).active && !(await state.get()).partyUnlocked;
+}
+
+/** Anota una revelación de la prueba (en vez de cerrar el premio o la pregunta). */
+export async function recordTestReveal(kind: 'category' | 'question', id: number) {
+  const t = await getTest();
+  const at = new Date().toISOString();
+  if (kind === 'category') t.revealedCats = { ...t.revealedCats, [id]: t.revealedCats[id] ?? at };
+  else t.revealedQs = { ...t.revealedQs, [id]: t.revealedQs[id] ?? at };
+  await saveTest(t);
+}
+
+/**
+ * Para la fiesta (tele, puntos, trofeos): marca como reveladas las cosas reveladas en la prueba.
+ * Fuera de una prueba devuelve la lista tal cual.
+ */
+export async function withTestReveals<T extends { id: number; phase: string; revealedAt?: string | null }>(
+  items: T[],
+  kind: 'category' | 'question',
+): Promise<T[]> {
+  const t = await getTest();
+  if (!t.active) return items;
+  const map = kind === 'category' ? t.revealedCats : t.revealedQs;
+  if (!map || !Object.keys(map).length) return items;
+  return items.map((i) => (map[i.id] ? { ...i, phase: 'revealed' as T['phase'], revealedAt: map[i.id] } : i));
+}
+
 export async function startTest(memberIds: number[]) {
-  await saveTest({ active: true, memberIds, roundIds: [], gameIds: [] });
+  await saveTest({ ...EMPTY, active: true, memberIds });
   await party.resetParticipants();
   await settings.set('auto_since_game', '0');
 }

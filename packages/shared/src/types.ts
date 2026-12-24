@@ -239,8 +239,12 @@ export type PartyScreen =
   | { type: 'trophy'; keys: string[]; then: 'next' | 'leaderboard' }
   /** Presentación inicial de la fiesta (diapositivas) */
   | { type: 'intro'; slide: number }
-  /** Línea del año: recorre los eventos con sus likes y comentarios */
-  | { type: 'timeline'; startedAt: string };
+  /** Dedicatoria a Kitty (collage de fotos) */
+  | { type: 'kitty' }
+  /** De vuelta a la fiesta tras el momento emotivo */
+  | { type: 'back' }
+  /** Nuestro 2026 como diapositivas: step -1 = portada, 0..n-1 = cada día, n = el año completo */
+  | { type: 'timeline'; step?: number; startedAt?: string };
 
 export type PickerStyle = 'wheel' | 'slot';
 
@@ -424,7 +428,9 @@ export type ScreenView =
   | { type: 'game'; game: GameTvView }
   | { type: 'trophy'; list: AchievementView[] }
   | { type: 'intro'; slide: number; photos: string[] }
-  | { type: 'timeline'; startedAt: string; events: TimelineTvEvent[] }
+  | { type: 'timeline'; step: number; events: TimelineTvEvent[]; yearPhrase: string }
+  | { type: 'kitty'; photos: string[]; title: string; text: string }
+  | { type: 'back'; title: string; text: string }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {

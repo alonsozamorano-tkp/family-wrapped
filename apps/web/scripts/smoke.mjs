@@ -189,6 +189,32 @@ if (ev.json?.id) {
   await call('borrar momento', `/api/timeline/${id}`, { method: 'DELETE', cookie: M, expect: is2xx });
 }
 
+// Modo prueba con datos reales: recorre toda la presentación y premios SIN cerrar votaciones
+const testCat = await call('premio para la prueba', '/api/admin/categories', {
+  method: 'POST', cookie: A, expect: (s, j) => is2xx(s) && j?.id,
+  body: { ...newCat, title: 'Premio de prueba (fiesta)', optionKind: 'member', membersCanNominate: false },
+});
+await call('empezar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'test', memberIds: [me.id] }, expect: is2xx });
+const seenScreens = new Set();
+for (let i = 0; i < 40; i++) {
+  const st = await call('siguiente (prueba)', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'next' }, expect: (s) => s < 500 });
+  const scr = await call('pantalla de la tele', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.type !== 'missing' });
+  if (scr.json?.view?.type) seenScreens.add(scr.json.view.type);
+  if (st.status === 400) break; // terminó la fiesta
+}
+console.log('pantallas vistas en la prueba:', [...seenScreens].join(', '));
+if (!seenScreens.has('intro')) failures.push('la prueba no mostró la presentación');
+if (testCat.json?.id) {
+  await call('la prueba NO cierra el premio', `/api/categories/${testCat.json.id}`, {
+    cookie: M, expect: (s, j) => is2xx(s) && j?.category?.phase !== 'revealed',
+  });
+  const det = await call('opciones del premio', `/api/categories/${testCat.json.id}`, { cookie: M });
+  const opt = det.json?.options?.find((o) => o.memberId !== me.id) ?? det.json?.options?.[0];
+  if (opt) await call('se puede votar durante la prueba', `/api/categories/${testCat.json.id}/votes`, { method: 'POST', cookie: M, body: { optionIds: [opt.id] }, expect: is2xx });
+  await call('se puede apostar durante la prueba', '/api/bets', { method: 'POST', cookie: M, body: { targetKind: 'category', targetId: testCat.json.id, choice: opt?.id ?? 0 }, expect: is2xx });
+}
+await call('terminar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'endTest' }, expect: is2xx });
+
 // Reiniciar datos (al final): sin la palabra no hace nada; con ella, borra
 await call('reiniciar sin confirmar', '/api/admin/reset', { method: 'POST', cookie: A, body: { confirm: 'no' }, expect: (s) => s === 400 });
 await call('reiniciar', '/api/admin/reset', { method: 'POST', cookie: A, body: { confirm: 'BORRAR' }, expect: is2xx });

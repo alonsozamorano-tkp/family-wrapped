@@ -1,4 +1,4 @@
-import { achievements, game, settings, state, timeline } from '@fw/db';
+import { achievements, defaultPhotos, game, settings, state, timeline } from '@fw/db';
 import type { PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
@@ -6,6 +6,37 @@ import { gameAction, gameControl, listGames, startGame } from './games';
 import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
 import { INTRO_SLIDES } from './intro';
 import { getTest, startTest } from './testMode';
+
+/**
+ * Presentación (diapositivas: nada avanza solo, cada "Siguiente" pasa a la próxima):
+ *   1. Bienvenida (intro 0) y "Fue un año difícil…" (intro 1)
+ *   2. Dedicatoria a Kitty (si hay fotos de Kitty) y "¡De vuelta a la fiesta!"
+ *   3. Nuestro 2026: portada → un día por "Siguiente" → zoom out al año y su frase
+ *   4. Cómo funciona la noche, puntos, el celular y "¡Empecemos!" (intro 2 a 5)
+ *   5. Premios y juegos
+ */
+const INTRO_MESSAGE_LAST = 1;
+
+async function hasKitty() {
+  return (await defaultPhotos.urls('kitty')).length > 0;
+}
+async function timelineDays() {
+  const cfg = await getAutoSettings();
+  if (cfg.timeline === 'off') return 0;
+  return new Set((await timeline.list(null)).map((r) => r.eventDate)).size;
+}
+/** Después del mensaje de bienvenida: Kitty → vuelta → Nuestro 2026 → reglas (lo que exista). */
+async function afterIntroMessage(): Promise<PartyScreen> {
+  if (await hasKitty()) return { type: 'kitty' };
+  if ((await timelineDays()) > 0) return { type: 'timeline', step: -1 };
+  return { type: 'intro', slide: INTRO_MESSAGE_LAST + 1 };
+}
+/** Al terminar Nuestro 2026: las reglas (si la presentación no terminó) o el siguiente premio/juego. */
+async function afterTimeline() {
+  await settings.set('auto_timeline_done', '1');
+  if ((await settings.get('auto_intro_done')) !== '1') return applyScreen({ type: 'intro', slide: INTRO_MESSAGE_LAST + 1 });
+  return nextItem();
+}
 
 /**
  * Modo automático de la fiesta: el admin solo toca "Siguiente".
@@ -20,11 +51,11 @@ export interface AutoSettings {
   include: 'all' | 'categories' | 'questions' | 'demo';
   /** mostrar la tabla de puntos después de cada juego */
   leaderboardAfterGame: boolean;
-  /** cuándo mostrar Nuestro 2026 (una vez por fiesta) */
+  /** Nuestro 2026 en la presentación ('middle' y 'after_intro' quedan por compatibilidad: ambos = mostrar) */
   timeline: 'middle' | 'after_intro' | 'off';
 }
 
-const DEFAULTS: AutoSettings = { gameEvery: 3, include: 'all', leaderboardAfterGame: true, timeline: 'middle' };
+const DEFAULTS: AutoSettings = { gameEvery: 3, include: 'all', leaderboardAfterGame: true, timeline: 'after_intro' };
 
 export async function getAutoSettings(): Promise<AutoSettings> {
   try {
@@ -71,27 +102,9 @@ async function launchGame(): Promise<boolean> {
 }
 
 /** Lo siguiente "nuevo": un juego si toca, si no la ruleta con un premio al azar; o la tabla final. */
-/** ¿Toca Nuestro 2026? (una vez: justo después de la presentación, o a mitad de los premios) */
-async function timelineDue(cfg: AutoSettings, pendingCount: number) {
-  if (cfg.timeline === 'off' || (await settings.get('auto_timeline_done')) === '1') return false;
-  if (!(await timeline.photoUrls()).length) return false;
-  if (cfg.timeline === 'after_intro') return true;
-  let total = Number((await settings.get('auto_total')) ?? 0);
-  if (!total) {
-    total = pendingCount;
-    await settings.set('auto_total', String(total));
-  }
-  return total > 0 && pendingCount <= Math.ceil(total / 2);
-}
-
 async function nextItem() {
   const cfg = await getAutoSettings();
   const pending = await pendingItems(cfg.include);
-  if (await timelineDue(cfg, pending.length)) {
-    await settings.set('auto_timeline_done', '1');
-    await applyScreen({ type: 'timeline', startedAt: new Date().toISOString() });
-    return;
-  }
   if (cfg.gameEvery > 0 && (await sinceGame()) >= cfg.gameEvery && (await launchGame())) return;
   if (!pending.length) {
     await applyScreen({ type: 'final' });
@@ -136,9 +149,23 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
     case 'trophy':
       return screen.then === 'leaderboard' ? 'Ver tabla de puntos' : 'Siguiente premio o juego';
-    case 'timeline':
-      return 'Siguiente premio o juego';
+    case 'timeline': {
+      const n = await timelineDays();
+      const step = screen.step ?? -1;
+      if (step < 0) return n ? 'Primer día' : 'Seguir';
+      if (step < n - 1) return `Siguiente día (${step + 2}/${n})`;
+      if (step === n - 1) return 'Ver el año completo';
+      return (await settings.get('auto_intro_done')) === '1' ? 'Siguiente premio o juego' : 'Cómo funciona la noche';
+    }
+    case 'kitty':
+      return '¡Volver a la fiesta!';
+    case 'back':
+      return (await timelineDays()) ? 'Empezar Nuestro 2026' : 'Cómo funciona la noche';
     case 'intro':
+      if (screen.slide === INTRO_MESSAGE_LAST) {
+        const next = await afterIntroMessage();
+        return next.type === 'kitty' ? 'Dedicatoria a Kitty 🐾' : next.type === 'timeline' ? 'Empezar Nuestro 2026' : 'Siguiente diapositiva';
+      }
       return screen.slide < INTRO_SLIDES - 1 ? `Siguiente diapositiva (${screen.slide + 2}/${INTRO_SLIDES})` : '¡Empezar los premios!';
     case 'lobby':
       return (await settings.get('auto_intro_done')) === '1' ? 'Siguiente premio o juego' : 'Empezar la presentación';
@@ -214,9 +241,22 @@ export async function advance() {
       return afterGame();
     }
     case 'intro':
+      if (screen.slide === INTRO_MESSAGE_LAST && (await settings.get('auto_intro_done')) !== '1') return applyScreen(await afterIntroMessage());
       if (screen.slide < INTRO_SLIDES - 1) return applyScreen({ type: 'intro', slide: screen.slide + 1 });
       await settings.set('auto_intro_done', '1');
       return nextItem();
+    case 'kitty':
+      return applyScreen({ type: 'back' });
+    case 'back':
+      if ((await timelineDays()) > 0 && (await settings.get('auto_timeline_done')) !== '1') return applyScreen({ type: 'timeline', step: -1 });
+      return applyScreen({ type: 'intro', slide: INTRO_MESSAGE_LAST + 1 });
+    case 'timeline': {
+      const n = await timelineDays();
+      const step = screen.step ?? -1;
+      // Un día por "Siguiente"; después del último, el zoom out con la frase del año (step = n)
+      if (step < n) return applyScreen({ type: 'timeline', step: step + 1 });
+      return afterTimeline();
+    }
     case 'final':
       throw new ApiError(400, 'La fiesta ya terminó');
     default:
@@ -250,5 +290,7 @@ export async function startTestParty(memberIds: number[]) {
   if ((await state.get()).partyUnlocked) throw new ApiError(400, 'La fiesta ya está abierta para todos');
   await startTest(memberIds);
   await resetOnce();
+  // La prueba usa los datos reales (si quedó en "Solo eventos de PRUEBA", vuelve a todo)
+  if ((await getAutoSettings()).include === 'demo') await saveAutoSettings({ include: 'all' });
   await applyScreen({ type: 'lobby' });
 }

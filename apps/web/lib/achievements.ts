@@ -1,5 +1,6 @@
 import { achievements, bets, categories, members, options, profile, settings, votes } from '@fw/db';
 import { computeResults, countVoters, type AchievementView, type Member } from '@fw/shared';
+import { withTestReveals } from './testMode';
 
 /**
  * Logros de la fiesta. Se revisan cada vez que se revela un resultado y se entregan
@@ -85,7 +86,7 @@ const correctBets = (e: RevealEvent) => e.bets.filter((b) => e.winners.has(b.cho
 
 /** Todo lo revelado, en el orden en que se reveló. */
 async function revealEvents(): Promise<RevealEvent[]> {
-  const [cats, opts, allVotes, allBets, questions, answers] = await Promise.all([
+  const [rawCats, opts, allVotes, allBets, rawQuestions, answers] = await Promise.all([
     categories.listAll(),
     options.listAll(),
     votes.listAll(),
@@ -93,6 +94,8 @@ async function revealEvents(): Promise<RevealEvent[]> {
     profile.listQuestions(true),
     profile.allAnswers(),
   ]);
+  const cats = await withTestReveals(rawCats, 'category');
+  const questions = await withTestReveals(rawQuestions, 'question');
   const events: RevealEvent[] = [];
   for (const c of cats.filter((x) => x.phase === 'revealed')) {
     const o = opts.filter((x) => x.categoryId === c.id);

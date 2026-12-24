@@ -1,7 +1,7 @@
 import { db } from './client';
 
 /** family = portada de Premios (y categorías sin fotos); numbers = portada de "Mis números del 2026". */
-export type DefaultPhotoKind = 'family' | 'numbers' | 'timeline';
+export type DefaultPhotoKind = 'family' | 'numbers' | 'timeline' | 'kitty';
 
 export interface DefaultPhoto {
   id: number;

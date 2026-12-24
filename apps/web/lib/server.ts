@@ -2,7 +2,8 @@
 import { achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
-import { isTester, recordTestRound } from './testMode';
+import { getTexts } from './partyTexts';
+import { isTester, recordTestReveal, recordTestRound, testRevealsActive, withTestReveals } from './testMode';
 import { FINAL_SHOW_SECONDS } from './finalShow';
 import {
   canVoteFor,
@@ -158,7 +159,7 @@ function votedForWinner(mode: Category['mode'], value: number) {
 export async function computeStats(force = false): Promise<FinalRow[]> {
   if (!force && statsCache && Date.now() - statsCache.at < 2000) return statsCache.rows;
 
-  const [people, cats, allOptions, allVotes, allBets, questions, answers, rounds, noms, surprises, gameWinners, trophyRows] = await Promise.all([
+  const [people, rawCats, allOptions, allVotes, allBets, rawQuestions, answers, rounds, noms, surprises, gameWinners, trophyRows] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -172,6 +173,9 @@ export async function computeStats(force = false): Promise<FinalRow[]> {
     partyGames.winners(),
     achievements.list(),
   ]);
+  // En una prueba, lo revelado está anotado aparte (la base no se toca)
+  const cats = await withTestReveals(rawCats, 'category');
+  const questions = await withTestReveals(rawQuestions, 'question');
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
   const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0, trophies: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
@@ -415,13 +419,13 @@ export async function pendingItems(include: PickInclude = 'all'): Promise<PickIt
   // Los eventos de PRUEBA solo salen cuando se pide "demo"; y en ese caso, solo ellos.
   const wantDemo = include === 'demo';
   if (include !== 'questions') {
-    for (const c of await categories.listAll()) {
+    for (const c of await withTestReveals(await categories.listAll(), 'category')) {
       if (c.phase === 'revealed' || !!c.isDemo !== wantDemo) continue;
       items.push({ kind: 'category', id: c.id, title: c.title, emoji: c.emoji });
     }
   }
   if (include !== 'categories') {
-    for (const q of await profile.listQuestions(true)) {
+    for (const q of await withTestReveals(await profile.listQuestions(true), 'question')) {
       // Solo las marcadas para la fiesta (los datos básicos sirven de pistas, no se revelan).
       if (q.phase === 'revealed' || q.phase === 'draft' || !q.inParty || !!q.isDemo !== wantDemo) continue;
       items.push({ kind: 'question', id: q.id, title: q.prompt, emoji: q.kind === 'number' ? '📈' : q.kind === 'photo' ? '📸' : '📋' });
@@ -482,7 +486,13 @@ export async function applyScreen(screen: PartyScreen) {
     const c = await categories.get(screen.categoryId);
     if (!c) throw new ApiError(404, 'Categoría no encontrada');
     if (screen.step === 'results') {
-      if (c.phase !== 'revealed') {
+      if (await testRevealsActive()) {
+        // Prueba: no se cierra el premio (todos siguen votando); se anota aparte
+        if ((await withTestReveals([c], 'category'))[0]!.phase !== 'revealed') {
+          await recordTestReveal('category', c.id);
+          await evaluateAchievements({ kind: 'category', id: c.id });
+        }
+      } else if (c.phase !== 'revealed') {
         await categories.setPhase(c.id, 'revealed');
         await evaluateAchievements({ kind: 'category', id: c.id });
       }
@@ -492,9 +502,16 @@ export async function applyScreen(screen: PartyScreen) {
   if (screen.type === 'question') {
     const q = await profile.getQuestion(screen.questionId);
     if (!q) throw new ApiError(404, 'Pregunta no encontrada');
-    if (screen.step === 'results' && q.phase !== 'revealed') {
-      await profile.setPhase(q.id, 'revealed');
-      await evaluateAchievements({ kind: 'question', id: q.id });
+    if (screen.step === 'results') {
+      if (await testRevealsActive()) {
+        if ((await withTestReveals([q], 'question'))[0]!.phase !== 'revealed') {
+          await recordTestReveal('question', q.id);
+          await evaluateAchievements({ kind: 'question', id: q.id });
+        }
+      } else if (q.phase !== 'revealed') {
+        await profile.setPhase(q.id, 'revealed');
+        await evaluateAchievements({ kind: 'question', id: q.id });
+      }
     }
   }
   if (screen.type === 'round' && !(await game.get(screen.roundId))) throw new ApiError(404, 'Ronda no encontrada');
@@ -555,7 +572,15 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
         likers: likes.filter((l) => l.eventId === r.id).flatMap((l) => (byId.has(l.memberId) ? [byId.get(l.memberId)!] : [])),
         comments: comments.filter((c) => c.eventId === r.id).map((c) => ({ author: c.memberId ? (byId.get(c.memberId) ?? null) : null, text: c.text })),
       }));
-      return { type: 'timeline', startedAt: screen.startedAt, events };
+      return { type: 'timeline', step: screen.step ?? -1, events, yearPhrase: (await getTexts()).yearPhrase };
+    }
+    case 'kitty': {
+      const [photos, texts] = await Promise.all([defaultPhotos.urls('kitty'), getTexts()]);
+      return { type: 'kitty', photos, title: texts.kittyTitle, text: texts.kittyText };
+    }
+    case 'back': {
+      const texts = await getTexts();
+      return { type: 'back', title: texts.backTitle, text: texts.backText };
     }
     case 'category': {
       const c = await categories.get(screen.categoryId);
@@ -673,7 +698,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     const c = await categories.get(screen.categoryId);
     if (c) {
       title = `${c.emoji} ${c.title}`;
-      if (screen.step === 'results' && c.phase === 'revealed') {
+      if (screen.step === 'results' && (await withTestReveals([c], 'category'))[0]!.phase === 'revealed') {
         const { results } = await categoryResults(c);
         topResults = results.slice(0, 3).map((r) => ({ rank: r.rank, label: r.option.label, display: r.display }));
       }
@@ -695,6 +720,10 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     }
   } else if (screen.type === 'timeline') {
     title = 'Mira la pantalla: ¡Nuestro 2026!';
+  } else if (screen.type === 'kitty') {
+    title = 'Mira la pantalla 🐾';
+  } else if (screen.type === 'back') {
+    title = '¡Mira la pantalla! Seguimos con la fiesta 🎉';
   } else if (screen.type === 'intro') {
     title = '¡Mira la pantalla! Empieza la fiesta';
   } else if (screen.type === 'lobby') {
@@ -705,7 +734,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   const mine = board.find((r) => r.id === me.id) ?? null;
   const myPoints = mine?.total ?? 0;
   const position = 1 + board.filter((r) => r.total > myPoints).length;
-  const revealed = allCats
+  const revealed = (await withTestReveals(allCats, 'category'))
     .filter((c) => c.phase === 'revealed')
     .map((c) => ({ id: c.id, title: c.title, emoji: c.emoji }));
 

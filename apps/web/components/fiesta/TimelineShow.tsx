@@ -6,11 +6,8 @@ import { Avatar } from '../Avatar';
 import { cn } from '../ui';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const INTRO = 3.5;
 /** Un día de la línea: uno o varios momentos (los del mismo día se muestran juntos, en collage). */
 type Day = { date: string; events: TimelineTvEvent[]; comments: (TimelineTvEvent['comments'][number] & { on: string })[]; likes: number; likers: TimelineTvEvent['likers'] };
-/** Segundos por día: 8 s, +2,5 s por cada foto extra, +1,2 s por comentario (máx. 6). */
-const durationOf = (d: Day) => 8 + Math.min(5, d.events.length - 1) * 2.5 + Math.min(6, d.comments.length) * 1.2;
 
 function groupByDay(events: TimelineTvEvent[]): Day[] {
   const days: Day[] = [];
@@ -55,17 +52,31 @@ function fmt(date: string) {
   return `${d} ${MONTHS[(m ?? 1) - 1]}`;
 }
 
-/**
- * Tele: Nuestro 2026 recorre lentamente cada momento (foto, nombre y fecha),
- * con sus likes y los comentarios cayendo desde arriba como mensajes.
- */
-export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[]; startedAt: string }) {
+/** Cuántos días distintos tiene la línea (para saber cuántos pasos hay). */
+export const timelineDayCount = (events: TimelineTvEvent[]) => groupByDay(events).length;
+
+/** Reloj local que parte de cero cada vez que cambia `key` (para animar cada diapositiva). */
+function useLocalClock(key: string) {
+  const [start, setStart] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setStart(Date.now());
+    setNow(Date.now());
+  }, [key]);
   useEffect(() => {
     const i = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(i);
   }, []);
-  const t = Math.max(0, (now - Date.parse(startedAt)) / 1000);
+  return Math.max(0, (now - start) / 1000);
+}
+
+/**
+ * Tele: Nuestro 2026 como diapositivas. Nada avanza solo: cada "Siguiente" pasa al día siguiente.
+ *   step -1 → portada · 0..n-1 → cada día (fotos, likes y comentarios que caen y se quedan)
+ *   step n  → zoom out a todo el año y la frase que lo define
+ */
+export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvEvent[]; step: number; yearPhrase: string }) {
+  const local = useLocalClock(String(step));
 
   if (!events.length) {
     return (
@@ -76,40 +87,32 @@ export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[];
   }
 
   const days = groupByDay(events);
+  if (step >= days.length) return <YearOverview days={days} phrase={yearPhrase} local={local} />;
 
-  // ¿En qué día vamos?
-  let acc = INTRO;
-  let idx = -1;
-  let local = 0;
-  for (let i = 0; i < days.length; i++) {
-    const d = durationOf(days[i]!);
-    if (t >= acc && t < acc + d) {
-      idx = i;
-      local = t - acc;
-      break;
-    }
-    acc += d;
-  }
-  const finished = t >= acc && idx === -1 && t > INTRO;
-  const focus = finished ? days.length - 1 : Math.max(0, idx);
+  const idx = step;
+  const focus = Math.max(0, Math.min(days.length - 1, idx));
   const day = days[focus]!;
   const e = day.events[0]!;
   const many = day.events.length > 1;
   const STEP = 300; // px entre puntos de la línea
+  // Los comentarios caen de a uno y se quedan (se ven los últimos 5)
+  const shownComments = day.comments.filter((_, i) => local >= 2.2 + i * 1.2).slice(-5);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden">
       <header className="z-10 pt-8 text-center">
         <h1 className="fw-title text-6xl font-black">Nuestro 2026</h1>
         <p className="mt-1 text-2xl text-white/60">
-          {finished ? '¡Qué año!' : idx < 0 ? 'Recorramos el 2026…' : `${events.length} momentos · día ${focus + 1} de ${days.length}`}
+          {idx < 0 ? `${events.length} momentos · ${days.length} días para recordar` : `Día ${focus + 1} de ${days.length}`}
         </p>
       </header>
 
-      {/* Día actual */}
       <main className="relative z-10 flex flex-1 items-center justify-center gap-12 px-16">
-        {idx < 0 && !finished ? (
-          <p className="anim-pop text-5xl font-black text-white/70">🎞️</p>
+        {idx < 0 ? (
+          <div className="anim-pop space-y-6 text-center">
+            <p className="text-8xl">🎞️</p>
+            <p className="text-5xl font-black">Recorramos el año, momento a momento</p>
+          </div>
         ) : many ? (
           <Collage key={`c-${day.date}`} day={day} local={local} />
         ) : (
@@ -137,28 +140,21 @@ export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[];
         )}
       </main>
 
-      {/* Comentarios: caen desde arriba como mensajes */}
-      {idx >= 0 && (
-        <div className="pointer-events-none absolute inset-x-0 top-36 z-30 flex flex-col items-center gap-3">
-          {day.comments.map((c, i) => {
-            const at = 2.2 + i * 1.2;
-            if (local < at || local > at + 5.5) return null;
-            return (
-              <div
-                key={`${day.date}-${i}`}
-                className={cn('fw-bubble flex max-w-[60vw] items-center gap-3 rounded-[20px] bg-white px-5 py-3 text-black shadow-2xl', i % 2 ? 'translate-x-24' : '-translate-x-24')}
-              >
-                {c.author && <Avatar emoji={c.author.emoji} color={c.author.color} photo={c.author.photoUrl} size={40} />}
-                <div className="text-left">
-                  <p className="text-sm font-black text-black/60">
-                    {c.author?.name ?? 'Alguien'}
-                    {many && <span className="font-bold text-black/40"> · en “{c.on}”</span>}
-                  </p>
-                  <p className="text-2xl font-bold leading-snug">{c.text}</p>
-                </div>
+      {/* Comentarios: caen desde arriba y se quedan quietos */}
+      {idx >= 0 && shownComments.length > 0 && (
+        <div className="pointer-events-none absolute right-10 top-32 z-30 flex w-[34vw] flex-col items-end gap-3">
+          {shownComments.map((c, i) => (
+            <div key={`${day.date}-${c.text}-${i}`} className="fw-bubble flex max-w-full items-center gap-3 rounded-[20px] bg-white px-5 py-3 text-black shadow-2xl">
+              {c.author && <Avatar emoji={c.author.emoji} color={c.author.color} photo={c.author.photoUrl} size={40} />}
+              <div className="min-w-0 text-left">
+                <p className="text-sm font-black text-black/60">
+                  {c.author?.name ?? 'Alguien'}
+                  {many && <span className="font-bold text-black/40"> · en “{c.on}”</span>}
+                </p>
+                <p className="text-2xl font-bold leading-snug">{c.text}</p>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 
@@ -174,16 +170,65 @@ export function TimelineShow({ events, startedAt }: { events: TimelineTvEvent[];
               <span
                 className={cn(
                   'flex h-12 w-12 items-center justify-center rounded-full border-4 text-lg font-black transition-all duration-700',
-                  i === focus ? 'scale-125 border-[#CDF564] bg-[#1ED760] text-black' : i < focus ? 'border-[#1ED760] bg-[#0B4D25]' : 'border-white/30 bg-black',
+                  idx >= 0 && i === focus ? 'scale-125 border-[#CDF564] bg-[#1ED760] text-black' : idx >= 0 && i < focus ? 'border-[#1ED760] bg-[#0B4D25]' : 'border-white/30 bg-black',
                 )}
               >
                 {x.events.length > 1 ? x.events.length : ''}
               </span>
-              <span className={cn('mt-3 text-xl font-black', i === focus ? 'text-white' : 'text-white/40')}>{fmt(x.date)}</span>
+              <span className={cn('mt-3 text-xl font-black', idx >= 0 && i === focus ? 'text-white' : 'text-white/40')}>{fmt(x.date)}</span>
             </div>
           ))}
         </div>
       </footer>
+    </div>
+  );
+}
+
+/** Final: la línea entera se aleja (zoom out) con todas las fotos, y aparece la frase del año. */
+function YearOverview({ days, phrase, local }: { days: Day[]; phrase: string; local: number }) {
+  const photos = days.flatMap((d) => d.events.map((e) => e.photoUrl)).slice(0, 48);
+  const zoomed = local > 0.3;
+  return (
+    <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden">
+      {/* Mosaico de todas las fotos del año, alejándose */}
+      <div
+        className="absolute inset-0 grid content-center gap-3 p-10 transition-all duration-[2200ms] ease-out"
+        style={{
+          gridTemplateColumns: `repeat(${Math.min(8, Math.max(3, Math.ceil(Math.sqrt(photos.length * 1.6))))}, minmax(0, 1fr))`,
+          transform: zoomed ? 'scale(0.82)' : 'scale(1.6)',
+          opacity: zoomed ? 0.35 : 1,
+          filter: local > 2 ? 'blur(2px)' : 'none',
+        }}
+      >
+        {photos.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} src={src} alt="" className="aspect-[4/3] w-full rounded-[10px] object-cover" />
+        ))}
+      </div>
+      {/* La línea completa, de enero a diciembre */}
+      <div className="absolute bottom-16 left-[6vw] right-[6vw] z-10">
+        <div className="relative h-1 rounded-full bg-[#1ED760]" />
+        <div className="relative -mt-3 flex justify-between">
+          {days.map((d, i) => (
+            <span
+              key={d.date}
+              className="h-5 w-5 rounded-full border-2 border-[#CDF564] bg-[#1ED760] transition-all duration-500"
+              style={{ opacity: local > 0.6 + i * 0.04 ? 1 : 0, transform: `scale(${local > 0.6 + i * 0.04 ? 1 : 0.2})` }}
+            />
+          ))}
+        </div>
+        <div className="mt-3 flex justify-between text-lg font-black text-white/60">
+          <span>{fmt(days[0]!.date)}</span>
+          <span>{days.length} días · {days.reduce((a, d) => a + d.events.length, 0)} momentos</span>
+          <span>{fmt(days[days.length - 1]!.date)}</span>
+        </div>
+      </div>
+      {local > 2.2 && (
+        <div className="anim-pop z-20 max-w-[80vw] space-y-4 rounded-[32px] bg-black/60 px-14 py-10 text-center backdrop-blur">
+          <p className="text-2xl font-extrabold uppercase tracking-[0.3em] text-white/60">El 2026 en una frase</p>
+          <p className="fw-title text-7xl font-black leading-tight">{phrase}</p>
+        </div>
+      )}
     </div>
   );
 }

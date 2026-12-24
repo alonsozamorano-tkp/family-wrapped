@@ -7,7 +7,7 @@ import { api, useApi } from '@/lib/client';
 type Data = { photos: { id: number; url: string }[] };
 
 /** Una galería de fotos predeterminadas para un uso (family o numbers). */
-function Gallery({ kind, title, help }: { kind: 'family' | 'numbers' | 'timeline'; title: string; help: string }) {
+function Gallery({ kind, title, help }: { kind: 'family' | 'numbers' | 'timeline' | 'kitty'; title: string; help: string }) {
   const url = `/api/admin/default-photos?kind=${kind}`;
   const { data, error, reload, setData } = useApi<Data>(url, { loginPath: '/admin/login' });
   return (
@@ -40,6 +40,11 @@ export default function AdminPhotos() {
         kind="family"
         title="Familia"
         help="Se van mostrando en las tarjetas Premios, Mis números del 2026 y Nuestro 2026, y en las categorías cuyos candidatos no tienen foto."
+      />
+      <Gallery
+        kind="kitty"
+        title="Kitty 🐾"
+        help="Fotos de Kitty para su dedicatoria en la fiesta: se muestran en un collage (hasta 8). Si no hay fotos, la dedicatoria no aparece."
       />
     </main>
   );
