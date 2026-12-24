@@ -17,8 +17,6 @@ export function GuessWhoPhone({ game, onGuessed }: { game: GuessWhoPhoneData; on
 
   async function send() {
     if (picked === null) return;
-    const who = game.candidates.find((c) => c.id === picked);
-    if (!confirm(`¿Seguro que es ${who?.name}? Tienes un solo intento.`)) return;
     setBusy(true);
     setError(null);
     try {
