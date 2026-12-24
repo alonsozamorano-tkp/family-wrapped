@@ -5,6 +5,7 @@ import { canVoteFor, type Category, type OptionItem, type VoteRow } from '@fw/sh
 import { api } from '@/lib/client';
 import { BetButton, BetStrip, BetTag, useCategoryBet } from './BetStrip';
 import { CandidateCard } from './CandidateCard';
+import { MyReactionBadge, useNominationPreview } from './NominationPreview';
 import { Badge, Button, cn, Notice } from './ui';
 
 /**
@@ -39,6 +40,7 @@ export function VoteBoard({
 }) {
   const [voted, setVoted] = useState<number[]>(() => myVotes.map((v) => v.optionId));
   const betState = useCategoryBet(category.id, myBet);
+  const preview = useNominationPreview();
   const { bet, placeBet } = betState;
   const [voteBusy, setBusy] = useState(false);
   const [voteError, setError] = useState<string | null>(null);
@@ -81,6 +83,7 @@ export function VoteBoard({
     <>
       {newIds.includes(o.id) && <span className="rounded-md bg-[#CDF564] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nueva</span>}
       {bet === o.id && <BetTag label="Tu apuesta" />}
+      <MyReactionBadge optionId={o.id} />
     </>
   );
 
@@ -99,7 +102,7 @@ export function VoteBoard({
         ) : (
           <div className={cn(max === 1 ? '' : 'grid grid-cols-2 gap-x-3')}>
             {mine.map((o) => (
-              <CandidateCard key={o.id} option={o} big={max === 1} highlighted badges={betBadge(o)}>
+              <CandidateCard key={o.id} option={o} big={max === 1} highlighted badges={betBadge(o)} onOpen={() => preview.open(o)}>
                 {open && (
                   <div className="flex gap-2">
                     {max > 1 && (
@@ -131,7 +134,7 @@ export function VoteBoard({
             {others.map((o) => {
               const allowed = canVoteFor(category, o, meId);
               return (
-                <CandidateCard key={o.id} option={o} badges={betBadge(o)}>
+                <CandidateCard key={o.id} option={o} badges={betBadge(o)} onOpen={() => preview.open(o)}>
                   {(open || betsOpen) && (
                     <div className="mt-auto flex gap-1.5">
                       {open && (

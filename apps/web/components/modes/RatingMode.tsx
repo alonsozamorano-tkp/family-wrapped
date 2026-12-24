@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useState } from 'react';
 import { canVoteFor, type OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { OptionVisual } from '../Avatar';
+import { MyReactionBadge, useNominationPreview } from '../NominationPreview';
 import { Notice } from '../ui';
 import type { ModeProps } from './types';
 
@@ -27,41 +27,18 @@ function Stars({ value, onRate, size = 'text-2xl' }: { value: number; onRate: (n
   );
 }
 
-/** Vista grande de una opción: la foto completa (sin recortar), su nombre y las estrellas. */
-function OptionViewer({ option, value, onRate, onClose }: { option: OptionItem; value: number; onRate: (n: number) => void; onClose: () => void }) {
-  const pic = option.imageUrl ?? option.memberPhoto ?? null;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-black/92 p-4 backdrop-blur" onClick={onClose}>
-      <button type="button" aria-label="Cerrar" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-xl font-black" onClick={onClose}>
-        ✕
-      </button>
-      <div className="anim-pop flex max-h-[70dvh] w-full max-w-lg items-center justify-center" onClick={(e) => e.stopPropagation()}>
-        {pic ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={pic} alt={option.label} className="max-h-[70dvh] max-w-full rounded-[18px] object-contain shadow-2xl" />
-        ) : (
-          <OptionVisual option={option} size={220} />
-        )}
-      </div>
-      <div className="w-full max-w-lg space-y-2 text-center" onClick={(e) => e.stopPropagation()}>
-        <p className="text-2xl font-black">{option.label}</p>
-        {option.description && <p className="text-sm text-white/60">{option.description}</p>}
-        <div className="flex justify-center">
-          <Stars value={value} onRate={onRate} size="text-4xl" />
-        </div>
-      </div>
-    </div>,
-    document.body,
+/** Estrellas dentro de la vista grande (con su propio estado, para que se vean al tocarlas). */
+function PreviewStars({ initial, onRate }: { initial: number; onRate: (n: number) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Stars
+      value={value}
+      size="text-4xl"
+      onRate={(n) => {
+        setValue(n);
+        onRate(n);
+      }}
+    />
   );
 }
 
@@ -75,7 +52,8 @@ export function RatingMode({ category, options, myVotes, meId, renderBet }: Mode
   }, [options, category, meId]);
   const [ratings, setRatings] = useState<Map<number, number>>(() => new Map(myVotes.map((v) => [v.optionId, v.value])));
   const [error, setError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<OptionItem | null>(null);
+  const preview = useNominationPreview();
+  const view = (o: OptionItem) => preview.open(o, (x) => <PreviewStars initial={ratings.get(x.id) ?? 0} onRate={(n) => rate(x.id, n)} />);
 
   async function rate(optionId: number, value: number) {
     const previous = ratings.get(optionId);
@@ -100,17 +78,26 @@ export function RatingMode({ category, options, myVotes, meId, renderBet }: Mode
   return (
     <div className="space-y-3">
       <p className="text-sm text-white/60">
-        Calificadas: {done} de {eligible.length}. Se guarda al tocar las estrellas. Toca una foto para verla en grande.
+        Calificadas: {done} de {eligible.length}. Se guarda al tocar las estrellas. Toca una opción para verla en grande.
       </p>
       {eligible.map((o) => {
         const value = ratings.get(o.id) ?? 0;
         return (
-          <div key={o.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3">
-            <button type="button" aria-label={`Ver ${o.label} en grande`} onClick={() => setViewing(o)} className="shrink-0 transition active:scale-95">
+          <div
+            key={o.id}
+            className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.06] p-3"
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest('button, a, input')) view(o);
+            }}
+          >
+            <button type="button" aria-label={`Ver ${o.label} en grande`} onClick={() => view(o)} className="shrink-0 transition active:scale-95">
               <OptionVisual option={o} size={56} />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-bold">{o.label}</p>
+              <p className="flex items-center gap-1.5 truncate font-bold">
+                <span className="truncate">{o.label}</span>
+                <MyReactionBadge optionId={o.id} />
+              </p>
               <div className="mt-1">
                 <Stars value={value} onRate={(n) => rate(o.id, n)} />
               </div>
@@ -121,9 +108,6 @@ export function RatingMode({ category, options, myVotes, meId, renderBet }: Mode
       })}
       {done === eligible.length && <Notice>¡Calificaste todo! Puedes cambiar tus estrellas hasta que cierre.</Notice>}
       {error && <Notice tone="red">{error}</Notice>}
-      {viewing && (
-        <OptionViewer option={viewing} value={ratings.get(viewing.id) ?? 0} onRate={(n) => rate(viewing.id, n)} onClose={() => setViewing(null)} />
-      )}
     </div>
   );
 }

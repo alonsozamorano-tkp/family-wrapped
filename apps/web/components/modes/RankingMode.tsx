@@ -6,6 +6,7 @@ import { api } from '@/lib/client';
 import { medal } from '@/lib/format';
 import { OptionVisual } from '../Avatar';
 import { Button, Notice } from '../ui';
+import { MyReactionBadge, useNominationPreview } from '../NominationPreview';
 import type { ModeProps } from './types';
 
 export function RankingMode({ category, options, myVotes, meId, onSaved, renderBet }: ModeProps) {
@@ -19,6 +20,7 @@ export function RankingMode({ category, options, myVotes, meId, onSaved, renderB
   const [saving, setSaving] = useState(false);
   const [touched, setTouched] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const preview = useNominationPreview();
 
   // Si el admin agrega o quita opciones mientras votas, la lista se ajusta sola.
   const ids = [...order.filter((id) => byId.has(id)), ...eligible.filter((o) => !order.includes(o.id)).map((o) => o.id)];
@@ -51,16 +53,25 @@ export function RankingMode({ category, options, myVotes, meId, onSaved, renderB
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-white/60">Usa las flechas: arriba lo mejor, abajo lo peor.</p>
+      <p className="text-sm text-white/60">Usa las flechas: arriba lo mejor, abajo lo peor. Toca una opción para verla en grande.</p>
       <ol className="space-y-2">
         {ids.map((id, i) => {
           const o = byId.get(id)!;
           return (
-            <li key={id} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3">
+            <li
+              key={id}
+              className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white/[0.06] p-3"
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('button, a, input')) preview.open(o);
+              }}
+            >
               <span className="w-8 text-center text-lg font-black">{i < 3 ? medal(i + 1) : i + 1}</span>
               <OptionVisual option={o} size={44} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{o.label}</span>
+                <span className="flex items-center gap-1.5 font-bold">
+                  <span className="truncate">{o.label}</span>
+                  <MyReactionBadge optionId={o.id} />
+                </span>
                 {o.description && <span className="block truncate text-xs text-white/50">{o.description}</span>}
                 {renderBet && <span className="mt-1.5 block">{renderBet(o, true)}</span>}
               </span>

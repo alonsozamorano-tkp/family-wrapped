@@ -19,6 +19,7 @@ import {
   mediaCache,
   members,
   music,
+  optionReactions,
   options,
   profile,
   reset,
@@ -187,6 +188,35 @@ describe('nominaciones, votos y apuestas', () => {
     assert.equal((await votes.mine(c.id, m1)).length, 2);
     await votes.clearMine(c.id, m1);
     assert.equal((await votes.mine(c.id, m1)).length, 0);
+    await categories.remove(c.id);
+  });
+
+  test('super like (máx. 2) y caca (ilimitadas); no en propias ni automáticas', async () => {
+    const c = await categories.create(category());
+    const ids: number[] = [];
+    for (const label of ['Idea A', 'Idea B', 'Idea C']) {
+      ids.push(await options.nominate({ categoryId: c.id, memberId: m1, target: { kind: 'text', label, description: '', imageUrl: null }, reason: '' }));
+    }
+    const [a, b, d] = ids as [number, number, number];
+    assert.equal((await optionReactions.set(m2, a, 'super')).superLeft, 1);
+    assert.equal((await optionReactions.set(m2, b, 'super')).superLeft, 0);
+    await assert.rejects(optionReactions.set(m2, d, 'super'), /super likes/);
+    const poop = await optionReactions.set(m2, d, 'poop');
+    assert.equal(poop.poop, 1);
+    // Cambiar super like por caca devuelve el super like
+    assert.equal((await optionReactions.set(m2, b, 'poop')).superLeft, 1);
+    assert.equal((await optionReactions.set(m2, b, null)).poop, 0);
+    await assert.rejects(optionReactions.set(m1, a, 'poop'), /propia/);
+    const r = await optionReactions.forCategory(c.id, m2);
+    assert.equal(r.counts[a]?.super, 1);
+    assert.equal(r.mine[d], 'poop');
+    assert.equal(r.superLeft, 1);
+
+    const fam = await categories.create(category({ optionKind: 'member', membersCanNominate: false }));
+    await options.addAllMembers(fam.id);
+    const auto = (await options.list(fam.id)).find((o) => o.memberId === m1)!;
+    await assert.rejects(optionReactions.set(m2, auto.id, 'poop'), /automáticos/);
+    await categories.remove(fam.id);
     await categories.remove(c.id);
   });
 

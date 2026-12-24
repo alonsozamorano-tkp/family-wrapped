@@ -345,6 +345,15 @@ export interface CategoryDetail {
   betsLocked: boolean;
   /** opciones que otros agregaron desde la última vez que el integrante abrió este premio */
   newOptionIds?: number[];
+  reactions?: OptionReactions;
+}
+
+/** Super like (2 por persona) y caca (ilimitadas) en las nominaciones. */
+export type OptionReactionKind = 'super' | 'poop';
+export interface OptionReactions {
+  counts: Record<number, { super: number; poop: number }>;
+  mine: Record<number, OptionReactionKind>;
+  superLeft: number;
 }
 
 /** Panel "Novedades" del inicio. */

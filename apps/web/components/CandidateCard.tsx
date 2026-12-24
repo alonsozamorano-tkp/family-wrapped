@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { OptionItem } from '@fw/shared';
 import { gradientFor, TitleLabel } from '@/components/CategoryCard';
 import { cn } from '@/components/ui';
@@ -21,6 +21,7 @@ export function CandidateCard({
   badges,
   children,
   highlighted = false,
+  onOpen,
 }: {
   option: Candidate;
   big?: boolean;
@@ -28,10 +29,17 @@ export function CandidateCard({
   /** Botones o texto que van al pie de la tarjeta. */
   children?: ReactNode;
   highlighted?: boolean;
+  /** Al tocar la tarjeta (fuera de sus botones): abre la vista grande. */
+  onOpen?: () => void;
 }) {
   const pic = picture(option);
   return (
-    <div className={cn('rounded-[22px] p-[3px]', highlighted ? 'fw-anim-border' : 'bg-transparent', big ? 'mt-5' : 'mt-4')}>
+    <div
+      className={cn('rounded-[22px] p-[3px]', highlighted ? 'fw-anim-border' : 'bg-transparent', big ? 'mt-5' : 'mt-4', onOpen && 'cursor-pointer')}
+      onClick={onOpen ? (e: MouseEvent) => {
+        if (!(e.target as HTMLElement).closest('button, a, input, select, textarea, label, [role="button"]')) onOpen();
+      } : undefined}
+    >
       <div className={cn('fw-bgmove relative flex flex-col rounded-[20px]', gradientFor(option.id + 1))}>
         {/* Foto: de lado a lado arriba, cortada en diagonal por abajo, asomando por arriba */}
         <div className={cn('relative', big ? 'h-44' : 'h-32')}>

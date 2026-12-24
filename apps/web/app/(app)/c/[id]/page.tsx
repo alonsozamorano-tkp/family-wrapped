@@ -9,6 +9,7 @@ import { RankingMode } from '@/components/modes/RankingMode';
 import { RatingMode } from '@/components/modes/RatingMode';
 import { SwipeMode } from '@/components/modes/SwipeMode';
 import { NominateFab, NominateSheet } from '@/components/NominateSheet';
+import { NominationPreviewProvider, POOP_ICON, SUPER_ICON } from '@/components/NominationPreview';
 import { ResultsList } from '@/components/ResultsList';
 import { BackLink, ErrorBox, Loading, Notice } from '@/components/ui';
 import { VoteBoard } from '@/components/VoteBoard';
@@ -119,6 +120,12 @@ export default function CategoryPage() {
             </div>
           )}
 
+          <NominationPreviewProvider initial={data.reactions} meId={me.id} myNominations={myNominations}>
+          {options.some((o) => !(o.memberId !== null && o.createdBy === null)) && (
+            <p className="mt-4 text-xs text-white/50">
+              Toca una tarjeta para verla en grande y darle {SUPER_ICON} super like o {POOP_ICON} caca.
+            </p>
+          )}
           {options.length === 0 ? (
             <div className="mt-6">
               <Notice>{nominable ? 'Todavía no hay nominaciones. ¡Toca el + para nominar la primera!' : 'Todavía no hay candidatos.'}</Notice>
@@ -143,6 +150,7 @@ export default function CategoryPage() {
               <OtherModes key={`${category.id}-${data.myBet}-${options.length}`} data={data} open={open} onSaved={reload} />
             </div>
           )}
+          </NominationPreviewProvider>
         </>
       )}
 

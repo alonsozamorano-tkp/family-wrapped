@@ -5,6 +5,7 @@ import { canVoteFor, type OptionItem } from '@fw/shared';
 import { api } from '@/lib/client';
 import { OptionVisual } from '../Avatar';
 import { Button, cn, Notice } from '../ui';
+import { MyReactionBadge, useNominationPreview } from '../NominationPreview';
 import type { ModeProps } from './types';
 
 const THRESHOLD = 90;
@@ -16,6 +17,8 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved, renderBet
   const [leaving, setLeaving] = useState<0 | 1 | -1>(0);
   const [error, setError] = useState<string | null>(null);
   const start = useRef<number | null>(null);
+  const moved = useRef(false);
+  const preview = useNominationPreview();
 
   const queue = eligible.filter((o) => !decided.has(o.id));
   const current = queue[0];
@@ -78,9 +81,12 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved, renderBet
             const liked = decided.get(o.id) === 1;
             return (
               <li key={o.id} className="flex items-center gap-2 rounded-[14px] bg-white/[0.06] p-2.5">
-                <button onClick={() => flip(o.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <button type="button" aria-label={`Ver ${o.label} en grande`} onClick={() => preview.open(o)} className="shrink-0 transition active:scale-95">
                   <OptionVisual option={o} size={44} />
+                </button>
+                <button onClick={() => flip(o.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span className="flex-1 truncate font-bold">{o.label}</span>
+                  <MyReactionBadge optionId={o.id} />
                   <span className="text-2xl">{liked ? '❤️' : '✖️'}</span>
                 </button>
                 {renderBet?.(o, true)}
@@ -104,7 +110,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved, renderBet
   return (
     <div className="space-y-5">
       <p className="text-center text-sm text-white/50">
-        {eligible.length - queue.length + 1} de {eligible.length}
+        {eligible.length - queue.length + 1} de {eligible.length} · toca la tarjeta para verla en grande
       </p>
 
       <div className="relative mx-auto h-[26rem] w-full max-w-sm">
@@ -122,14 +128,24 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved, renderBet
           onPointerDown={(e) => {
             if (leaving) return;
             start.current = e.clientX;
+            moved.current = false;
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
           onPointerMove={(e) => {
-            if (start.current !== null) setDx(e.clientX - start.current);
+            if (start.current === null) return;
+            const d = e.clientX - start.current;
+            if (Math.abs(d) > 8) moved.current = true;
+            setDx(d);
           }}
           onPointerUp={() => {
             if (start.current === null) return;
             start.current = null;
+            // Un toque sin arrastrar abre la vista grande (super like / caca)
+            if (!moved.current) {
+              setDx(0);
+              preview.open(current);
+              return;
+            }
             if (dx > THRESHOLD) decide(true);
             else if (dx < -THRESHOLD) decide(false);
             else setDx(0);
@@ -152,6 +168,7 @@ export function SwipeMode({ category, options, myVotes, meId, onSaved, renderBet
             NOPE
           </span>
           <SwipeCardContent option={current} />
+          <span className="absolute bottom-4 right-4"><MyReactionBadge optionId={current.id} /></span>
         </div>
       </div>
 

@@ -121,6 +121,9 @@ if (catId) {
   if (optionId) {
     await call('votar', `/api/categories/${catId}/votes`, { method: 'POST', body: { optionIds: [optionId] }, cookie: M });
     await call('apostar', '/api/bets', { method: 'POST', body: { targetKind: 'category', targetId: catId, choice: optionId }, cookie: M });
+    await call('caca a mi propia nominación (no se puede)', `/api/options/${optionId}/reaction`, { method: 'POST', body: { kind: 'poop' }, cookie: M, expect: (s) => s === 400 });
+    await call('reacción inválida', `/api/options/${optionId}/reaction`, { method: 'POST', body: { kind: 'love' }, cookie: M, expect: (s) => s === 400 });
+    await call('premio trae reacciones', `/api/categories/${catId}`, { cookie: M, expect: (s, j) => is2xx(s) && typeof j?.reactions?.superLeft === 'number' });
   }
   // Cambiar tipo de candidatos y forma de votar: el celular debe verlo al tiro, sin las opciones viejas
   await call('cambiar a integrantes + tinder', `/api/admin/categories/${catId}`, { method: 'PATCH', body: { ...newCat, optionKind: 'member', mode: 'swipe' }, cookie: A, expect: is2xx });

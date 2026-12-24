@@ -186,6 +186,35 @@ function useRandomPick(list: string[] | undefined) {
   return pick ?? null;
 }
 
+/** Aviso de la función nueva: super like (2) y caca (ilimitadas) en las nominaciones. */
+function ReactionsFeatureCard() {
+  return (
+    <Link href="/premios" className="mt-4 block rounded-[22px] bg-[#121212] p-4 transition active:scale-[0.99]">
+      <span className="flex items-center gap-2">
+        <span className="rounded-md bg-[#CDF564] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nuevo</span>
+        <span className="text-sm font-black">Super like y caca en las nominaciones</span>
+      </span>
+      <span className="mt-1 block text-xs text-white/60">Toca la tarjeta de una nominación para verla en grande y reaccionar.</span>
+      <span className="mt-3 grid grid-cols-2 gap-2">
+        <span className="flex items-center gap-2 rounded-[14px] bg-[#2D46B9]/40 p-2.5">
+          <span className="fw-heart-pop text-3xl leading-none">🌟</span>
+          <span className="text-xs leading-tight">
+            <b className="block text-sm">Super like</b>
+            Solo 2: para las más creativas
+          </span>
+        </span>
+        <span className="flex items-center gap-2 rounded-[14px] bg-[#7A4A1E]/50 p-2.5">
+          <span className="fw-heart-pop text-3xl leading-none" style={{ animationDelay: '0.2s' }}>💩</span>
+          <span className="text-xs leading-tight">
+            <b className="block text-sm">Caca</b>
+            Ilimitadas: para las malas
+          </span>
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 export default function HomePage() {
   const router = useRouter();
   const { data, error, reload } = useApi<HomeData>('/api/home', { refresh: 15000 });
@@ -230,6 +259,9 @@ export default function HomePage() {
           )}
         </span>
       </Link>
+
+      {/* Novedad: super like y caca en las nominaciones */}
+      {!data.betsLocked && <ReactionsFeatureCard />}
 
       {/* En una prueba (solo testers) todo sigue disponible: se ocultan solo con la fiesta real */}
       {!data.betsLocked && <CompletionBar value={data.completion} />}
