@@ -28,6 +28,7 @@ const FILTERS = [
   { key: '', label: 'Todo' },
   { key: 'level=error', label: 'Errores' },
   { key: 'level=slow', label: 'Lentas' },
+  { key: 'level=info', label: 'Pasos de la fiesta' },
   { key: 'source=client', label: 'Vistas desde celulares' },
   { key: 'source=server', label: 'Del servidor' },
 ];
@@ -103,7 +104,7 @@ export default function AdminLogs() {
             <li key={r.id}>
               <button onClick={() => setOpen(open === r.id ? null : r.id)} className="w-full rounded-[14px] bg-[#121212] px-4 py-3 text-left">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge tone={r.level === 'error' ? 'red' : 'amber'}>{r.level === 'error' ? 'Error' : 'Lenta'}</Badge>
+                  <Badge tone={r.level === 'error' ? 'red' : r.level === 'info' ? 'blue' : 'amber'}>{r.level === 'error' ? 'Error' : r.level === 'info' ? 'Paso' : 'Lenta'}</Badge>
                   <Badge>{r.source === 'client' ? 'Celular' : 'Servidor'}</Badge>
                   <span className="font-mono text-xs text-white/70">
                     {r.method} {r.path}

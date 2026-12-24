@@ -66,6 +66,8 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
   return async (req: Request, ctx: C): Promise<Response> => {
     const start = Date.now();
     let retried = false;
+    // Copia del cuerpo (antes de leerlo) para dejarla en el registro si algo falla
+    const bodyCopy = req.method !== 'GET' ? req.clone().text().catch(() => '') : Promise.resolve('');
     const run = async (): Promise<Response> => {
       try {
         const data = await withTimeout(fn(req, ctx), opts.timeoutMs ?? HANG_MS);
@@ -85,16 +87,25 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
             return run();
           }
         }
-        const err = e as Error & { code?: string };
+        const err = e as Error & { code?: string; detail?: string; where?: string };
+        const message = `${err?.code ? `[${err.code}] ` : ''}${err?.message ?? String(e)}`;
+        // Contexto para depurar: el cuerpo de la petición (recortado) y el detalle de Postgres si lo hay
+        const body = await bodyCopy;
         log(req, {
           level: 'error',
           status: e instanceof HangError ? 504 : 500,
           ms: Date.now() - start,
-          message: `${err?.code ? `[${err.code}] ` : ''}${err?.message ?? String(e)}`,
-          detail: err?.stack ?? '',
+          message,
+          detail: [err?.stack ?? '', err?.detail ? `Postgres: ${err.detail}` : '', err?.where ? `Dónde: ${err.where}` : '', body ? `Cuerpo: ${body.slice(0, 500)}` : '']
+            .filter(Boolean)
+            .join('\n\n'),
         });
+        // El admin ve el error real (para depurar); los celulares, un mensaje simple
+        const isAdmin = new URL(req.url).pathname.startsWith('/api/admin');
         return Response.json(
-          { error: e instanceof HangError ? 'El servidor tardó demasiado. Intenta de nuevo.' : 'Error interno del servidor' },
+          {
+            error: e instanceof HangError ? 'El servidor tardó demasiado. Intenta de nuevo.' : isAdmin ? `Error interno: ${message}` : 'Error interno del servidor',
+          },
           { status: e instanceof HangError ? 504 : 500 },
         );
       }
