@@ -1,4 +1,4 @@
-import { logs, resetDb } from '@fw/db';
+import { dbGeneration, logs, resetDb } from '@fw/db';
 import { isUserError } from '@fw/shared';
 import { after } from 'next/server';
 import type { ZodType } from 'zod';
@@ -32,6 +32,18 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
       t = setTimeout(() => reject(new HangError(ms)), ms);
     }),
   ]).finally(() => clearTimeout(t));
+}
+
+/**
+ * Errores en que la consulta nunca llegó a la base (no se pudo escribir en el socket o conectar):
+ * se pueden reintentar aunque la petición sea un POST, porque no se guardó nada.
+ */
+function neverSent(e: unknown) {
+  const err = e as { code?: string; message?: string };
+  return (
+    ['CONNECTION_DESTROYED', 'CONNECTION_ENDED', 'CONNECT_TIMEOUT', 'ECONNREFUSED'].includes(err?.code ?? '') ||
+    /^write (CONNECTION_DESTROYED|CONNECTION_ENDED)/.test(err?.message ?? '')
+  );
 }
 
 /** Errores de conexión con la BD: vale la pena reconectar y reintentar. */
@@ -69,6 +81,7 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
     // Copia del cuerpo (antes de leerlo) para dejarla en el registro si algo falla
     const bodyCopy = req.method !== 'GET' ? req.clone().text().catch(() => '') : Promise.resolve('');
     const run = async (): Promise<Response> => {
+      const gen = dbGeneration();
       try {
         const data = await withTimeout(fn(req, ctx), opts.timeoutMs ?? HANG_MS);
         const ms = Date.now() - start;
@@ -80,9 +93,10 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
         if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
         if (isUserError(e)) return Response.json({ error: e.message }, { status: e.status });
         if (isConnectionError(e)) {
-          resetDb();
-          // Solo las lecturas se reintentan: repetir un POST podría guardar algo dos veces.
-          if (!retried && req.method === 'GET') {
+          resetDb(gen);
+          // Las lecturas se reintentan siempre; los POST solo si la consulta nunca llegó a la base
+          // (repetir un POST que sí se guardó podría hacerlo dos veces).
+          if (!retried && (req.method === 'GET' || neverSent(e))) {
             retried = true;
             return run();
           }

@@ -2,7 +2,10 @@ import postgres from 'postgres';
 
 export type Sql = postgres.Sql<{}>;
 
-const globalForDb = globalThis as unknown as { __fwSql?: Sql; __fwLastUse?: number };
+const globalForDb = globalThis as unknown as { __fwSql?: Sql; __fwLastUse?: number; __fwGen?: number };
+
+/** Al descartar un cliente, se le da tiempo para terminar lo que está en curso (otras peticiones). */
+const DRAIN_S = 15;
 
 /**
  * En Vercel (Fluid compute) la función se "congela" entre peticiones. Mientras está congelada
@@ -50,20 +53,34 @@ export function db(): Sql {
   const now = Date.now();
   const old = globalForDb.__fwSql;
   if (old && globalForDb.__fwLastUse && now - globalForDb.__fwLastUse > STALE_MS) {
-    // Cerramos el viejo sin esperar (deja terminar lo que esté en curso hasta 5 s).
-    old.end({ timeout: 5 }).catch(() => {});
+    // Cerramos el viejo sin esperar: las consultas en curso de otras peticiones alcanzan a terminar.
+    old.end({ timeout: DRAIN_S }).catch(() => {});
     globalForDb.__fwSql = undefined;
   }
-  if (!globalForDb.__fwSql) globalForDb.__fwSql = createClient();
+  if (!globalForDb.__fwSql) {
+    globalForDb.__fwSql = createClient();
+    globalForDb.__fwGen = (globalForDb.__fwGen ?? 0) + 1;
+  }
   globalForDb.__fwLastUse = now;
   return globalForDb.__fwSql;
 }
 
-/** Descarta el cliente actual (p. ej. tras una consulta colgada) para que la próxima abra conexiones nuevas. */
-export function resetDb() {
+/** Generación del cliente actual (para no descartar dos veces por el mismo problema). */
+export function dbGeneration() {
+  return globalForDb.__fwGen ?? 0;
+}
+
+/**
+ * Descarta el cliente (p. ej. tras una consulta colgada) para que lo próximo abra conexiones nuevas.
+ * Solo si sigue siendo el de la generación que falló: si otra petición ya lo cambió, no matamos el nuevo
+ * (antes, varias peticiones fallando a la vez se iban cerrando los clientes unas a otras).
+ * Las consultas en curso del cliente viejo alcanzan a terminar (DRAIN_S).
+ */
+export function resetDb(gen?: number) {
+  if (gen !== undefined && gen !== dbGeneration()) return;
   const old = globalForDb.__fwSql;
   globalForDb.__fwSql = undefined;
-  old?.end({ timeout: 2 }).catch(() => {});
+  old?.end({ timeout: DRAIN_S }).catch(() => {});
 }
 
 /** Ejecuta una función dentro de una transacción. */
