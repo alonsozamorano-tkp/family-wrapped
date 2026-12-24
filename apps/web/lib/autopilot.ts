@@ -1,5 +1,5 @@
 import { achievements, categories, defaultPhotos, game, profile, settings, state, timeline } from '@fw/db';
-import type { PartyScreen } from '@fw/shared';
+import type { ClauditoGame, PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
 import { FINAL_TIMES } from './finalShow';
@@ -138,11 +138,42 @@ async function launchGame(): Promise<boolean> {
   return false;
 }
 
-/** Lo siguiente "nuevo": un juego si toca, si no la ruleta con un premio al azar; o la tabla final. */
+/** Qué juego saldría ahora (sin sacarlo de la cola), para el anuncio JUEGO CLAUDITO. */
+async function peekGame(): Promise<ClauditoGame | null> {
+  const ai = await getAiSettings();
+  if (ai.enabled) {
+    const [rounds, plans] = await Promise.all([game.queued(), guessWhoQueue()]);
+    const r = rounds[0];
+    const p = plans[0];
+    if (p && (!r || p.order < (r.sortOrder ?? Infinity))) return 'guess_who';
+    if (r) {
+      const d = r.detail as { answerType?: string; style?: string };
+      if (d.style === 'who_said' || d.style === 'most_likely') return d.style;
+      return d.answerType === 'number' ? 'number' : 'conclusion';
+    }
+  }
+  try {
+    if ((await listGames()).find((g) => g.kind === 'guess_who')?.available) return 'guess_who';
+  } catch {
+    /* sin juego */
+  }
+  return null;
+}
+
+/** Lo siguiente "nuevo": un juego si toca (con su anuncio), si no la ruleta con un premio al azar; o la tabla final. */
 async function nextItem() {
   const cfg = await getAutoSettings();
   const pending = await pendingItems(cfg.include);
-  if (cfg.gameEvery > 0 && (await sinceGame()) >= (await gameGap(cfg)) && (await launchGame())) return;
+  if (cfg.gameEvery > 0 && (await sinceGame()) >= (await gameGap(cfg))) {
+    const g = await peekGame();
+    if (g) {
+      // Antes de cada juego: "JUEGO CLAUDITO" (con Siguiente empieza el juego)
+      const n = (Number(await settings.get('claudito_n')) || 0) + 1;
+      await settings.set('claudito_n', String(n));
+      await applyScreen({ type: 'claudito', game: g, n });
+      return;
+    }
+  }
   if (!pending.length) {
     await applyScreen({ type: 'final' });
     return;
@@ -200,6 +231,8 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       return labelFor(await afterBack());
     case 'progress':
       return labelFor(await afterProgress());
+    case 'claudito':
+      return '▶ ¡Ver el juego!';
     case 'intro':
       if (screen.slide === INTRO_MESSAGE_LAST) return labelFor(await afterIntroMessage());
       return screen.slide < INTRO_SLIDES - 1 ? `Siguiente diapositiva (${screen.slide + 2}/${INTRO_SLIDES})` : '¡Empezar los premios!';
@@ -288,6 +321,11 @@ export async function advance() {
       return applyScreen({ type: 'back' });
     case 'back':
       return applyScreen(await afterBack());
+    case 'claudito':
+      if (await launchGame()) return;
+      // No se pudo lanzar: seguimos con los premios
+      await setSinceGame(0);
+      return nextItem();
     case 'progress':
       await settings.set('auto_progress_done', '1');
       return applyScreen(await afterProgress());

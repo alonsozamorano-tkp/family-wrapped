@@ -232,6 +232,7 @@ await call('volver atrás', '/api/admin/auto', { method: 'POST', cookie: A, body
 console.log('pantallas vistas en la prueba:', [...seenScreens].join(', '));
 if (!seenScreens.has('intro')) failures.push('la prueba no mostró la presentación');
 if (!seenScreens.has('progress')) failures.push('la prueba no mostró la pantalla de progreso');
+if ((seenScreens.has('game') || seenScreens.has('round')) && !seenScreens.has('claudito')) failures.push('los juegos salieron sin el anuncio JUEGO CLAUDITO');
 if (testCat.json?.id) {
   await call('la prueba NO cierra el premio', `/api/categories/${testCat.json.id}`, {
     cookie: M, expect: (s, j) => is2xx(s) && j?.category?.phase !== 'revealed',

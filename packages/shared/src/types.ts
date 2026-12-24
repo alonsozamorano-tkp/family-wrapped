@@ -244,6 +244,8 @@ export type PartyScreen =
   /** De vuelta a la fiesta tras el momento emotivo */
   | { type: 'back' }
   | { type: 'progress' }
+  /** Anuncio antes de cada juego: "JUEGO CLAUDITO" (al dar Siguiente empieza el juego) */
+  | { type: 'claudito'; game: ClauditoGame; n?: number }
   /** Nuestro 2026 como diapositivas: step -1 = portada, 0..n-1 = cada día, n = el año completo */
   | { type: 'timeline'; step?: number; startedAt?: string };
 
@@ -444,6 +446,7 @@ export type ScreenView =
   | { type: 'kitty'; photos: string[]; title: string; text: string }
   | { type: 'back'; title: string; text: string }
   | { type: 'progress'; rows: ProgressRow[]; tie: boolean }
+  | { type: 'claudito'; game: ClauditoGame; photo: string | null }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {
@@ -492,6 +495,9 @@ export interface FinalRow {
   total: number;
   rank: number;
 }
+
+/** Qué juego se viene (para el anuncio JUEGO CLAUDITO). */
+export type ClauditoGame = 'guess_who' | 'conclusion' | 'who_said' | 'most_likely' | 'number';
 
 /** Pantalla "¿Quién usó más la app?": ordenado de menor a mayor progreso. */
 export interface ProgressRow {

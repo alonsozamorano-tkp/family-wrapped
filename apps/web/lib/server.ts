@@ -612,6 +612,10 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
       const [photos, texts] = await Promise.all([defaultPhotos.urls('kitty'), getTexts()]);
       return { type: 'kitty', photos, title: texts.kittyTitle, text: texts.kittyText };
     }
+    case 'claudito': {
+      const photos = await defaultPhotos.urls('claude');
+      return { type: 'claudito', game: screen.game, photo: photos.length ? photos[(screen.n ?? 0) % photos.length]! : null };
+    }
     case 'progress': {
       const [rows, people] = await Promise.all([members.engagement(), members.listPublic()]);
       const byId = new Map(people.map((p) => [p.id, p]));
@@ -788,6 +792,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     title = 'Mira la pantalla: ¡Nuestro 2026!';
   } else if (screen.type === 'kitty') {
     title = 'Mira la pantalla 🐾';
+  } else if (screen.type === 'claudito') {
+    title = '🤖 ¡Se viene un JUEGO CLAUDITO! Mira la pantalla';
   } else if (screen.type === 'progress') {
     title = '¡Mira la pantalla! ¿Quién usó más la app? 📊';
   } else if (screen.type === 'back') {

@@ -25,6 +25,7 @@ import { TrophyScreen } from './TrophyScreen';
 import { JoinQr } from '../JoinQr';
 import { FinalShow } from './FinalShow';
 import { GuessWhoScreen } from './games/GuessWhoScreen';
+import { ClauditoScreen } from './ClauditoScreen';
 import { ProgressScreen } from './ProgressScreen';
 import { RevealView, revealDuration, useRevealStyle, type RevealItem } from './Reveals';
 import { cn } from '../ui';
@@ -91,6 +92,8 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       return <BackScreen title={view.title} text={view.text} />;
     case 'progress':
       return <ProgressScreen rows={view.rows} tie={view.tie} />;
+    case 'claudito':
+      return <ClauditoScreen game={view.game} photo={view.photo} />;
     case 'missing':
       return (
         <Stage>

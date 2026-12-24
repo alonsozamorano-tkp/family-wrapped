@@ -107,6 +107,8 @@ export default function PartyControl() {
         return '🎉 De vuelta a la fiesta';
       case 'progress':
         return '📊 ¿Quién usó más la app?';
+      case 'claudito':
+        return '🤖 JUEGO CLAUDITO';
       case 'picker':
         return `${s.style === 'wheel' ? '🎡 Ruleta' : '🎰 Tragamonedas'} → ${s.items[s.chosen]?.title ?? ''}`;
       case 'music':
