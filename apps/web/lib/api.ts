@@ -44,6 +44,8 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 function neverSent(e: unknown) {
   const err = e as { code?: string; message?: string };
   return (
+    // Cupos de conexión llenos (session pooler): la consulta fue rechazada antes de ejecutarse
+    /EMAXCONN|max clients reached/i.test(err?.message ?? '') ||
     ['CONNECTION_DESTROYED', 'CONNECTION_ENDED', 'CONNECT_TIMEOUT', 'ECONNREFUSED'].includes(err?.code ?? '') ||
     /^write (CONNECTION_DESTROYED|CONNECTION_ENDED)/.test(err?.message ?? '')
   );
@@ -84,6 +86,7 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
     const start = Date.now();
     let retried = false;
     let retriedTwice = false;
+    let fullRetries = 0;
     // Copia del cuerpo (antes de leerlo) para dejarla en el registro si algo falla
     const bodyCopy = req.method !== 'GET' ? req.clone().text().catch(() => '') : Promise.resolve('');
     const run = async (): Promise<Response> => {
@@ -98,6 +101,12 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
       } catch (e) {
         if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
         if (isUserError(e)) return Response.json({ error: e.message }, { status: e.status });
+        // Cupos de conexión llenos: no es una conexión rota (no se descarta el cliente), solo esperamos y reintentamos
+        if (/EMAXCONN|max clients reached/i.test((e as Error)?.message ?? '') && fullRetries < 3) {
+          fullRetries++;
+          await new Promise((r) => setTimeout(r, 400 * fullRetries));
+          return run();
+        }
         if (isConnectionError(e)) {
           resetDb(gen);
           // Las lecturas se reintentan siempre; los POST solo si la consulta nunca llegó a la base

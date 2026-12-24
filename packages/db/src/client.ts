@@ -5,7 +5,7 @@ export type Sql = postgres.Sql<{}>;
 const globalForDb = globalThis as unknown as { __fwSql?: Sql; __fwLastUse?: number; __fwGen?: number };
 
 /** Al descartar un cliente, se le da tiempo para terminar lo que está en curso (otras peticiones). */
-const DRAIN_S = 5;
+const DRAIN_S = 2;
 
 /**
  * En Vercel (Fluid compute) la función se "congela" entre peticiones. Mientras está congelada
@@ -35,7 +35,7 @@ function createClient(): Sql {
     // Supabase exige SSL; en Postgres local (Docker) no hay.
     ssl: /supabase\.(co|com)/.test(url) ? 'require' : false,
     // En session mode cada conexión abierta ocupa una de la base (el plan gratis tiene pocas): pocas por instancia.
-    max: Number(process.env.DATABASE_POOL_MAX ?? 3),
+    max: Number(process.env.DATABASE_POOL_MAX ?? 2),
     // Una consulta a la vez por conexión. Por defecto postgres.js "encadena" consultas en una
     // conexión ocupada (pipelining) y el Transaction pooler de Supabase (Supavisor) se queda
     // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
@@ -44,9 +44,9 @@ function createClient(): Sql {
     // Sin temporizadores por conexión: en Vercel la función se congela entre pedidos y, al despertar,
     // esos temporizadores atrasados cerraban una conexión justo cuando un pedido nuevo la tomaba
     // ("write CONNECTION_DESTROYED"). En su lugar, el cliente entero se renueva si estuvo quieto (STALE_MS).
-    // En session mode las conexiones quietas ocupan cupos de la base: se cierran a los 20 s.
+    // En session mode las conexiones quietas ocupan cupos de la base: se cierran a los 4 s.
     // (Si la función estuvo congelada, el cliente entero ya se renovó antes de usarse: ver STALE_MS.)
-    idle_timeout: 20,
+    idle_timeout: 4,
     ...({ max_lifetime: null } as object),
     connect_timeout: 8,
     keep_alive: 10,
