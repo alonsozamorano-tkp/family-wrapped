@@ -80,6 +80,7 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
   return async (req: Request, ctx: C): Promise<Response> => {
     const start = Date.now();
     let retried = false;
+    let retriedTwice = false;
     // Copia del cuerpo (antes de leerlo) para dejarla en el registro si algo falla
     const bodyCopy = req.method !== 'GET' ? req.clone().text().catch(() => '') : Promise.resolve('');
     const run = async (): Promise<Response> => {
@@ -100,6 +101,11 @@ export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<unkno
           // (repetir un POST que sí se guardó podría hacerlo dos veces).
           if (!retried && (req.method === 'GET' || neverSent(e))) {
             retried = true;
+            return run();
+          }
+          // Si el reintento también chocó con una conexión que se estaba cerrando, uno más (no se guardó nada)
+          if (retried && neverSent(e) && !retriedTwice) {
+            retriedTwice = true;
             return run();
           }
         }

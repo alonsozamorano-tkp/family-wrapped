@@ -15,7 +15,7 @@ const DRAIN_S = 5;
  * Solución: si el cliente estuvo quieto más de STALE_MS, se descarta y se abre uno nuevo
  * (cuesta ~100 ms de conexión, en vez de colgarse).
  */
-const STALE_MS = 8_000;
+const STALE_MS = 5_000;
 
 function createClient(): Sql {
   const raw = process.env.DATABASE_URL;
@@ -35,8 +35,11 @@ function createClient(): Sql {
     // colgado con eso: la segunda consulta nunca responde. Las demás esperan su turno.
     // (max_pipeline existe en postgres.js pero no en sus tipos)
     ...({ max_pipeline: 1 } as object),
-    idle_timeout: 5,
-    max_lifetime: 60 * 5,
+    // Sin temporizadores por conexión: en Vercel la función se congela entre pedidos y, al despertar,
+    // esos temporizadores atrasados cerraban una conexión justo cuando un pedido nuevo la tomaba
+    // ("write CONNECTION_DESTROYED"). En su lugar, el cliente entero se renueva si estuvo quieto (STALE_MS).
+    idle_timeout: 0,
+    ...({ max_lifetime: null } as object),
     connect_timeout: 8,
     keep_alive: 10,
     onnotice: () => {},
