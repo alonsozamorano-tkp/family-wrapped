@@ -131,9 +131,8 @@ export async function showTrophies(then: 'next' | 'leaderboard' = 'next'): Promi
 }
 
 async function afterGame() {
-  const cfg = await getAutoSettings();
   // Sin tabla de puntos a mitad de la fiesta: los puntos se ven recién en el gran final
-  else await nextItem();
+  await nextItem();
 }
 
 /** Qué hará el botón "Siguiente" con lo que está en pantalla (sin hacer nada). */
@@ -219,8 +218,7 @@ export async function advance() {
       if (await showTrophies('next')) return;
       return nextItem();
     case 'trophy': {
-      const cfg = await getAutoSettings();
-      void cfg; // (la tabla de puntos ya no se muestra a mitad de la fiesta)
+      // (la tabla de puntos ya no se muestra a mitad de la fiesta)
       return nextItem();
     }
     case 'round': {
