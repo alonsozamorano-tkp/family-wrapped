@@ -117,7 +117,7 @@ export function NominateSheet({
           </Field>
           <div className="space-y-1.5">
             <span className="text-sm font-semibold text-white/80">Foto</span>
-            <ImageUpload value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} size={96} />
+            <ImageUpload variant="tile" value={imageUrl || null} onChange={(url) => setImageUrl(url ?? '')} />
           </div>
           <Button className="w-full" size="lg" disabled={busy || !label.trim() || !imageUrl} onClick={nominate}>
             {busy ? 'Enviando…' : 'Nominar'}

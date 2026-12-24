@@ -19,6 +19,7 @@ export function ImageUpload({
   disabled = false,
   className,
   aspect,
+  variant = 'button',
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
@@ -30,6 +31,8 @@ export function ImageUpload({
   className?: string;
   /** forma sugerida del recorte (1 = cuadrada, 4/3 = horizontal…) */
   aspect?: number;
+  /** "tile": igual que las fotos del perfil (cuadro grande con + Agregar foto) */
+  variant?: 'button' | 'tile';
 }) {
   const { crop, element: cropper } = useCropper();
   const input = useRef<HTMLInputElement | null>(null);
@@ -52,6 +55,58 @@ export function ImageUpload({
       setBusy(false);
       if (input.current) input.current.value = '';
     }
+  }
+
+  // `multiple` hace que Android abra el selector de fotos nuevo (con Google Fotos), como en el perfil.
+  // Se usa solo la primera foto elegida.
+  const fileInput = (
+    <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+  );
+
+  if (variant === 'tile') {
+    return (
+      <div className={cn('space-y-2', className)}>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {value ? (
+            <div className="relative aspect-square overflow-hidden rounded-[14px] bg-white/10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={value} alt="" className="h-full w-full object-cover" />
+              {!disabled && !busy && (
+                <button
+                  type="button"
+                  onClick={() => onChange(null)}
+                  className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-[8px] bg-black/75 text-sm font-black"
+                  aria-label="Quitar foto"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => input.current?.click()}
+            className="fw-b-secondary flex aspect-square flex-col items-center justify-center gap-1 rounded-[14px] p-2 text-center text-xs font-bold disabled:opacity-60"
+          >
+            {busy ? (
+              <>
+                <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span>Subiendo…</span>
+              </>
+            ) : (
+              <>
+                <span className="text-3xl leading-none">{value ? '↻' : '+'}</span>
+                <span>{value ? 'Cambiar foto' : 'Agregar foto'}</span>
+              </>
+            )}
+          </button>
+        </div>
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        {fileInput}
+        {cropper}
+      </div>
+    );
   }
 
   const radius = shape === 'circle' ? 'rounded-full' : 'rounded-2xl';
@@ -93,7 +148,7 @@ export function ImageUpload({
         )}
         {error && <p className="text-xs text-red-300">{error}</p>}
       </div>
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+      {fileInput}
       {cropper}
     </div>
   );
