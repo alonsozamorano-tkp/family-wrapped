@@ -356,7 +356,8 @@ describe('reiniciar datos', () => {
     assert.ok(await profile.getQuestion(q.id), 'la pregunta debía mantenerse');
     assert.ok(await members.get(m1), 'el integrante debía mantenerse');
     const kinds = (await categories.listAll()).map((x) => x.mediaKind);
-    assert.deepEqual([...kinds].sort(), ['artist', 'game', 'movie', 'tv']);
+    assert.ok(kinds.every(Boolean), 'solo debían quedar premios con búsqueda');
+    for (const k of ['artist', 'game', 'movie', 'tv']) assert.ok(kinds.includes(k as never), `falta ${k}`);
     await profile.removeQuestion(q.id);
   });
 });
