@@ -25,6 +25,9 @@ class HangError extends Error {
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  // Si se corta por tiempo, la consulta original sigue viva: si falla después, que no quede
+  // como "unhandledRejection" (eso puede reiniciar la instancia y botar otros pedidos).
+  p.catch(() => {});
   let t: ReturnType<typeof setTimeout>;
   return Promise.race([
     p,

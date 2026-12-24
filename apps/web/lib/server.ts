@@ -683,6 +683,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
   // Entrar a la sala se anota después de responder (nunca hace esperar al celular)
   after(() => party.join(me.id).catch(() => {}));
   const extras = Promise.all([Promise.resolve(), computeStats(), categories.listAll()]);
+  extras.catch(() => {}); // si la parte de la pantalla falla antes de esperarlo, que no quede sin manejar
   const screen = s.screen;
   let title: string | null = null;
   let round: Extract<PartyPhoneData, { unlocked: true }>['round'] = null;
