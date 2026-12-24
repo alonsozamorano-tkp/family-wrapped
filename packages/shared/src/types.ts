@@ -243,6 +243,7 @@ export type PartyScreen =
   | { type: 'kitty' }
   /** De vuelta a la fiesta tras el momento emotivo */
   | { type: 'back' }
+  | { type: 'progress' }
   /** Nuestro 2026 como diapositivas: step -1 = portada, 0..n-1 = cada día, n = el año completo */
   | { type: 'timeline'; step?: number; startedAt?: string };
 
@@ -442,6 +443,7 @@ export type ScreenView =
   | { type: 'timeline'; step: number; events: TimelineTvEvent[]; yearPhrase: string }
   | { type: 'kitty'; photos: string[]; title: string; text: string }
   | { type: 'back'; title: string; text: string }
+  | { type: 'progress'; rows: ProgressRow[]; tie: boolean }
   | { type: 'missing'; message: string };
 
 export interface ScreenData {
@@ -489,6 +491,19 @@ export interface FinalRow {
   poops: number;
   total: number;
   rank: number;
+}
+
+/** Pantalla "¿Quién usó más la app?": ordenado de menor a mayor progreso. */
+export interface ProgressRow {
+  member: Member;
+  /** % de acciones completadas (votar, apostar, datos personales) */
+  completion: number;
+  comments: number;
+  nominations: number;
+  /** ganó (o empató) el progreso */
+  winner: boolean;
+  /** estaba empatado en el primer lugar de progreso (se desempata con comentarios + nominaciones) */
+  tied: boolean;
 }
 
 /** Final: show (carrera → Oscars → ganador) → logros (2 filas de 4) → tabla completa. */

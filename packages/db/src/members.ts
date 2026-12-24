@@ -170,3 +170,14 @@ export async function progressAll(): Promise<MemberProgress[]> {
 export async function recomputeCompletion(): Promise<void> {
   await db()`update members set completion = member_completion(id)`;
 }
+
+/** Para la pantalla de progreso de la fiesta: % completado + comentarios y nominaciones (desempate). */
+export async function engagement(): Promise<{ memberId: number; completion: number; comments: number; nominations: number }[]> {
+  return db()<{ memberId: number; completion: number; comments: number; nominations: number }[]>`
+    select m.id as member_id, m.completion,
+      ((select count(*) from comments c where c.member_id = m.id)
+        + (select count(*) from timeline_comments tc where tc.member_id = m.id))::int as comments,
+      (select count(*)::int from nominations n where n.member_id = m.id) as nominations
+    from members m
+    order by m.sort_order, m.id`;
+}

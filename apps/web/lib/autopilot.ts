@@ -27,12 +27,22 @@ async function timelineDays() {
   if (cfg.timeline === 'off') return 0;
   return new Set((await timeline.list(null)).map((r) => r.eventDate)).size;
 }
-/** Después del mensaje de bienvenida: Kitty → vuelta → Nuestro 2026 → reglas (lo que exista). */
+/** Después del mensaje de bienvenida: Kitty → vuelta → progreso → Nuestro 2026 → reglas (lo que exista). */
 async function afterIntroMessage(): Promise<PartyScreen> {
   if (await hasKitty()) return { type: 'kitty' };
-  if ((await timelineDays()) > 0) return { type: 'timeline', step: -1 };
+  return afterBack();
+}
+/** Después de la vuelta a la fiesta (o del mensaje, si no hay Kitty): progreso → Nuestro 2026 → reglas. */
+async function afterBack(): Promise<PartyScreen> {
+  if ((await settings.get('auto_progress_done')) !== '1') return { type: 'progress' };
+  return afterProgress();
+}
+async function afterProgress(): Promise<PartyScreen> {
+  if ((await timelineDays()) > 0 && (await settings.get('auto_timeline_done')) !== '1') return { type: 'timeline', step: -1 };
   return { type: 'intro', slide: INTRO_MESSAGE_LAST + 1 };
 }
+const labelFor = (next: PartyScreen) =>
+  next.type === 'kitty' ? 'Dedicatoria a Kitty 🐾' : next.type === 'progress' ? '📊 ¿Quién usó más la app?' : next.type === 'timeline' ? 'Empezar Nuestro 2026' : 'Cómo funciona la noche';
 /** Al terminar Nuestro 2026: las reglas (si la presentación no terminó) o el siguiente premio/juego. */
 async function afterTimeline() {
   await settings.set('auto_timeline_done', '1');
@@ -187,12 +197,11 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
     case 'kitty':
       return '¡Volver a la fiesta!';
     case 'back':
-      return (await timelineDays()) ? 'Empezar Nuestro 2026' : 'Cómo funciona la noche';
+      return labelFor(await afterBack());
+    case 'progress':
+      return labelFor(await afterProgress());
     case 'intro':
-      if (screen.slide === INTRO_MESSAGE_LAST) {
-        const next = await afterIntroMessage();
-        return next.type === 'kitty' ? 'Dedicatoria a Kitty 🐾' : next.type === 'timeline' ? 'Empezar Nuestro 2026' : 'Siguiente diapositiva';
-      }
+      if (screen.slide === INTRO_MESSAGE_LAST) return labelFor(await afterIntroMessage());
       return screen.slide < INTRO_SLIDES - 1 ? `Siguiente diapositiva (${screen.slide + 2}/${INTRO_SLIDES})` : '¡Empezar los premios!';
     case 'lobby':
       return (await settings.get('auto_intro_done')) === '1' ? 'Siguiente premio o juego' : 'Empezar la presentación';
@@ -278,8 +287,10 @@ export async function advance() {
     case 'kitty':
       return applyScreen({ type: 'back' });
     case 'back':
-      if ((await timelineDays()) > 0 && (await settings.get('auto_timeline_done')) !== '1') return applyScreen({ type: 'timeline', step: -1 });
-      return applyScreen({ type: 'intro', slide: INTRO_MESSAGE_LAST + 1 });
+      return applyScreen(await afterBack());
+    case 'progress':
+      await settings.set('auto_progress_done', '1');
+      return applyScreen(await afterProgress());
     case 'timeline': {
       const n = await timelineDays();
       const step = screen.step ?? -1;
@@ -336,6 +347,7 @@ async function resetOnce() {
   await settings.set(HISTORY, '[]');
   await settings.set('auto_intro_done', '0');
   await settings.set('auto_timeline_done', '0');
+  await settings.set('auto_progress_done', '0');
   await settings.set('auto_total', '0');
 }
 

@@ -33,6 +33,7 @@ import {
   type SurpriseResult,
   type FinalAward,
   type FinalRow,
+  type ProgressRow,
   type ScreenView,
   type VoteRow,
   type AchievementView,
@@ -611,6 +612,31 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
       const [photos, texts] = await Promise.all([defaultPhotos.urls('kitty'), getTexts()]);
       return { type: 'kitty', photos, title: texts.kittyTitle, text: texts.kittyText };
     }
+    case 'progress': {
+      const [rows, people] = await Promise.all([members.engagement(), members.listPublic()]);
+      const byId = new Map(people.map((p) => [p.id, p]));
+      const list = rows
+        .filter((r) => byId.has(r.memberId))
+        .map((r) => ({ ...r, extra: r.comments + r.nominations, completion: Math.round(Number(r.completion) || 0) }));
+      const top = Math.max(0, ...list.map((r) => r.completion));
+      const tiedTop = list.filter((r) => r.completion === top);
+      const bestExtra = Math.max(0, ...tiedTop.map((r) => r.extra));
+      const tie = tiedTop.length > 1;
+      const out: ProgressRow[] = list
+        .sort((a, b) => a.completion - b.completion || a.extra - b.extra || b.memberId - a.memberId) // de menor a mayor
+        .map((r) => {
+          const p = byId.get(r.memberId)!;
+          return {
+            member: { id: p.id, name: p.name, emoji: p.emoji, color: p.color, photoUrl: p.photoUrl },
+            completion: r.completion,
+            comments: r.comments,
+            nominations: r.nominations,
+            winner: top > 0 && r.completion === top && (!tie || r.extra === bestExtra),
+            tied: tie && r.completion === top,
+          };
+        });
+      return { type: 'progress', rows: out, tie };
+    }
     case 'back': {
       const texts = await getTexts();
       return { type: 'back', title: texts.backTitle, text: texts.backText };
@@ -762,6 +788,8 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     title = 'Mira la pantalla: ¡Nuestro 2026!';
   } else if (screen.type === 'kitty') {
     title = 'Mira la pantalla 🐾';
+  } else if (screen.type === 'progress') {
+    title = '¡Mira la pantalla! ¿Quién usó más la app? 📊';
   } else if (screen.type === 'back') {
     title = '¡Mira la pantalla! Seguimos con la fiesta 🎉';
   } else if (screen.type === 'intro') {

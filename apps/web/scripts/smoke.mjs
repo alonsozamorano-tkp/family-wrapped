@@ -223,11 +223,15 @@ for (let i = 0; i < 40; i++) {
   const st = await call('siguiente (prueba)', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'next' }, expect: (s) => s < 500 });
   const scr = await call('pantalla de la tele', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.type !== 'missing' });
   if (scr.json?.view?.type) seenScreens.add(scr.json.view.type);
+  if (scr.json?.view?.type === 'progress' && !(Array.isArray(scr.json.view.rows) && scr.json.view.rows.length > 0 && typeof scr.json.view.rows[0].completion === 'number')) {
+    failures.push('la pantalla de progreso no trae las barras');
+  }
   if (st.status === 400) break; // terminó la fiesta
 }
 await call('volver atrás', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'back' }, expect: (s) => s < 500 });
 console.log('pantallas vistas en la prueba:', [...seenScreens].join(', '));
 if (!seenScreens.has('intro')) failures.push('la prueba no mostró la presentación');
+if (!seenScreens.has('progress')) failures.push('la prueba no mostró la pantalla de progreso');
 if (testCat.json?.id) {
   await call('la prueba NO cierra el premio', `/api/categories/${testCat.json.id}`, {
     cookie: M, expect: (s, j) => is2xx(s) && j?.category?.phase !== 'revealed',
