@@ -27,7 +27,7 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
   const [tester, setTester] = useState<number | null>(null);
   const busyRef = useRef(false);
 
-  async function run(action: 'start' | 'next' | 'test' | 'endTest' | 'trophies') {
+  async function run(action: 'start' | 'next' | 'back' | 'test' | 'endTest' | 'trophies') {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -113,9 +113,14 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
       )}
 
       {running ? (
-        <Button size="lg" className="w-full py-6 text-xl" disabled={busy || finished} onClick={() => run('next')}>
-          {busy ? 'Avanzando…' : finished ? 'La fiesta terminó' : `Siguiente ▶  ${data.label}`}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="lg" variant="secondary" className="py-6 text-xl" disabled={busy} onClick={() => run('back')} title="Volver a la diapositiva anterior">
+            ◀
+          </Button>
+          <Button size="lg" className="flex-1 py-6 text-xl" disabled={busy || finished} onClick={() => run('next')}>
+            {busy ? 'Avanzando…' : finished ? 'La fiesta terminó' : `Siguiente ▶  ${data.label}`}
+          </Button>
+        </div>
       ) : (
         <div className="space-y-3">
         <Button
