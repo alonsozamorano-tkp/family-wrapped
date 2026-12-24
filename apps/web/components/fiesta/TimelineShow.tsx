@@ -167,7 +167,8 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
   const STEP = 300; // px entre puntos de la línea
   const month = monthOf(day.date);
   const monthChanged = focus === 0 || monthOf(days[focus - 1]!.date) !== month;
-  const T = 0.7; // lo que dura la cortina de cambio de día antes de que salga la foto
+  // La cortina sale solo al cambiar de mes (entre días del mismo mes, la foto sale al tiro de la línea)
+  const T = monthChanged ? 0.7 : 0.1;
   // Los comentarios van apareciendo ("pop") en lugares al azar y se quedan (los últimos 6)
   const places = commentPlaces(day.date);
   const shownComments = day.comments
@@ -240,16 +241,16 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
           </div>
         ))}
 
-      {/* Cortina al cambiar de día (si cambia el mes, se anuncia el mes) */}
-      {idx >= 0 && (
+      {/* Cortina solo al cambiar de mes: anuncia el mes nuevo */}
+      {idx >= 0 && monthChanged && (
         <div key={`wipe-${day.date}`} className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
           <div
             className="fw-day-wipe absolute inset-y-0 -left-[10%] -right-[10%] flex items-center justify-center"
             style={{ background: `linear-gradient(90deg, transparent, ${MONTH_COLORS[month]} 12%, ${MONTH_COLORS[month]} 88%, transparent)` }}
           >
             <div className="fw-day-wipe-text text-center text-black">
-              {monthChanged && <p className="text-4xl font-black uppercase tracking-[0.4em] opacity-70">{MONTH_NAMES[month]}</p>}
-              <p className="text-[10rem] font-black leading-none">{fmt(day.date)}</p>
+              <p className="text-[10rem] font-black uppercase leading-none">{MONTH_NAMES[month]}</p>
+              <p className="mt-2 text-4xl font-black opacity-70">2026</p>
             </div>
           </div>
         </div>
