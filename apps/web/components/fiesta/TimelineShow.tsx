@@ -1,11 +1,78 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TimelineTvEvent } from '@fw/shared';
 import { Avatar } from '../Avatar';
 import { cn } from '../ui';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+/** Un color por mes (para la etiqueta del mes y sus marcas en la línea). */
+const MONTH_COLORS = ['#1ED760', '#F037A5', '#CDF564', '#4100F5', '#FF6437', '#2D46B9', '#F59B23', '#19E68C', '#E91429', '#9CF0E1', '#FFC864', '#B49BC8'];
+const monthOf = (date: string) => Math.max(0, Math.min(11, Number(date.split('-')[1] ?? 1) - 1));
+
+/** Número pseudoaleatorio estable (mismo día → mismas posiciones al recargar). */
+function seeded(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+/** Lugares donde van apareciendo los comentarios (bordes de la pantalla, sin tapar el centro). */
+const COMMENT_SLOTS: { x: number; y: number; side: 'l' | 'r' }[] = [
+  { x: 2.5, y: 17, side: 'l' }, { x: 2.5, y: 39, side: 'l' }, { x: 2.5, y: 61, side: 'l' },
+  { x: 2.5, y: 17, side: 'r' }, { x: 2.5, y: 39, side: 'r' }, { x: 2.5, y: 61, side: 'r' },
+];
+function commentPlaces(seed: string) {
+  const rnd = seeded(seed);
+  const order = COMMENT_SLOTS.map((_, i) => i).sort(() => rnd() - 0.5);
+  return order.map((i) => ({ ...COMMENT_SLOTS[i]!, jx: rnd() * 4, jy: (rnd() - 0.5) * 6, tilt: (rnd() - 0.5) * 8 }));
+}
+
+/** Pide al navegador las fotos de los próximos días para que ya estén listas al llegar. */
+function usePreload(urls: string[]) {
+  const key = urls.join('|');
+  useEffect(() => {
+    for (const u of urls) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = u;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
+/** Foto que aparece suave cuando terminó de cargar (mientras, se ve un brillo de "cargando"). */
+function FadePhoto({ src, className, contain }: { src: string; className?: string; contain?: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    setLoaded(Boolean(ref.current?.complete && ref.current.naturalWidth));
+  }, [src]);
+  return (
+    <div className={cn('relative overflow-hidden', className)}>
+      {!loaded && <div className="fw-shimmer absolute inset-0" />}
+      {contain && (
+        // Fondo borroso con la misma foto, para que las fotos verticales no queden cortadas
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" aria-hidden className={cn('absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-700', loaded ? 'opacity-60' : 'opacity-0')} />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={ref}
+        src={src}
+        alt=""
+        onLoad={() => setLoaded(true)}
+        className={cn('relative h-full w-full transition-opacity duration-700', contain ? 'object-contain' : 'object-cover', loaded ? 'opacity-100' : 'opacity-0')}
+      />
+    </div>
+  );
+}
 /** Un día de la línea: uno o varios momentos (los del mismo día se muestran juntos, en collage). */
 type Day = { date: string; events: TimelineTvEvent[]; comments: (TimelineTvEvent['comments'][number] & { on: string })[]; likes: number; likers: TimelineTvEvent['likers'] };
 
@@ -77,6 +144,9 @@ function useLocalClock(key: string) {
  */
 export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvEvent[]; step: number; yearPhrase: string }) {
   const local = useLocalClock(String(step));
+  // Fotos de los 2 días siguientes, precargadas (hook antes de cualquier return)
+  const upcoming = groupByDay(events).slice(Math.max(0, step + 1), Math.max(0, step + 1) + 2);
+  usePreload(upcoming.flatMap((d) => d.events.slice(0, 6).map((x) => x.photoUrl)));
 
   if (!events.length) {
     return (
@@ -95,8 +165,15 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
   const e = day.events[0]!;
   const many = day.events.length > 1;
   const STEP = 300; // px entre puntos de la línea
-  // Los comentarios caen de a uno y se quedan (se ven los últimos 5)
-  const shownComments = day.comments.filter((_, i) => local >= 2.2 + i * 1.2).slice(-5);
+  const month = monthOf(day.date);
+  const monthChanged = focus === 0 || monthOf(days[focus - 1]!.date) !== month;
+  const T = 0.7; // lo que dura la cortina de cambio de día antes de que salga la foto
+  // Los comentarios van apareciendo ("pop") en lugares al azar y se quedan (los últimos 6)
+  const places = commentPlaces(day.date);
+  const shownComments = day.comments
+    .map((c, i) => ({ c, i, place: places[i % places.length]! }))
+    .filter(({ i }) => local >= T + 2.4 + i * 1.3)
+    .slice(-places.length);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden">
@@ -114,19 +191,18 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
             <p className="text-5xl font-black">Recorramos el año, momento a momento</p>
           </div>
         ) : many ? (
-          <Collage key={`c-${day.date}`} day={day} local={local} />
+          <Collage key={`c-${day.date}`} day={day} local={Math.max(0, local - T)} delay={T} />
         ) : (
           <>
-            <div key={`img-${e.id}`} className="anim-pop relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.photoUrl} alt="" className="max-h-[48vh] max-w-[46vw] rounded-[28px] border-4 border-white/90 object-cover shadow-2xl" />
-              {e.likes > 0 && local > 1.5 && (
+            <div key={`img-${e.id}`} className="fw-from-line relative" style={{ animationDelay: `${T}s`, ['--rise' as string]: '36vh' }}>
+              <FadePhoto src={e.photoUrl} contain className="h-[50vh] w-[42vw] rounded-[28px] border-4 border-white/90 bg-black/40 shadow-2xl" />
+              {e.likes > 0 && local > T + 1.8 && (
                 <div className="fw-heart-pop absolute -bottom-6 -right-6 flex items-center gap-2 rounded-full bg-[#F037A5] px-5 py-3 text-3xl font-black text-black shadow-xl">
                   ❤️ {e.likes}
                 </div>
               )}
             </div>
-            <div key={`txt-${e.id}`} className="anim-rise max-w-[36vw] text-left">
+            <div key={`txt-${e.id}`} className="anim-rise max-w-[34vw] text-left" style={{ animationDelay: `${T + 0.9}s` }}>
               <span className="inline-flex rounded-[12px] bg-[#1ED760] px-4 py-1.5 text-2xl font-black text-black">{fmt(e.date)}</span>
               <p className="mt-4 text-6xl font-black leading-tight">{e.title}</p>
               {e.author && (
@@ -134,17 +210,24 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
                   <Avatar emoji={e.author.emoji} color={e.author.color} photo={e.author.photoUrl} size={44} /> lo subió {e.author.name}
                 </p>
               )}
-              {e.likers.length > 0 && local > 2 && <Likers likers={e.likers} />}
+              {e.likers.length > 0 && local > T + 2.2 && <Likers likers={e.likers} />}
             </div>
           </>
         )}
       </main>
 
-      {/* Comentarios: caen desde arriba y se quedan quietos */}
-      {idx >= 0 && shownComments.length > 0 && (
-        <div className="pointer-events-none absolute right-10 top-32 z-30 flex w-[34vw] flex-col items-end gap-3">
-          {shownComments.map((c, i) => (
-            <div key={`${day.date}-${c.text}-${i}`} className="fw-bubble flex max-w-full items-center gap-3 rounded-[20px] bg-white px-5 py-3 text-black shadow-2xl">
+      {/* Comentarios: aparecen de golpe ("pop") en lugares al azar y se quedan */}
+      {idx >= 0 &&
+        shownComments.map(({ c, i, place }) => (
+          <div
+            key={`${day.date}-${i}`}
+            className="pointer-events-none absolute z-30 max-w-[25vw]"
+            style={{ top: `${place.y + place.jy}%`, [place.side === 'l' ? 'left' : 'right']: `${place.x + place.jx}%` }}
+          >
+            <div
+              className="fw-comment-pop flex items-center gap-3 rounded-[20px] bg-white px-5 py-3 text-black shadow-2xl"
+              style={{ ['--tilt' as string]: `${place.tilt}deg`, transformOrigin: place.side === 'l' ? 'left center' : 'right center' }}
+            >
               {c.author && <Avatar emoji={c.author.emoji} color={c.author.color} photo={c.author.photoUrl} size={40} />}
               <div className="min-w-0 text-left">
                 <p className="text-sm font-black text-black/60">
@@ -154,30 +237,67 @@ export function TimelineShow({ events, step, yearPhrase }: { events: TimelineTvE
                 <p className="text-2xl font-bold leading-snug">{c.text}</p>
               </div>
             </div>
-          ))}
+          </div>
+        ))}
+
+      {/* Cortina al cambiar de día (si cambia el mes, se anuncia el mes) */}
+      {idx >= 0 && (
+        <div key={`wipe-${day.date}`} className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
+          <div
+            className="fw-day-wipe absolute inset-y-0 -left-[10%] -right-[10%] flex items-center justify-center"
+            style={{ background: `linear-gradient(90deg, transparent, ${MONTH_COLORS[month]} 12%, ${MONTH_COLORS[month]} 88%, transparent)` }}
+          >
+            <div className="fw-day-wipe-text text-center text-black">
+              {monthChanged && <p className="text-4xl font-black uppercase tracking-[0.4em] opacity-70">{MONTH_NAMES[month]}</p>}
+              <p className="text-[10rem] font-black leading-none">{fmt(day.date)}</p>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* La línea: se desliza para dejar el día actual al centro */}
-      <footer className="relative z-10 h-40 overflow-hidden">
-        <div className="absolute left-0 right-0 top-14 h-1 bg-gradient-to-r from-transparent via-[#1ED760] to-transparent" />
+      {/* La línea: se desliza para dejar el día actual al centro. Arriba, el mes en que vamos. */}
+      <footer className="relative z-10 h-52 overflow-hidden">
+        {idx >= 0 && (
+          <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2">
+            <span
+              key={`m-${month}`}
+              className="fw-month-in inline-flex items-center gap-3 rounded-full px-7 py-2 text-3xl font-black uppercase tracking-[0.2em] text-black shadow-xl"
+              style={{ background: MONTH_COLORS[month], ['--ring' as string]: MONTH_COLORS[month], animationDelay: `${monthChanged ? T : 0}s, ${monthChanged ? T : 0}s` }}
+            >
+              🗓️ {MONTH_NAMES[month]}
+            </span>
+          </div>
+        )}
+        <div className="absolute left-0 right-0 top-[7.5rem] h-1 bg-gradient-to-r from-transparent via-[#1ED760] to-transparent" />
         <div
-          className="absolute top-8 flex transition-transform duration-[1400ms] ease-in-out"
+          className="absolute top-[6rem] flex transition-transform duration-[1400ms] ease-in-out"
           style={{ left: '50%', transform: `translateX(${-focus * STEP - STEP / 2}px)` }}
         >
-          {days.map((x, i) => (
-            <div key={x.date} className="flex flex-col items-center" style={{ width: STEP }}>
-              <span
-                className={cn(
-                  'flex h-12 w-12 items-center justify-center rounded-full border-4 text-lg font-black transition-all duration-700',
-                  idx >= 0 && i === focus ? 'scale-125 border-[#CDF564] bg-[#1ED760] text-black' : idx >= 0 && i < focus ? 'border-[#1ED760] bg-[#0B4D25]' : 'border-white/30 bg-black',
+          {days.map((x, i) => {
+            const m = monthOf(x.date);
+            const newMonth = i === 0 || monthOf(days[i - 1]!.date) !== m;
+            return (
+              <div key={x.date} className="relative flex flex-col items-center" style={{ width: STEP }}>
+                {newMonth && (
+                  <span className="absolute -top-9 left-0 flex -translate-x-1/2 flex-col items-center">
+                    <span className="rounded-full px-3 py-0.5 text-sm font-black uppercase text-black" style={{ background: MONTH_COLORS[m] }}>
+                      {MONTHS[m]}
+                    </span>
+                    <span className="h-14 w-0.5" style={{ background: MONTH_COLORS[m] }} />
+                  </span>
                 )}
-              >
-                {x.events.length > 1 ? x.events.length : ''}
-              </span>
-              <span className={cn('mt-3 text-xl font-black', idx >= 0 && i === focus ? 'text-white' : 'text-white/40')}>{fmt(x.date)}</span>
-            </div>
-          ))}
+                <span
+                  className={cn(
+                    'flex h-12 w-12 items-center justify-center rounded-full border-4 text-lg font-black transition-all duration-700',
+                    idx >= 0 && i === focus ? 'scale-125 border-[#CDF564] bg-[#1ED760] text-black' : idx >= 0 && i < focus ? 'border-[#1ED760] bg-[#0B4D25]' : 'border-white/30 bg-black',
+                  )}
+                >
+                  {x.events.length > 1 ? x.events.length : ''}
+                </span>
+                <span className={cn('mt-3 text-xl font-black', idx >= 0 && i === focus ? 'text-white' : 'text-white/40')}>{fmt(x.date)}</span>
+              </div>
+            );
+          })}
         </div>
       </footer>
     </div>
@@ -247,12 +367,12 @@ function Likers({ likers }: { likers: TimelineTvEvent['likers'] }) {
 }
 
 /** Varios momentos del mismo día: fotos tipo polaroid que entran de a una y flotan. */
-function Collage({ day, local }: { day: Day; local: number }) {
+function Collage({ day, local, delay }: { day: Day; local: number; delay: number }) {
   const slots = collageLayout(day.events.length);
   const extra = day.events.length - slots.length;
   return (
     <div className="relative h-full w-full">
-      <div className="anim-rise absolute left-1/2 top-0 z-20 -translate-x-1/2 text-center">
+      <div className="anim-rise absolute left-1/2 top-0 z-20 -translate-x-1/2 text-center" style={{ animationDelay: `${delay}s` }}>
         <span className="inline-flex rounded-[12px] bg-[#1ED760] px-4 py-1.5 text-2xl font-black text-black">{fmt(day.date)}</span>
         <p className="mt-1 text-xl font-bold text-white/60">
           {day.events.length} momentos ese día{day.likes > 0 && local > 2 ? ` · ❤️ ${day.likes}` : ''}
@@ -260,26 +380,30 @@ function Collage({ day, local }: { day: Day; local: number }) {
       </div>
       {slots.map((p, i) => {
         const ev = day.events[i]!;
-        const visible = local > 0.4 + i * 0.9;
         return (
           <div
             key={ev.id}
             className="absolute"
             style={{ left: `${p.left}%`, top: `${p.top}%`, width: `${p.size}vw`, transform: 'translate(-50%, -50%)', zIndex: 10 + i }}
           >
-            <div
-              className={cn('fw-collage transition-all duration-700', visible ? 'scale-100 opacity-100' : 'scale-50 opacity-0')}
-              style={{ ['--tilt' as string]: `${p.tilt}deg`, animationDuration: `${p.drift}s`, animationDelay: `${p.delay}s` }}
-            >
-              <div className="rounded-[10px] bg-white p-2.5 pb-3 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ev.photoUrl} alt="" className="aspect-[4/3] w-full rounded-[4px] object-cover" />
-                <p className="mt-2 truncate px-1 text-center text-[1.4vw] font-black leading-tight text-black">{ev.title}</p>
-                {ev.author && <p className="truncate px-1 text-center text-[0.95vw] font-bold text-black/50">{ev.author.name}</p>}
+            {/* Cada polaroid sale de la línea, de a una */}
+            <div className="fw-from-line" style={{ animationDelay: `${delay + 0.2 + i * 0.9}s`, ['--rise' as string]: `${Math.round(70 - p.top * 0.6)}vh` }}>
+              <div
+                className="fw-collage"
+                style={{ ['--tilt' as string]: `${p.tilt}deg`, animationDuration: `${p.drift}s`, animationDelay: `${p.delay}s` }}
+              >
+                <div className="rounded-[10px] bg-white p-2.5 pb-3 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+                  <div className="relative">
+                    <FadePhoto src={ev.photoUrl} className="aspect-[4/3] w-full rounded-[4px] bg-black/10" />
+                    {/* Los likes van dentro de la foto, para que la otra foto no los tape */}
+                    {ev.likes > 0 && local > 1.9 + i * 0.9 && (
+                      <span className="fw-heart-pop absolute bottom-2 right-2 rounded-full bg-[#F037A5] px-3 py-1 text-[1.3vw] font-black leading-tight text-black shadow-lg">❤️ {ev.likes}</span>
+                    )}
+                  </div>
+                  <p className="mt-2 truncate px-1 text-center text-[1.4vw] font-black leading-tight text-black">{ev.title}</p>
+                  {ev.author && <p className="truncate px-1 text-center text-[0.95vw] font-bold text-black/50">{ev.author.name}</p>}
+                </div>
               </div>
-              {ev.likes > 0 && local > 2 + i * 0.9 && (
-                <span className="fw-heart-pop absolute -right-3 -top-3 rounded-full bg-[#F037A5] px-3 py-1 text-xl font-black text-black shadow-lg">❤️ {ev.likes}</span>
-              )}
             </div>
           </div>
         );
