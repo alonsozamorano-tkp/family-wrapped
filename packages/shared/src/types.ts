@@ -232,7 +232,7 @@ export type PartyScreen =
   | { type: 'lobby' }
   | { type: 'question'; questionId: number; step: 'intro' | 'results' }
   | { type: 'picker'; style: PickerStyle; items: PickItem[]; chosen: number; startedAt: string }
-  | { type: 'final' }
+  | { type: 'final'; step?: FinalStep }
   | { type: 'preparing' }
   | { type: 'game'; gameId: number }
   /** "Trofeo completado": muestra trofeos recién ganados. then = qué viene después en el modo automático */
@@ -419,7 +419,7 @@ export type ScreenView =
       achievements: AchievementView[];
     }
   | { type: 'lobby'; participants: Participant[] }
-  | { type: 'final'; rows: FinalRow[]; awards: FinalAward[] }
+  | { type: 'final'; rows: FinalRow[]; awards: FinalAward[]; step: FinalStep }
   | { type: 'preparing'; aiName: string }
   | { type: 'picker'; screen: Extract<PartyScreen, { type: 'picker' }> }
   | {
@@ -482,9 +482,15 @@ export interface FinalRow {
   votesReceived: number;
   /** trofeos conseguidos */
   trophies: number;
+  /** super likes / cacas que recibieron las cosas que nominó */
+  superLikes: number;
+  poops: number;
   total: number;
   rank: number;
 }
+
+/** Final: show (carrera → Oscars → ganador) → logros (2 filas de 4) → tabla completa. */
+export type FinalStep = 'show' | 'awards' | 'table';
 
 export interface FinalAward {
   key: string;
@@ -493,6 +499,8 @@ export interface FinalAward {
   description: string;
   memberIds: number[];
   value: number;
+  /** "apuestas ganadas", "puntos"… */
+  unit: string;
 }
 
 /** Ganadores y apostadores que acertaron, para mostrar después de revelar un resultado. */

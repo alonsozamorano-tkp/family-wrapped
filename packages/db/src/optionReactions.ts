@@ -76,3 +76,18 @@ export async function set(memberId: number, optionId: number, kind: OptionReacti
     };
   });
 }
+
+/** Super likes y cacas que recibió cada persona en las cosas que nominó (para los logros del final). */
+export async function receivedByMember(): Promise<{ memberId: number; superLikes: number; poops: number }[]> {
+  return db()<{ memberId: number; superLikes: number; poops: number }[]>`
+    with mine as (
+      select option_id, member_id from nominations
+      union
+      select id, created_by from options where created_by is not null
+    )
+    select m.member_id,
+      count(*) filter (where r.kind = 'super')::int as super_likes,
+      count(*) filter (where r.kind = 'poop')::int as poops
+    from mine m join option_reactions r on r.option_id = m.option_id
+    group by m.member_id`;
+}

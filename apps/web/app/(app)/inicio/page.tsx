@@ -194,7 +194,9 @@ function ReactionsFeatureCard() {
         <span className="rounded-md bg-[#CDF564] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nuevo</span>
         <span className="text-sm font-black">Super like y caca en las nominaciones</span>
       </span>
-      <span className="mt-1 block text-xs text-white/60">Toca la tarjeta de una nominación para verla en grande y reaccionar.</span>
+      <span className="mt-1 block text-xs text-white/70">
+        ¡Califica las nominaciones para descubrir quién sabe nominar y quién no! Toca la tarjeta de una nominación para verla en grande.
+      </span>
       <span className="mt-3 grid grid-cols-2 gap-2">
         <span className="flex items-center gap-2 rounded-[14px] bg-[#2D46B9]/40 p-2.5">
           <span className="fw-heart-pop text-3xl leading-none">🌟</span>

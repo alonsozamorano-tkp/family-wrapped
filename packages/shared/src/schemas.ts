@@ -124,7 +124,7 @@ export const screenSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('family') }),
   z.object({ type: z.literal('leaderboard') }),
   z.object({ type: z.literal('lobby') }),
-  z.object({ type: z.literal('final') }),
+  z.object({ type: z.literal('final'), step: z.enum(['show', 'awards', 'table']).optional() }),
   z.object({ type: z.literal('preparing') }),
   z.object({ type: z.literal('question'), questionId: id, step: z.enum(['intro', 'results']) }),
   z.object({ type: z.literal('game'), gameId: id }),

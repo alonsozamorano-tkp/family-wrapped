@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { POINTS, type FinalRow } from '@fw/shared';
+import { POINTS, type FinalAward, type FinalRow, type FinalStep } from '@fw/shared';
 import { Avatar } from '../Avatar';
-import { FINAL_SHOW_SECONDS, FINAL_TIMES } from '@/lib/finalShow';
+import { FINAL_TIMES } from '@/lib/finalShow';
 import { cn } from '../ui';
 
 /** Segundos desde que se montó (a 60 fps, para que la carrera se vea suave). */
@@ -198,59 +198,6 @@ function Oscars({ rows, t }: { rows: FinalRow[]; t: number }) {
   );
 }
 
-// ───────────────────────── Menciones honoríficas ─────────────────────────
-
-/** Ícono de premio (medalla con cinta). */
-function AwardIcon({ className = 'h-7 w-7' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <path d="M8 2h3l1.2 5H9.4L8 2Zm8 0h-3l-1.2 5h2.8L16 2Z" fill="#F037A5" />
-      <circle cx="12" cy="14.5" r="6.5" fill="#F5C542" />
-      <circle cx="12" cy="14.5" r="4.3" fill="none" stroke="#7A5A10" strokeWidth="1.2" />
-      <path d="m12 11.8.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3.9-1.8Z" fill="#7A5A10" />
-    </svg>
-  );
-}
-
-const MENTIONS: { key: keyof FinalRow; title: string; unit: string }[] = [
-  { key: 'betsWon', title: 'Rey de las apuestas', unit: 'apuestas ganadas' },
-  { key: 'votesReceived', title: 'La persona más votada', unit: 'votos recibidos' },
-  { key: 'surprises', title: 'Mente brillante', unit: 'sorpresas acertadas' },
-  { key: 'nominationsWon', title: 'Ojo de águila', unit: 'nominaciones ganadoras' },
-];
-
-function HonorableMentions({ rows, from, t }: { rows: FinalRow[]; from: number; t: number }) {
-  if (t < from) return null;
-  const list = MENTIONS.flatMap((m) => {
-    const max = Math.max(0, ...rows.map((r) => Number(r[m.key])));
-    if (max <= 0) return [];
-    return [{ ...m, max, people: rows.filter((r) => Number(r[m.key]) === max) }];
-  });
-  if (!list.length) return null;
-  return (
-    <div className="z-10 w-full max-w-6xl">
-      <p className="mb-3 text-sm font-extrabold uppercase tracking-[0.3em] text-white/50">Menciones honoríficas</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        {list.map((m, i) => (
-          <div key={m.key} className="anim-rise flex items-center gap-3 rounded-[16px] border border-[#F5C542]/30 bg-white/[0.05] px-4 py-2.5 text-left" style={{ animationDelay: `${i * 0.35}s` }}>
-            <AwardIcon />
-            <div>
-              <p className="text-sm font-black text-[#F5C542]">{m.title}</p>
-              <p className="flex items-center gap-1.5 text-base font-bold">
-                {m.people.slice(0, 3).map((p) => (
-                  <Avatar key={p.id} emoji={p.emoji} color={p.color} photo={p.photoUrl} size={24} />
-                ))}
-                <span className="truncate">{m.people.map((p) => p.name.split(' ')[0]).join(', ')}</span>
-                <span className="text-xs font-semibold text-white/50">· {m.max} {m.unit}</span>
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ───────────────────────── 3) El ganador con sus puntos ─────────────────────────
 
 function CountUp({ value, t, from = 0.8, dur = 2.2 }: { value: number; t: number; from?: number; dur?: number }) {
@@ -274,11 +221,14 @@ function Winner({ rows, t }: { rows: FinalRow[]; t: number }) {
   ];
   return (
     <div className="relative flex h-dvh flex-col items-center justify-center gap-6 overflow-hidden bg-gradient-to-b from-[#1a0f02] via-black to-black p-10 text-center">
+      <Fireworks />
+      <Confetti />
       <Confetti />
       <p className="fw-gold anim-rise z-10 text-4xl font-black tracking-widest">GRAN GANADOR DE LA NOCHE</p>
       <div className="anim-pop z-10 flex items-center gap-8">
         {winners.map((x) => (
-          <div key={x.id} className="flex flex-col items-center gap-4">
+          <div key={x.id} className="relative flex flex-col items-center gap-4">
+            <span className="fw-ach-crown absolute -top-24 z-10 text-8xl drop-shadow-[0_0_30px_rgba(245,197,66,0.8)]">👑</span>
             <Avatar emoji={x.emoji} color={x.color} photo={x.photoUrl} size={winners.length > 1 ? 170 : 220} className="anim-glow" />
             <p className="text-6xl font-black">{x.name}</p>
           </div>
@@ -299,20 +249,132 @@ function Winner({ rows, t }: { rows: FinalRow[]; t: number }) {
             ))}
         </div>
       )}
-      <HonorableMentions rows={rows} t={t} from={4.5} />
+      <p className="anim-rise z-10 mt-2 text-xl font-bold text-white/40" style={{ animationDelay: '6s' }}>
+        Siguiente: los logros de la noche 🏅
+      </p>
+    </div>
+  );
+}
+
+/** Fuegos artificiales: estallidos de colores en lugares al azar, en bucle. */
+function Fireworks() {
+  const bursts = useMemo(
+    () =>
+      Array.from({ length: 9 }, (_, i) => ({
+        left: 8 + Math.random() * 84,
+        top: 8 + Math.random() * 45,
+        delay: i * 0.55 + Math.random() * 0.4,
+        color: ['#F5C542', '#1ED760', '#F037A5', '#CDF564', '#FF6437', '#9CF0E1'][i % 6]!,
+        size: 140 + Math.random() * 120,
+      })),
+    [],
+  );
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {bursts.map((b, i) => (
+        <span key={i} className="absolute" style={{ left: `${b.left}%`, top: `${b.top}%` }}>
+          {Array.from({ length: 12 }, (_, k) => (
+            <span
+              key={k}
+              className="fw-spark absolute block h-2 w-2 rounded-full"
+              style={{
+                background: b.color,
+                boxShadow: `0 0 12px ${b.color}`,
+                ['--a' as string]: `${k * 30}deg`,
+                ['--d' as string]: `${b.size / 2}px`,
+                animationDelay: `${b.delay}s`,
+              }}
+            />
+          ))}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ───────────────────────── 4) Los logros de la noche (2 filas de 4) ─────────────────────────
+
+/** Animación del emoji según el logro. */
+const ACH_ANIM: Record<string, string> = {
+  total: 'fw-ach-crown',
+  betsWon: 'fw-ach-dart',
+  votesReceived: 'fw-ach-ballot',
+  superLikes: 'fw-ach-star',
+  poops: 'fw-ach-poop',
+  nominationsWon: 'fw-ach-eagle',
+  games: 'fw-ach-game',
+  betsLost: 'fw-ach-sweat',
+};
+const ACH_COLOR: Record<string, string> = {
+  total: '#F5C542',
+  betsWon: '#1ED760',
+  votesReceived: '#4100F5',
+  superLikes: '#2D46B9',
+  poops: '#7A4A1E',
+  nominationsWon: '#FF6437',
+  games: '#F037A5',
+  betsLost: '#19A0E6',
+};
+
+export function FinalAchievements({ awards, rows }: { awards: FinalAward[]; rows: FinalRow[] }) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return (
+    <div className="relative flex h-dvh flex-col items-center justify-center gap-8 overflow-hidden bg-gradient-to-b from-[#0d0a1f] via-black to-black p-8 text-center">
+      <div className="fw-starfield pointer-events-none absolute inset-0 opacity-40" />
+      <h1 className="anim-pop fw-gold z-10 text-6xl font-black tracking-tight">🏅 Los logros de la noche</h1>
+      <div className="z-10 grid w-full max-w-[1700px] grid-cols-4 grid-rows-2 gap-5">
+        {awards.slice(0, 8).map((a, i) => {
+          const at = 0.6 + i * 1.1;
+          const people = a.memberIds.map((id) => byId.get(id)).filter((x): x is FinalRow => !!x);
+          const color = ACH_COLOR[a.key] ?? '#1ED760';
+          return (
+            <div
+              key={a.key}
+              className="anim-pop relative flex flex-col items-center gap-2 overflow-hidden rounded-[28px] border-2 p-5"
+              style={{ animationDelay: `${at}s`, borderColor: `${color}AA`, background: `linear-gradient(160deg, ${color}40, rgba(255,255,255,0.03) 60%)` }}
+            >
+              <span className={cn('block text-7xl leading-none', people.length ? ACH_ANIM[a.key] : 'opacity-40 grayscale')} style={{ animationDelay: `${at + 0.1}s` }}>
+                {a.emoji}
+              </span>
+              <p className="text-3xl font-black leading-tight">{a.title}</p>
+              <p className="text-base font-semibold text-white/60">{a.description}</p>
+              {people.length ? (
+                <div className="anim-rise mt-1 flex flex-col items-center gap-1.5" style={{ animationDelay: `${at + 0.6}s` }}>
+                  <div className="flex -space-x-4">
+                    {people.slice(0, 3).map((p) => (
+                      <Avatar key={p.id} emoji={p.emoji} color={p.color} photo={p.photoUrl} size={people.length > 1 ? 72 : 96} className="ring-4 ring-black" />
+                    ))}
+                  </div>
+                  <p className="max-w-full truncate text-2xl font-black">
+                    {people.slice(0, 3).map((p) => p.name.split(' ')[0]).join(', ')}
+                    {people.length > 3 ? ` +${people.length - 3}` : ''}
+                  </p>
+                  <p className="rounded-full px-3 py-0.5 text-lg font-black text-black" style={{ background: color === '#7A4A1E' ? '#F59B23' : color === '#4100F5' || color === '#2D46B9' ? '#9CF0E1' : color }}>
+                    {a.value} {a.unit}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-xl font-bold text-white/40">Desierto</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 /**
- * Show final: carrera al espacio → estilo Oscars con los 3 finalistas → el ganador con sus puntos →
- * y recién ahí la tabla completa (lo que se pasa en `table`).
+ * Final en 3 pasos (cada uno con "Siguiente"):
+ *  show   → carrera al espacio → estilo Oscars con los 3 finalistas → el ganador celebrando (se queda ahí)
+ *  awards → los 8 logros de la noche
+ *  table  → la tabla completa (lo que se pasa en `table`)
  */
-export function FinalShow({ rows, table }: { rows: FinalRow[]; table: ReactNode }) {
+export function FinalShow({ rows, awards, step, table }: { rows: FinalRow[]; awards: FinalAward[]; step: FinalStep; table: ReactNode }) {
   const t = useClock();
-  if (rows.length === 0) return <>{table}</>;
+  if (rows.length === 0 || step === 'table') return <>{table}</>;
+  if (step === 'awards') return <FinalAchievements awards={awards} rows={rows} />;
   if (t < RACE_TOTAL) return <Race rows={rows} t={t} />;
   if (t < RACE_TOTAL + OSCARS_TOTAL) return <Oscars key="oscars" rows={rows} t={t - RACE_TOTAL} />;
-  if (t < FINAL_SHOW_SECONDS) return <Winner key="winner" rows={rows} t={t - RACE_TOTAL - OSCARS_TOTAL} />;
-  return <>{table}</>;
+  return <Winner key="winner" rows={rows} t={t - RACE_TOTAL - OSCARS_TOTAL} />;
 }

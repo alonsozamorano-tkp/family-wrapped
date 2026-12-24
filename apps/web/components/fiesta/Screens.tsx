@@ -7,7 +7,6 @@ import {
   type Member,
   type MemberPublic,
   type PickItem,
-  type FinalAward,
   type FinalRow,
   type Participant,
   type QuestionRow,
@@ -55,7 +54,7 @@ export function ScreenRenderer({ data }: { data: ScreenData }) {
       return <Lobby members={members} participants={view.participants} />;
     case 'final':
       // Primero el show (carrera al espacio, Oscars, ganador) y después la tabla completa.
-      return <FinalShow rows={view.rows} table={<FinalTable view={view} members={members} />} />;
+      return <FinalShow key={view.step} rows={view.rows} awards={view.awards} step={view.step} table={<FinalTable view={view} />} />;
     case 'preparing':
       return <Preparing aiName={view.aiName} />;
     case 'picker':
@@ -957,17 +956,14 @@ const FINAL_COLUMNS: { key: keyof FinalRow; emoji: string; label: string }[] = [
   { key: 'games', emoji: '🎮', label: 'Juegos' },
 ];
 
-function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'final' }>; members: MemberPublic[] }) {
+function FinalTable({ view }: { view: Extract<ScreenView, { type: 'final' }> }) {
   const t = useElapsed();
   const step = 1.6; // segundos entre columna y columna
   const colAt = (i: number) => 2 + i * step;
   const totalAt = colAt(FINAL_COLUMNS.length) + 0.6;
   const ranksAt = totalAt + 2;
-  const awardsAt = ranksAt + 3;
-  const showAwards = t > awardsAt;
   const rows = view.rows;
   const compact = rows.length > 12;
-  const byId = new Map(members.map((m) => [m.id, m]));
   const winners = rows.filter((r) => r.rank === 1);
 
   // Líder de cada columna (para resaltarlo como "estrella")
@@ -977,8 +973,6 @@ function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'fina
       return [c.key, max];
     }),
   ) as Record<string, number>;
-
-  if (showAwards) return <FinalAwards awards={view.awards} winners={winners} byId={byId} />;
 
   return (
     <Stage className="justify-start gap-5 pt-8">
@@ -1036,49 +1030,6 @@ function FinalTable({ view, members }: { view: Extract<ScreenView, { type: 'fina
   );
 }
 
-function FinalAwards({ awards, winners, byId }: { awards: FinalAward[]; winners: FinalRow[]; byId: Map<number, MemberPublic> }) {
-  return (
-    <Stage className="gap-8">
-      <h1 className="anim-pop text-6xl font-black">⭐ Premios especiales</h1>
-      <div className="grid w-full max-w-7xl grid-cols-3 gap-5">
-        {awards.map((a, i) => (
-          <div key={a.key} className="anim-flip rounded-3xl bg-white/[0.07] p-6" style={delay(0.4 + i * 0.8)}>
-            <p className="text-6xl">{a.emoji}</p>
-            <p className="mt-2 text-3xl font-black">{a.title}</p>
-            <p className="text-lg text-white/50">
-              {a.description} ({a.value})
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-4">
-              {a.memberIds.map((id) => {
-                const m = byId.get(id);
-                return m ? (
-                  <div key={id} className="flex flex-col items-center gap-1">
-                    <Avatar emoji={m.emoji} color={m.color} photo={m.photoUrl} size={72} />
-                    <span className="text-lg font-bold">{m.name}</span>
-                  </div>
-                ) : null;
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      {winners.length > 0 && (
-        <div className="anim-rise flex flex-col items-center gap-3" style={delay(0.8 + awards.length * 0.8)}>
-          <p className="text-2xl font-bold uppercase tracking-widest text-white/50">👑 Campeón de la familia 2026</p>
-          <div className="flex gap-8">
-            {winners.map((w) => (
-              <div key={w.id} className="flex flex-col items-center gap-2">
-                <Avatar emoji={w.emoji} color={w.color} photo={w.photoUrl} size={150} className="anim-glow" />
-                <p className="text-5xl font-black text-[#1ED760]">{w.name}</p>
-                <p className="text-2xl text-white/60">{w.total} pts</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </Stage>
-  );
-}
 
 // ───────────── Sorpresas de Claude ─────────────
 

@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 // Lógica de negocio del servidor que combina varias consultas.
-import { logs, achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
+import { logs, achievements, bets, categories, defaultPhotos, timeline, comments, game, members, music, optionReactions, options, party, partyGames, profile, state, stats, votes } from '@fw/db';
 import { achievementViews, evaluateAchievements } from './achievements';
 import { gamePhone, gameTv } from './games';
 import { getTexts } from './partyTexts';
@@ -177,7 +177,7 @@ let statsInFlight: { at: number; promise: Promise<FinalRow[]> } | null = null;
 
 async function computeStatsNow(): Promise<FinalRow[]> {
 
-  const [people, rawCats, allOptions, allVotes, allBets, rawQuestions, answers, rounds, noms, surprises, gameWinners, trophyRows] = await Promise.all([
+  const [people, rawCats, allOptions, allVotes, allBets, rawQuestions, answers, rounds, noms, surprises, gameWinners, trophyRows, reactionRows] = await Promise.all([
     members.listPublic(),
     categories.listAll(),
     options.listAll(),
@@ -190,12 +190,13 @@ async function computeStatsNow(): Promise<FinalRow[]> {
     game.revealedSurprises(),
     partyGames.winners(),
     achievements.list(),
+    optionReactions.receivedByMember(),
   ]);
   // En una prueba, lo revelado está anotado aparte (la base no se toca)
   const cats = await withTestReveals(rawCats, 'category');
   const questions = await withTestReveals(rawQuestions, 'question');
   const byId = new Map(people.map((p) => [p.id, toMember(p)]));
-  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0, trophies: 0 });
+  const blank = () => ({ wins: 0, betsWon: 0, betsLost: 0, nominations: 0, nominationsWon: 0, votesWithWinner: 0, games: 0, surprises: 0, votesReceived: 0, trophies: 0, superLikes: 0, poops: 0 });
   const st = new Map(people.map((p) => [p.id, blank()]));
   const add = (id: number, key: keyof ReturnType<typeof blank>, n = 1) => {
     const row = st.get(id);
@@ -236,6 +237,11 @@ async function computeStatsNow(): Promise<FinalRow[]> {
   for (const sp of surprises) for (const id of surpriseWinners(sp.round, sp.answers).winnerIds) add(id, 'surprises');
   // Quién nominó cada cosa: cuenta cuántas nominó cada uno.
   for (const n of noms) add(n.memberId, 'nominations');
+  // Super likes y cacas que recibieron sus nominaciones
+  for (const r of reactionRows) {
+    add(r.memberId, 'superLikes', r.superLikes);
+    add(r.memberId, 'poops', r.poops);
+  }
 
   const rows: FinalRow[] = people
     .map((p) => {
@@ -286,19 +292,28 @@ export async function computeScoreboard(force = false): Promise<ScoreRow[]> {
 
 /** Premios bonus de la tabla final (como las estrellas extra de Mario Party). */
 export function finalAwards(rows: FinalRow[]): FinalAward[] {
-  const defs: { key: keyof FinalRow; emoji: string; title: string; description: string }[] = [
-    { key: 'betsWon', emoji: '🎯', title: 'Rey de las apuestas', description: 'Más apuestas acertadas' },
-    { key: 'surprises', emoji: '✨', title: 'Mente brillante', description: 'Más sorpresas acertadas' },
-    { key: 'wins', emoji: '🏆', title: 'El más premiado', description: 'Más categorías ganadas' },
-    { key: 'nominationsWon', emoji: '🦅', title: 'Ojo de águila', description: 'Más nominaciones que terminaron ganando' },
-    { key: 'votesWithWinner', emoji: '🐑', title: 'Sigue a la manada', description: 'Más votos por el ganador' },
-    { key: 'nominations', emoji: '📣', title: 'El gran nominador', description: 'Más cosas nominadas' },
-    { key: 'betsLost', emoji: '😅', title: 'Mala suerte', description: 'Más apuestas perdidas' },
+  // Siempre 8 (2 filas de 4), en este orden; si nadie lo consiguió, queda "desierto".
+  const defs: { key: keyof FinalRow; emoji: string; title: string; description: string; unit: string }[] = [
+    { key: 'total', emoji: '👑', title: 'Gran ganador', description: 'Más puntos de la noche', unit: 'puntos' },
+    { key: 'betsWon', emoji: '🎯', title: 'Mejor apostador', description: 'Más apuestas ganadas', unit: 'apuestas ganadas' },
+    { key: 'votesReceived', emoji: '🗳️', title: 'El más votado', description: 'El candidato con más votos', unit: 'votos recibidos' },
+    { key: 'superLikes', emoji: '🌟', title: 'Mejor nominador', description: 'Más super likes en sus nominaciones', unit: 'super likes' },
+    { key: 'poops', emoji: '💩', title: 'Peor nominador', description: 'Más cacas en sus nominaciones', unit: 'cacas' },
+    { key: 'nominationsWon', emoji: '🦅', title: 'Ojo de águila', description: 'Sus nominaciones ganaron', unit: 'nominaciones ganadoras' },
+    { key: 'games', emoji: '🎮', title: 'Rey de los juegos', description: 'Más puntos en los juegos', unit: 'puntos en juegos' },
+    { key: 'betsLost', emoji: '😅', title: 'Mala suerte', description: 'Más apuestas perdidas', unit: 'apuestas perdidas' },
   ];
-  return defs.flatMap((d) => {
+  return defs.map((d) => {
     const max = Math.max(0, ...rows.map((r) => Number(r[d.key])));
-    if (max <= 0) return [];
-    return [{ key: String(d.key), emoji: d.emoji, title: d.title, description: d.description, memberIds: rows.filter((r) => Number(r[d.key]) === max).map((r) => r.id), value: max }];
+    return {
+      key: String(d.key),
+      emoji: d.emoji,
+      title: d.title,
+      description: d.description,
+      unit: d.unit,
+      memberIds: max > 0 ? rows.filter((r) => Number(r[d.key]) === max).map((r) => r.id) : [],
+      value: max,
+    };
   });
 }
 
@@ -666,7 +681,7 @@ async function buildScreenViewInner(screen: PartyScreen): Promise<ScreenView | u
       return { type: 'leaderboard', rows: await computeScoreboard(true) };
     case 'final': {
       const rows = await computeStats(true);
-      return { type: 'final', rows, awards: finalAwards(rows) };
+      return { type: 'final', rows, awards: finalAwards(rows), step: screen.step ?? 'show' };
     }
   }
 }
@@ -780,7 +795,7 @@ export async function phoneParty(me: Member): Promise<PartyPhoneData> {
     me: { points: myPoints, position, total: board.length },
     revealed,
     // En el celular, el resultado final aparece recién cuando termina el show de la tele (no adelantamos al ganador).
-    final: screen.type === 'final' && Date.now() - Date.parse(s.updatedAt) > FINAL_SHOW_SECONDS * 1000 ? mine : null,
+    final: screen.type === 'final' && ((screen.step ?? 'show') !== 'show' || Date.now() - Date.parse(s.updatedAt) > FINAL_SHOW_SECONDS * 1000) ? mine : null,
     game: phoneGame,
     achievement,
   };

@@ -2,6 +2,7 @@ import { achievements, defaultPhotos, game, settings, state, timeline } from '@f
 import type { PartyScreen } from '@fw/shared';
 import { getAiSettings, hasApiKey, scheduleNext } from './ai';
 import { ApiError } from './api';
+import { FINAL_TIMES } from './finalShow';
 import { gameAction, gameControl, listGames, startGame } from './games';
 import { applyScreen, launchSurprise, pendingItems, startPicker } from './server';
 import { INTRO_SLIDES } from './intro';
@@ -181,8 +182,12 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       if (!c || c.status === 'finished') return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Ver tabla de puntos';
       return (c.actions.find((a) => a.primary) ?? c.actions[0])?.label ?? 'Siguiente';
     }
-    case 'final':
+    case 'final': {
+      const step = screen.step ?? 'show';
+      if (step === 'show') return '🏅 Ver los logros de la noche';
+      if (step === 'awards') return '📊 Ver la tabla completa';
       return 'La fiesta terminó';
+    }
     default:
       return 'Siguiente premio o juego';
   }
@@ -256,8 +261,17 @@ export async function advance() {
       if (step < n) return applyScreen({ type: 'timeline', step: step + 1 });
       return afterTimeline();
     }
-    case 'final':
+    case 'final': {
+      // Final en 3 pasos: show (carrera → Oscars → ganador, se queda celebrando) → logros → tabla completa
+      const step = screen.step ?? 'show';
+      if (step === 'show') {
+        const elapsed = (Date.now() - Date.parse(s.updatedAt)) / 1000;
+        if (elapsed < FINAL_TIMES.race + FINAL_TIMES.oscars) throw new ApiError(400, 'Espera a que se anuncie al ganador');
+        return applyScreen({ type: 'final', step: 'awards' });
+      }
+      if (step === 'awards') return applyScreen({ type: 'final', step: 'table' });
       throw new ApiError(400, 'La fiesta ya terminó');
+    }
     default:
       // Antes del primer premio, la presentación (una vez por fiesta).
       if ((await settings.get('auto_intro_done')) !== '1') return applyScreen({ type: 'intro', slide: 0 });

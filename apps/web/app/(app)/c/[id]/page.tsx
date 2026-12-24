@@ -123,7 +123,7 @@ export default function CategoryPage() {
           <NominationPreviewProvider initial={data.reactions} meId={me.id} myNominations={myNominations}>
           {options.some((o) => !(o.memberId !== null && o.createdBy === null)) && (
             <p className="mt-4 text-xs text-white/50">
-              Toca una tarjeta para verla en grande y darle {SUPER_ICON} super like o {POOP_ICON} caca.
+              ¡Califica las nominaciones para saber quién sabe nominar y quién no! Toca una tarjeta y dale {SUPER_ICON} super like o {POOP_ICON} caca.
             </p>
           )}
           {options.length === 0 ? (

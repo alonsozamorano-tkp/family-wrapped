@@ -294,3 +294,35 @@ body {
 }
 @keyframes fwMonthRing { 0% { box-shadow: 0 0 0 0 var(--ring); } 100% { box-shadow: 0 0 0 28px transparent; } }
 @media (prefers-reduced-motion: reduce) { .fw-from-line, .fw-comment-pop, .fw-day-wipe, .fw-day-wipe-text, .fw-month-in, .fw-shimmer { animation: none; } }
+
+/* ── Final: fuegos artificiales y animaciones de cada logro ── */
+.fw-spark { animation: fwSpark 1.6s cubic-bezier(0.1, 0.8, 0.3, 1) infinite both; }
+@keyframes fwSpark {
+  0% { transform: rotate(var(--a)) translateX(0) scale(1.4); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.2); opacity: 0; }
+}
+.fw-ach-crown { animation: fwAchDrop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchFloat 2.4s ease-in-out 1s infinite; }
+@keyframes fwAchDrop { 0% { transform: translateY(-160px) rotate(-25deg); opacity: 0; } 100% { transform: translateY(0) rotate(0); opacity: 1; } }
+@keyframes fwAchFloat { 0%, 100% { transform: translateY(0) rotate(-4deg); filter: drop-shadow(0 0 10px #F5C542); } 50% { transform: translateY(-10px) rotate(4deg); filter: drop-shadow(0 0 28px #F5C542); } }
+.fw-ach-dart { animation: fwAchHit 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchThunk 2.2s ease-in-out 1s infinite; }
+@keyframes fwAchHit { 0% { transform: translateX(-260px) scale(0.3) rotate(-90deg); opacity: 0; } 80% { transform: translateX(8px) scale(1.15); opacity: 1; } 100% { transform: translateX(0) scale(1); } }
+@keyframes fwAchThunk { 0%, 80%, 100% { transform: scale(1); } 85% { transform: scale(1.2) rotate(-6deg); } 92% { transform: scale(0.95) rotate(4deg); } }
+.fw-ach-ballot { animation: fwAchDrop 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both, fwAchStamp 1.8s ease-in-out 1s infinite; }
+@keyframes fwAchStamp { 0%, 60%, 100% { transform: translateY(0) scaleY(1); } 70% { transform: translateY(-18px) scaleY(1.05); } 80% { transform: translateY(4px) scaleY(0.85); } }
+.fw-ach-star { animation: fwAchSpin 1.1s cubic-bezier(0.2, 1.2, 0.4, 1) both, fwAchTwinkle 1.6s ease-in-out 1.1s infinite; }
+@keyframes fwAchSpin { 0% { transform: rotate(-540deg) scale(0); opacity: 0; } 100% { transform: rotate(0) scale(1); opacity: 1; } }
+@keyframes fwAchTwinkle { 0%, 100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 6px #9CF0E1); } 50% { transform: scale(1.18) rotate(18deg); filter: drop-shadow(0 0 26px #9CF0E1); } }
+.fw-ach-poop { animation: fwAchSplat 1s cubic-bezier(0.5, 0, 0.6, 1.4) both, fwAchWobble 1.4s ease-in-out 1s infinite; transform-origin: 50% 100%; }
+@keyframes fwAchSplat { 0% { transform: translateY(-220px); opacity: 0; } 55% { transform: translateY(0) scale(1); opacity: 1; } 70% { transform: scale(1.35, 0.6); } 85% { transform: scale(0.9, 1.12); } 100% { transform: scale(1); } }
+@keyframes fwAchWobble { 0%, 100% { transform: rotate(-5deg) scale(1, 1); } 50% { transform: rotate(5deg) scale(1.06, 0.94); } }
+.fw-ach-eagle { animation: fwAchSwoop 1.1s cubic-bezier(0.25, 1, 0.5, 1) both, fwAchSoar 2.6s ease-in-out 1.1s infinite; }
+@keyframes fwAchSwoop { 0% { transform: translate(240px, -200px) rotate(35deg) scale(0.4); opacity: 0; } 60% { transform: translate(-20px, 12px) rotate(-12deg) scale(1.1); opacity: 1; } 100% { transform: translate(0, 0) rotate(0) scale(1); } }
+@keyframes fwAchSoar { 0%, 100% { transform: translate(0, 0) rotate(-3deg); } 25% { transform: translate(14px, -10px) rotate(6deg); } 75% { transform: translate(-14px, -6px) rotate(-8deg); } }
+.fw-ach-game { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchShake 0.9s ease-in-out 0.8s infinite; }
+@keyframes fwAchShake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg) translateX(-4px); } 40% { transform: rotate(12deg) translateX(4px); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(6deg); } }
+.fw-ach-sweat { animation: fwHeartPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, fwAchNervous 2s ease-in-out 0.8s infinite; }
+@keyframes fwAchNervous { 0%, 100% { transform: translateX(0) rotate(0); } 10% { transform: translateX(-6px) rotate(-8deg); } 20% { transform: translateX(6px) rotate(8deg); } 30% { transform: translateX(-4px) rotate(-5deg); } 40% { transform: translateX(0) rotate(0); } 70% { transform: translateY(6px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fw-spark, .fw-ach-crown, .fw-ach-dart, .fw-ach-ballot, .fw-ach-star, .fw-ach-poop, .fw-ach-eagle, .fw-ach-game, .fw-ach-sweat { animation: none; }
+}

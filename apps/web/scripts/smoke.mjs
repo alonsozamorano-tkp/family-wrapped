@@ -217,6 +217,11 @@ if (testCat.json?.id) {
   if (opt) await call('se puede votar durante la prueba', `/api/categories/${testCat.json.id}/votes`, { method: 'POST', cookie: M, body: { optionIds: [opt.id] }, expect: is2xx });
   await call('se puede apostar durante la prueba', '/api/bets', { method: 'POST', cookie: M, body: { targetKind: 'category', targetId: testCat.json.id, choice: opt?.id ?? 0 }, expect: is2xx });
 }
+// Final: los 8 logros (2 filas de 4) y la tabla
+await call('final: logros', '/api/admin/screen', { method: 'PUT', cookie: A, body: { type: 'final', step: 'awards' }, expect: is2xx });
+await call('tele: 8 logros', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.type === 'final' && j.view.step === 'awards' && j.view.awards?.length === 8 });
+await call('siguiente: tabla completa', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'next' }, expect: is2xx });
+await call('tele: tabla', '/api/admin/screen', { cookie: A, expect: (s, j) => is2xx(s) && j?.view?.step === 'table' });
 await call('terminar prueba', '/api/admin/auto', { method: 'POST', cookie: A, body: { action: 'endTest' }, expect: is2xx });
 
 // Reiniciar datos (al final): sin la palabra no hace nada; con ella, borra
