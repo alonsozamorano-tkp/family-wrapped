@@ -19,7 +19,7 @@ export interface RevealItem {
   render: (size: number, className?: string) => ReactNode;
 }
 
-export type RevealStyle = 'bars' | 'columns' | 'countdown' | 'bubbles' | 'spotlight' | 'podium' | 'suspense';
+export type RevealStyle = 'bars' | 'columns' | 'countdown' | 'bubbles' | 'spotlight' | 'podium' | 'suspense' | 'counter' | 'numberline' | 'cards';
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
@@ -40,6 +40,12 @@ export function revealDuration(style: RevealStyle, n: number): number {
       return 7.5;
     case 'suspense':
       return 11;
+    case 'counter':
+      return COUNTER_START + COUNTER_RUN + 1.4;
+    case 'numberline':
+      return 1 + Math.min(n, 10) * 0.75 + 1.6;
+    case 'cards':
+      return 1 + Math.min(n, 12) * 0.6 + 1.6;
   }
 }
 
@@ -49,10 +55,18 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-/** Las animaciones que tienen sentido con estos datos. */
-function validStyles(items: RevealItem[]): RevealStyle[] {
+/** Las animaciones que tienen sentido con estos datos. `numeric`: respuestas con número (Mis números). */
+function validStyles(items: RevealItem[], numeric: boolean): RevealStyle[] {
   const n = items.length;
   const tie = items.filter((r) => r.rank === 1).length > 1;
+  if (numeric) {
+    // Con números hay más opciones propias y nunca las barras
+    if (n <= 1) return ['counter', 'cards'];
+    const out: RevealStyle[] = ['counter', 'numberline', 'cards', 'columns', 'bubbles'];
+    if (!tie) out.push('countdown', 'spotlight');
+    if (!tie && n >= 3) out.push('podium');
+    return out;
+  }
   if (n <= 1) return ['bubbles', 'countdown'];
   if (tie) return ['bars', 'columns', 'bubbles'];
   if (n === 2) return ['bars', 'columns', 'bubbles', 'spotlight'];
@@ -62,23 +76,36 @@ function validStyles(items: RevealItem[]): RevealStyle[] {
   return out;
 }
 
-// Las últimas que se usaron en esta tele (para no repetir seguido)
-const recent: RevealStyle[] = [];
+// Las últimas que se usaron en esta tele (para no repetir seguido; sobrevive a recargar la página)
+const RECENT_KEY = 'fw_recent_reveals';
+function readRecent(): RevealStyle[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function pushRecent(style: RevealStyle) {
+  try {
+    const list = readRecent();
+    if (list[list.length - 1] === style) return;
+    localStorage.setItem(RECENT_KEY, JSON.stringify([...list, style].slice(-4)));
+  } catch {
+    /* sin almacenamiento: da igual */
+  }
+}
 
-/** Elige la animación una vez por pantalla, evitando las 3 últimas que se vieron. */
-export function useRevealStyle(items: RevealItem[], seed: string): RevealStyle {
+/** Elige la animación una vez por pantalla, evitando las últimas que se vieron. */
+export function useRevealStyle(items: RevealItem[], seed: string, numeric = false): RevealStyle {
   const [style] = useState<RevealStyle>(() => {
-    const valid = validStyles(items);
+    const valid = validStyles(items, numeric);
+    const recent = readRecent();
     const fresh = valid.filter((s) => !recent.includes(s));
     const pool = fresh.length ? fresh : valid;
     return pool[hash(seed) % pool.length]!;
   });
-  useEffect(() => {
-    if (recent[recent.length - 1] !== style) {
-      recent.push(style);
-      if (recent.length > 3) recent.shift();
-    }
-  }, [style]);
+  useEffect(() => pushRecent(style), [style]);
   return style;
 }
 
@@ -93,6 +120,9 @@ export function RevealView({ style, items, t }: { style: RevealStyle; items: Rev
       {style === 'spotlight' && <Spotlight items={items.slice(0, 7)} t={t} />}
       {style === 'podium' && <Podium items={items} />}
       {style === 'suspense' && <Suspense items={items} t={t} />}
+      {style === 'counter' && <Counter items={items.slice(0, 10)} t={t} />}
+      {style === 'numberline' && <NumberLine items={items.slice(0, 10)} t={t} />}
+      {style === 'cards' && <Cards items={items.slice(0, 12)} t={t} />}
       {tie && t > revealDuration(style, items.length) - 1.2 && <p className="anim-pop pt-6 text-7xl font-black text-amber-300">🤝 ¡EMPATE!</p>}
     </>
   );
@@ -367,3 +397,124 @@ function Suspense({ items, t }: { items: RevealItem[]; t: number }) {
     </div>
   );
 }
+
+// ───────────── Contador: todos los números suben juntos; el más chico se detiene primero ─────────────
+
+const COUNTER_START = 1;
+const COUNTER_RUN = 6.5;
+
+function Counter({ items, t }: { items: RevealItem[]; t: number }) {
+  const order = [...items].sort((a, b) => hash(`c${a.key}`) - hash(`c${b.key}`));
+  const max = Math.max(...items.map((r) => r.value), 0);
+  const p = clamp01((t - COUNTER_START) / COUNTER_RUN);
+  const current = max * (1 - Math.pow(1 - p, 2.2)); // número común que va subiendo (frena al final)
+  const done = p >= 1;
+  const running = order.filter((r) => r.value > current).length;
+  const cols = items.length > 6 ? 5 : items.length > 3 ? 3 : items.length;
+  const decimals = items.some((r) => !Number.isInteger(r.value));
+  return (
+    <div className="flex w-full flex-col items-center gap-6">
+      <p className="text-3xl font-black text-white/70">{done ? '🎉' : running > 1 ? `🔢 Siguen contando: ${running}` : '😮 ¡Queda uno!'}</p>
+      <div className="grid w-full max-w-6xl gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {order.map((r, i) => {
+          const stopped = r.value <= current || done;
+          const shown = Math.min(r.value, current);
+          const winner = r.rank === 1 && done;
+          return (
+            <div
+              key={r.key}
+              className={cn(
+                'anim-pop flex flex-col items-center gap-2 rounded-[22px] p-4 transition-all duration-500',
+                winner ? 'scale-110 bg-party text-black shadow-[0_0_60px_rgba(30,215,96,0.5)]' : stopped ? 'bg-white/[0.05] opacity-70' : 'bg-white/10',
+              )}
+              style={delay(0.1 + i * 0.06)}
+            >
+              {r.render(72, winner ? 'anim-glow' : '')}
+              <p className="max-w-full truncate text-xl font-bold">{r.label}</p>
+              <p className={cn('text-5xl font-black tabular-nums', !stopped && 'text-[#CDF564]')}>
+                {decimals ? shown.toFixed(1) : Math.round(shown).toLocaleString('es-CL')}
+              </p>
+              {stopped && <p className="anim-pop text-sm font-bold opacity-70">{r.display}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Recta numérica: cada uno cae en su lugar, del más bajo al más alto ─────────────
+
+function NumberLine({ items, t }: { items: RevealItem[]; t: number }) {
+  const asc = [...items].sort((a, b) => a.value - b.value);
+  const min = Math.min(...items.map((r) => r.value));
+  const max = Math.max(...items.map((r) => r.value));
+  const range = max - min || 1;
+  // Si quedan muy cerca, se apilan hacia arriba
+  const placed: { r: RevealItem; x: number; level: number; at: number }[] = [];
+  asc.forEach((r, i) => {
+    const x = 6 + ((r.value - min) / range) * 88;
+    let level = 0;
+    while (placed.some((q) => q.level === level && Math.abs(q.x - x) < 9)) level++;
+    placed.push({ r, x, level, at: 1 + i * 0.75 });
+  });
+  const allIn = 1 + asc.length * 0.75;
+  return (
+    <div className="relative h-[56vh] w-full max-w-7xl">
+      <div className="absolute inset-x-[4%] bottom-[16%] h-2 rounded-full bg-gradient-to-r from-white/20 via-[#1ED760]/60 to-[#1ED760]" />
+      <span className="absolute bottom-[6%] left-[4%] text-2xl font-black text-white/50">{asc[0]?.display}</span>
+      <span className="absolute bottom-[6%] right-[4%] text-2xl font-black text-[#1ED760]">{asc[asc.length - 1]?.display}</span>
+      {placed.map(({ r, x, level, at }) => {
+        if (t < at) return null;
+        const winner = r.rank === 1 && t > allIn + 0.4;
+        return (
+          <div key={r.key} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${x}%`, bottom: `calc(16% + 14px + ${level * 150}px)` }}>
+            <div className="fw-drop-in flex flex-col items-center">
+              {winner && <span className="fw-ach-crown text-5xl">👑</span>}
+              {r.render(winner ? 104 : 76, winner ? 'anim-glow' : '')}
+              <span className={cn('mt-1 whitespace-nowrap rounded-lg px-2 text-lg font-black', winner ? 'bg-party text-black' : 'bg-black/60')}>
+                {r.label.split(' ')[0]} · {r.display}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ───────────── Cartas: todas boca abajo, se dan vuelta al azar ─────────────
+
+function Cards({ items, t }: { items: RevealItem[]; t: number }) {
+  const order = [...items].sort((a, b) => hash(`k${a.key}`) - hash(`k${b.key}`));
+  const flipOrder = [...order].sort((a, b) => hash(`f${a.key}`) - hash(`f${b.key}`)).map((r) => r.key);
+  const allIn = 1 + order.length * 0.6;
+  const cols = order.length > 8 ? 6 : order.length > 4 ? 4 : order.length;
+  return (
+    <div className="grid w-full max-w-6xl gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, perspective: 1200 }}>
+      {order.map((r) => {
+        const at = 1 + flipOrder.indexOf(r.key) * 0.6;
+        const open = t >= at;
+        const winner = r.rank === 1 && t > allIn + 0.3;
+        return (
+          <div key={r.key} className="relative h-56" style={{ transformStyle: 'preserve-3d', transition: 'transform 0.7s cubic-bezier(0.3, 1.3, 0.5, 1)', transform: open ? 'rotateY(180deg)' : 'rotateY(0)' }}>
+            <div className="absolute inset-0 flex items-center justify-center rounded-[20px] border-2 border-white/20 bg-gradient-to-br from-[#4100F5] to-[#F037A5] text-7xl" style={{ backfaceVisibility: 'hidden' }}>
+              ❓
+            </div>
+            <div
+              className={cn('absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[20px] p-3 transition-all duration-500', winner ? 'scale-110 bg-party text-black shadow-[0_0_60px_rgba(30,215,96,0.6)]' : 'bg-white/[0.09]')}
+              style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+            >
+              {r.render(64, winner ? 'anim-glow' : '')}
+              <span className="max-w-full truncate text-lg font-bold">{r.label}</span>
+              <span className="text-3xl font-black tabular-nums">{r.display}</span>
+              {winner && <span className="text-xl">👑</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));

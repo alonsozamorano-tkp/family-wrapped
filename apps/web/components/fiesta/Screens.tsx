@@ -546,7 +546,7 @@ function NumberQuestionReveal({ view }: { view: QuestionView }) {
     rank: r.rank,
     render: (size, className) => <Avatar emoji={r.member.emoji} color={r.member.color} photo={r.member.photoUrl} size={size} className={className} />,
   }));
-  const style = useRevealStyle(items, `q-${q.id}`);
+  const style = useRevealStyle(items, `q-${q.id}`, true);
   return (
     <Stage className="justify-start gap-6 pt-10">
       <h1 className="text-4xl font-black text-white/80">📈 {q.prompt}</h1>
