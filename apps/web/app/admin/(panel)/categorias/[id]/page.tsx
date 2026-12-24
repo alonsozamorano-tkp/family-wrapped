@@ -79,9 +79,8 @@ export default function AdminCategoryPage() {
           submitLabel="Guardar cambios"
           onSubmit={async (v) => {
             await api(`/api/admin/categories/${category.id}`, { method: 'PATCH', body: v });
-            await reload();
-            setFormKey((k) => k + 1);
-            setMsg({ text: 'Cambios guardados', ok: true });
+            // Volvemos a la lista para que quede claro que se guardó
+            router.push('/admin/categorias?ok=guardado');
           }}
         />
       </Card>

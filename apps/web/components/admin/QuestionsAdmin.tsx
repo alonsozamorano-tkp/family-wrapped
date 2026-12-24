@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   QUESTION_KIND_INFO,
   QUESTION_KINDS,
@@ -144,6 +144,12 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
   // Solo las de esta pestaña (y nunca las de PRUEBA, que se manejan en Control fiesta)
   const data = res.data?.filter((q) => (scope === 'basic' ? q.section === 'basic' : q.section !== 'basic') && !q.isDemo);
   const [creating, setCreating] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(null), 5000);
+    return () => clearTimeout(t);
+  }, [saved]);
   const [editing, setEditing] = useState<number | null>(null);
   const [showing, setShowing] = useState<number | null>(null);
 
@@ -164,6 +170,7 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
           {creating ? 'Cancelar' : '+ Nueva pregunta'}
         </Button>
       </div>
+      {saved && <Notice tone="green">✓ {saved}</Notice>}
       <p className="text-sm text-white/50">
         {scope === 'basic'
           ? 'Datos personales que cada uno completa en “Yo” (dónde nació, cumpleaños…). Con pista, se usan en “Adivina quién es”.'
@@ -180,6 +187,8 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
               await api('/api/admin/questions', { body: v });
               setCreating(false);
               await reload();
+              setSaved(`Pregunta creada: “${v.prompt}”`);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
         </Card>
@@ -217,6 +226,8 @@ export function QuestionsAdmin({ scope }: { scope: 'basic' | 'numbers' }) {
                   await api(`/api/admin/questions/${q.id}`, { method: 'PATCH', body: v });
                   setEditing(null);
                   await reload();
+                  setSaved('Cambios guardados');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
             )}

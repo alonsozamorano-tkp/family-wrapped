@@ -2,16 +2,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MODE_INFO, SECTION_INFO, type Category, type CategorySection } from '@fw/shared';
 import { CategoryForm, EMPTY_CATEGORY } from '@/components/admin/CategoryForm';
-import { Badge, Button, Card, ErrorBox, Loading, SectionTitle } from '@/components/ui';
+import { Badge, Button, Card, ErrorBox, Loading, Notice, SectionTitle } from '@/components/ui';
 import { api, useApi } from '@/lib/client';
 
 export default function AdminCategories() {
   const router = useRouter();
   const { data, error, reload } = useApi<Category[]>('/api/admin/categories', { loginPath: '/admin/login' });
   const [creating, setCreating] = useState<CategorySection | null>(null);
+  // Aviso al volver de crear o guardar un premio (?ok=creado / ?ok=guardado)
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    const ok = new URLSearchParams(window.location.search).get('ok');
+    if (!ok) return;
+    setSaved(ok === 'creado' ? 'Premio creado' : 'Cambios guardados');
+    window.history.replaceState(null, '', '/admin/categorias');
+    const t = setTimeout(() => setSaved(null), 5000);
+    return () => clearTimeout(t);
+  }, []);
 
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <Loading />;
@@ -19,6 +29,7 @@ export default function AdminCategories() {
   return (
     <main className="space-y-6">
       <h1 className="text-3xl font-black">Categorías</h1>
+      {saved && <Notice tone="green">✓ {saved}</Notice>}
       <p className="text-sm text-white/50">
         Todas las categorías están en <b>Pre-fiesta</b> hasta que liberes la fiesta: se vota y se apuesta en todas, y en las
         de cosas además se nomina. En las de integrantes toda la familia es candidata. Al liberar la fiesta pasan solas a{' '}
@@ -51,7 +62,10 @@ export default function AdminCategories() {
                   submitLabel="Crear"
                   onSubmit={async (v) => {
                     const c = await api<Category>('/api/admin/categories', { body: v });
-                    router.push(`/admin/categorias/${c.id}`);
+                    setCreating(null);
+                    await reload();
+                    setSaved(`Premio “${c.title}” creado`);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
               </Card>
