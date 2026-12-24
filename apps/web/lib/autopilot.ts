@@ -110,7 +110,8 @@ async function nextItem() {
     await applyScreen({ type: 'final' });
     return;
   }
-  await startPicker(Math.random() < 0.5 ? 'wheel' : 'slot', cfg.include, { surprises: false });
+  // Siempre el sorteo tipo tragamonedas (gustó más que la ruleta)
+  await startPicker('slot', cfg.include, { surprises: false });
 }
 
 async function afterReveal() {
@@ -131,7 +132,7 @@ export async function showTrophies(then: 'next' | 'leaderboard' = 'next'): Promi
 
 async function afterGame() {
   const cfg = await getAutoSettings();
-  if (cfg.leaderboardAfterGame) await applyScreen({ type: 'leaderboard' });
+  // Sin tabla de puntos a mitad de la fiesta: los puntos se ven recién en el gran final
   else await nextItem();
 }
 
@@ -148,7 +149,7 @@ export async function nextLabel(screen: PartyScreen): Promise<string> {
       if (screen.step === 'intro') return 'Revelar resultados';
       return (await achievements.unshownKeys()).length ? '🏆 Trofeo completado' : 'Siguiente premio o juego';
     case 'trophy':
-      return screen.then === 'leaderboard' ? 'Ver tabla de puntos' : 'Siguiente premio o juego';
+      return 'Siguiente premio o juego';
     case 'timeline': {
       const n = await timelineDays();
       const step = screen.step ?? -1;
@@ -219,13 +220,13 @@ export async function advance() {
       return nextItem();
     case 'trophy': {
       const cfg = await getAutoSettings();
-      if (screen.then === 'leaderboard' && cfg.leaderboardAfterGame) return applyScreen({ type: 'leaderboard' });
+      void cfg; // (la tabla de puntos ya no se muestra a mitad de la fiesta)
       return nextItem();
     }
     case 'round': {
       const r = await game.get(screen.roundId);
       if (!r || r.status === 'revealed') {
-        if (await showTrophies('leaderboard')) return;
+        if (await showTrophies('next')) return;
         return afterGame();
       }
       return game.setStatus(r.id, r.status === 'open' ? 'closed' : 'revealed');
@@ -233,7 +234,7 @@ export async function advance() {
     case 'game': {
       const c = await gameControl(screen.gameId).catch(() => null);
       if (!c || c.status === 'finished') {
-        if (await showTrophies('leaderboard')) return;
+        if (await showTrophies('next')) return;
         return afterGame();
       }
       const action = c.actions.find((a) => a.primary) ?? c.actions[0];

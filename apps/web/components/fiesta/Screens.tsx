@@ -175,7 +175,7 @@ const WHEEL_COLORS = ['#1ED760', '#e8115b', '#509bf5', '#f59b23', '#af2896', '#f
 
 function Picker({ screen }: { screen: Extract<ScreenView, { type: 'picker' }>['screen'] }) {
   // Si la pantalla se abre tarde, no repetimos la animación.
-  const late = Date.now() - new Date(screen.startedAt).getTime() > 9000;
+  const late = Date.now() - new Date(screen.startedAt).getTime() > 14000;
   return screen.style === 'wheel' ? (
     <Wheel items={screen.items} chosen={screen.chosen} late={late} />
   ) : (
@@ -264,13 +264,13 @@ function Slot({ items, chosen, late }: { items: PickItem[]; chosen: number; late
   const [done, setDone] = useState(late);
   useEffect(() => {
     if (late) return;
-    // ~32 pasos que se van frenando y terminan justo en la elegida.
-    const steps = 32;
+    // ~40 pasos que se van frenando y terminan justo en la elegida (unos 9 s de suspenso).
+    const steps = 40;
     const startAt = (((chosen - steps) % n) + n) % n;
     const timers: ReturnType<typeof setTimeout>[] = [];
     let at = 0;
     for (let k = 0; k <= steps; k++) {
-      at += 50 + Math.pow(k / steps, 3) * 520;
+      at += 60 + Math.pow(k / steps, 3) * 640;
       timers.push(setTimeout(() => setIndex((startAt + k) % n), at));
     }
     timers.push(setTimeout(() => setDone(true), at + 300));

@@ -191,11 +191,6 @@ export function AutoPilot({ onChanged }: { onChanged: () => void }) {
               <option value="off">No mostrar</option>
             </Select>
           </Field>
-          <Toggle
-            checked={data.settings.leaderboardAfterGame}
-            onChange={(x) => save({ leaderboardAfterGame: x })}
-            label="Tabla de puntos después de cada juego"
-          />
         </div>
       )}
     </Card>

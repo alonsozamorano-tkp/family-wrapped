@@ -104,7 +104,7 @@ export default function PlayPage() {
         </Link>
         <span className="flex items-center gap-2 rounded-full bg-[#1ED760]/20 px-3 py-1 text-sm font-bold text-[#1ED760]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-[#1ED760]" />
-          {data.me.points} pts · #{data.me.position}
+          En la fiesta
         </span>
       </div>
 
@@ -189,7 +189,6 @@ function FinalCard({ row, total }: { row: FinalRow; total: number }) {
     ['❌', 'Apuestas perdidas', row.betsLost],
     ['🦅', 'Nominaciones ganadoras', row.nominationsWon],
     ['🐑', 'Votos por el ganador', row.votesWithWinner],
-    ['🎮', 'Puntos de juegos', row.games],
     ['📣', 'Nominaciones hechas', row.nominations],
     ['🏆', 'Trofeos', row.trophies],
   ];
@@ -200,10 +199,7 @@ function FinalCard({ row, total }: { row: FinalRow; total: number }) {
         <div className="mt-3 flex justify-center">
           <Avatar emoji={row.emoji} color={row.color} photo={row.photoUrl} size={88} />
         </div>
-        <p className="mt-3 text-5xl font-black">{medal(row.rank)}</p>
-        <p className="mt-1 text-lg font-bold">
-          Lugar {row.rank} de {total} · {row.total} pts
-        </p>
+        <p className="mt-3 text-lg font-bold">Mira la pantalla para ver quién ganó</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {stats.map(([e, label, v]) => (
